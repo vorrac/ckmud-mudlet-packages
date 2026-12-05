@@ -1254,6 +1254,7 @@ function M.brigade()
   end
   run.finish = function()
     clear(); run.active = false; run.leg = nil
+    M.done.brigade = true
     info("green", "Saganbo is down and the Brigade star chart is yours")
     run.timer = tempTimer(2, function() run.timer = nil; M.toMerus("Star chart") end)   -- pursue works from the ship
   end
@@ -1871,6 +1872,7 @@ end
 -- he asks for 'breakout' as you walk in and the rest chains from there
 function M.start()
   M.stop()
+  M.done = {}   -- a new questline (a new remort): every stage can start by itself again
   run = { active = true, tried = {}, trigs = {}, planet = "the Galactic King", i = 1,
           leg = { M.space, "leave", { wait = M.IN_SPACE }, { pursue = "merus" }, "n", "d" } }
   run.finish = function() clear(); run.active = false; run.leg = nil end
@@ -1882,15 +1884,21 @@ end
 -- The group stages (Brigade ship, Seven-Three, Moro's raid) start by themselves too: solo is fine.
 -- Once per stage in two minutes, so Merus repeating himself doesn't start it twice. If a stage
 -- is still finishing (the First Seal's last step comes after the archivist's line), wait for it.
+-- Not while that same stage is the one running (Merus repeats himself when you pass him on the way),
+-- and not once it's done this questline (M.done, set by its last line; moro start clears it).
 local autoStarted = {}
+local STAGE_RUN = { brigade = "the Brigade ship", detention = "Seven-Three", raid = "Moro's raid", withered = "the Withered Planet" }
+M.done = M.done or {}
 function M.autoNext(name, fn)
   if not M.auto then return false end
+  if M.done[name] or (run.active and run.planet == STAGE_RUN[name]) then return true end
   if now() - (autoStarted[name] or -1e9) < 120 then return true end
   autoStarted[name] = now()
   M.pending = name
   local tries = 0
   local function go()
     if M.pending ~= name then return end   -- moro stop, or another stage took over
+    if M.done[name] or (run.active and run.planet == STAGE_RUN[name]) then M.pending = nil; return end
     if run.active then
       tries = tries + 1
       if tries <= 30 then return tempTimer(2, go) end
@@ -1919,6 +1927,9 @@ function M.line(l)
     merusSpeech, merusParts = nil, nil
     if parts > 1 and full:find("Say 'ready'", 1, true) then M.line(full) end
   end
+  -- stages that are done this questline don't start by themselves again
+  if l:find("^You receive Seven%-Three's copy lattice") then M.done.detention = true end
+  if l:find("Moro rises over the grey world", 1, true) then M.done.raid = true end
   -- the room you're in: its name is the line just above "Status:"
   if l:find("^Status:") and prevLine and prevLine ~= "" then M.where = prevLine end
   prevLine = l
@@ -2164,7 +2175,8 @@ function M.line(l)
     if M.auto and now() - lastReady >= 60 then
       lastReady = now()
       send("say tracker")
-      return tempTimer(3, function() if not run.active then M.withered() end end)
+      M.autoNext("withered", function() M.withered() end)
+      return
     end
     return info("green", "say tracker, then moro stage withered")
   end

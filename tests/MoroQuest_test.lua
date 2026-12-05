@@ -1311,3 +1311,33 @@ cecho = realCecho
 ok(st:find("nothing", 1, true) and not st:find("starting by itself", 1, true), "moro status: nothing running, nothing pending: " .. st)
 moro.detention = realDet
 moro.auto = false
+
+-- seen 2026-12-05: moro stage detention, Merus repeats his rubbing line on the way past him, and
+-- after Seven-Three it went back to the Detention Level instead of on to the tracker
+fresh(); moro.auto = true; now = now + 900; moro.done = {}
+local det2, wit = 0, 0
+local realDet2, realWit = moro.detention, moro.withered
+moro.stage("detention")   -- the real stage: its run is "Seven-Three"
+moro.detention = function() det2 = det2 + 1 end
+moro.withered = function() wit = wit + 1 end
+moro.line("Merus says, 'If you still need the rubbing, keep your sealstone loose and say 'seal' to the ")
+moro.line("archivist. The escaped copy requires a group.'")
+ok(moro.pending == nil, "Seven-Three already running: Merus's line doesn't queue it again")
+moro.line("You receive Seven-Three's copy lattice.")
+ok(moro.done.detention, "the copy lattice: Seven-Three is done")
+moro.stop()
+moro.line("Merus says, 'If you still need the rubbing, keep your sealstone loose and say 'seal' to the archivist.'")
+run(5)
+ok(det2 == 0, "Seven-Three done: not again")
+-- the tracker line while something is still running: the Withered Planet waits for it
+moro.stage("seal", "say")
+sent = {}
+moro.line("Merus says, 'The 'tracker' needs three minutes to settle. Explore the Withered Planet while I work. Your landmark is landmark 13.'")
+run(4)
+ok(sent[#sent] == "say tracker" or table.concat(sent, "|"):find("say tracker", 1, true), "says tracker")
+ok(wit == 0, "a stage still running: the Withered Planet waits")
+moro.stop()   -- the stage ends (moro.stop, not the moro stop command, which cancels what was next)
+run(4)
+ok(wit == 1, "then off to the Withered Planet")
+moro.detention, moro.withered = realDet2, realWit
+moro.auto = false
