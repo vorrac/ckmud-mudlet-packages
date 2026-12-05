@@ -1601,8 +1601,7 @@ M.SEVER = {
 --   craft     back to the archivist with all four loose: "takes the four parts and begins setting
 --             the mark" (twenty minutes, then once every two hours); later "folds the finished Kai
 --             brand into your hand".
--- AutoQuest's order: the tablets only show the older marks to "a practiced hand", after Hanaki's
--- longdrill (the cord), so the ink comes after the stone and the cord.
+-- AutoQuest's order (the old clue-then-ink order worked too, on 2026-12-03)
 M.BRAND_PARTS = { "clue", "stone", "cord", "ink", "starlight", "craft" }
 M.brandMarks = M.brandMarks or {}
 local ORDINAL7 = { first = 1, second = 2, third = 3, fourth = 4, fifth = 5, sixth = 6, seventh = 7 }
@@ -2159,10 +2158,16 @@ function M.line(l)
   if world then M.brandWorld = world; M.save(); info("green", "Kai Brand: the cold trace is on " .. world) end
   local onth, oglyph = l:match("^The (%a+) older mark is the (%a+)%.")
   if onth and ORDINAL7[onth] then M.brandMarks[ORDINAL7[onth]] = oglyph; return end
-  -- seen 2026-12-05, before and after the cord: what the tablets want is still unknown (not the cord)
+  -- "The tablet waits for a practiced hand to read it." = you already hold the seal ink (the logs:
+  -- the ink was made on 2026-12-03, and the tablets said this on every later try). AutoQuest
+  -- only reads them without the ink; here it counts as the ink part done.
   if l:find("The tablet waits for a practiced hand", 1, true) then
-    if run.active and run.lastPart == "ink" then M.stop() end
-    return info("yellow", "Kai Brand ink: the tablet wants \"a practiced hand\". Make sure the sigil, cord and splinter are loose (not in a bag), then moro stage brand ink")
+    if run.active and run.lastPart == "ink" and run.finish then
+      clear()
+      info("green", "Kai Brand: you already hold the seal ink")
+      return run.finish()
+    end
+    return info("green", "Kai Brand: you already hold the seal ink")
   end
   if l:find("wrong older mark breaks the pattern", 1, true) or l:find("mistaken marks need sixty seconds", 1, true) then
     if run.active and run.lastPart == "ink" then M.stop() end

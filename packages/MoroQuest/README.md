@@ -266,7 +266,7 @@ only` does just that one:
 | `clue` | Otherworld: on the Seal Floor `look seam`, then `say brand` to the Kai archivist. He names the world with the cold trace (saved) |
 | `stone` | Namek's surface: follow `radar` ("Old stone: N squares, ...") to the splinter, then by Oriz in the basin hall |
 | `cord` | Konats: Hanaki's `say longdrill`, twelve calls answered with `sever <call>`. One strike breaks it, then half an hour's wait |
-| `ink` | After the cord (before it the tablets say "The tablet waits for a practiced hand"): `look tablet` in the five alcoves names seven older marks; `inscribe` all seven on the Seal Floor ("Seven threads lift") |
+| `ink` | `look tablet` in the five alcoves names seven older marks; `inscribe` all seven on the Seal Floor ("Seven threads lift"). If you already hold the ink the tablets say "The tablet waits for a practiced hand": it moves on |
 | `starlight` | The world the archivist named, at night: follow `calibrate` ("Cold trace: N squares, ...") to the drained starlight. In daylight it waits for night |
 | `craft` | Back to the archivist with all four loose: he sets the brand in twenty minutes (one every two hours). Run `craft` again to collect it |
 

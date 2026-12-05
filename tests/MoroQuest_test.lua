@@ -1384,4 +1384,12 @@ ok(table.concat(moro.BRAND_PARTS, ",") == "clue,stone,cord,ink,starlight,craft",
 fresh()
 moro.stage("brand", "ink only")
 moro.line("The tablet waits for a practiced hand to read it.")
-ok(LOG:find("practiced hand", 1, true) and not LOG:find("moro stage brand cord", 1, true), "tablets want a practiced hand: says so, no loop back to the cord")
+ok(LOG:find("already hold the seal ink", 1, true) and LOG:find("seal ink (seven older marks) done", 1, true),
+  "practiced hand = the ink is already yours: the ink part is done: " .. LOG)
+-- and in a full run it carries on to the next part (the starlight)
+fresh()
+moro.stage("brand", "ink")
+moro.line("The tablet waits for a practiced hand to read it.")
+run(4)
+ok(LOG:find("Kai Brand: the drained starlight", 1, true) or LOG:find("starlight", 1, true), "then on to the starlight: " .. LOG)
+moro.stop()
