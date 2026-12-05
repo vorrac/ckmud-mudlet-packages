@@ -862,6 +862,7 @@ respond = function(c)
   if c == "survey 13 fly" then return say("You have arrived at Withered Planet.") end
   if c == "signal" then signalled = true; return say("The Patrol beacon finds the sorcerer. Moro rises over the grey world.") end
 end
+moro.brandHeld = true   -- with the Kai Brand already in hand, straight on to the raid
 moro.stage("veins")
 run(120)
 local n = 0; for _ in pairs(severed) do n = n + 1 end
@@ -870,6 +871,7 @@ ok(vaulted and where == "Merus's Office", "elder, Merus, the vault and back to M
 ok(LOG:find("on to Moro's raid", 1, true), "then on to the raid by itself (no group needed)")
 run(30)
 ok(signalled, "flies over the Withered Planet and signals")
+moro.brandHeld = nil
 respond = nil
 
 -- 16. The final report
@@ -1340,4 +1342,39 @@ moro.stop()   -- the stage ends (moro.stop, not the moro stop command, which can
 run(4)
 ok(wit == 1, "then off to the Withered Planet")
 moro.detention, moro.withered = realDet2, realWit
+moro.auto = false
+
+-- after the veins: the Kai Brand first (as AutoQuest does), then the raid
+fresh(); moro.auto = true; now = now + 1200; moro.done = {}; moro.brandHeld = nil
+local calls = {}
+local realBrand, realRaid = moro.brand, moro.raid
+moro.raid = function() calls[#calls + 1] = "raid" end
+local brandRuns = 0
+moro.brand = function(part)
+  brandRuns = brandRuns + 1
+  calls[#calls + 1] = "brand " .. tostring(part)
+  if brandRuns == 1 then moro.brandLastPart = "cord"          -- a broken cord: stops short
+  elseif brandRuns == 2 then moro.line("the Kai archivist takes the four parts and begins setting the mark.")
+  else moro.line("the Kai archivist folds the finished Kai brand into your hand.") end
+end
+moro.line("Merus says, 'The veins are cut. He is starving now, and a starving thing comes out to feed.'")
+run(10)
+ok(calls[1] == "brand nil" and LOG:find("Before Moro's raid: the Kai Brand", 1, true), "veins cut: the Kai Brand first: " .. table.concat(calls, ","))
+ok(LOG:find("stopped at the cord", 1, true) and #calls == 1, "a part stops short: waits ten minutes")
+run(610)
+ok(calls[2] == "brand cord", "then tries again from that part: " .. table.concat(calls, ","))
+ok(LOG:find("in 20 min", 1, true) and #calls == 2, "the archivist sets it: waits the twenty minutes")
+run(1210)
+ok(calls[3] == "brand craft" and calls[4] == "raid", "collects it, then Moro's raid: " .. table.concat(calls, ","))
+-- moro stop cancels the brand-then-raid
+fresh(); moro.brandHeld = nil; calls = {}; brandRuns = 0
+moro.beforeRaid()
+moro.command("stop")
+run(700)
+ok(#calls == 1 and moro.brandAuto == nil, "moro stop: no more brand tries, no raid: " .. table.concat(calls, ","))
+-- the brand already in hand: straight to the raid
+fresh(); moro.brandHeld = true; calls = {}
+moro.beforeRaid()
+ok(calls[1] == "raid", "Kai Brand in hand: straight to the raid")
+moro.brand, moro.raid, moro.brandHeld = realBrand, realRaid, nil
 moro.auto = false

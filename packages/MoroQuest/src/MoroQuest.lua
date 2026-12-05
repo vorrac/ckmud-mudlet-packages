@@ -1455,7 +1455,7 @@ function M.veins(from)
   run = { active = true, tried = {}, trigs = {}, planet = "the Withered veins", i = 1, leg = leg }
   run.finish = function()
     clear(); run.active = false; run.leg = nil
-    if M.autoNext("raid", function() M.raid() end) then
+    if M.autoNext("raid", function() M.beforeRaid() end) then
       return info("green", "Veins cut and the stone in the vault: on to Moro's raid (keep breathing protection on)")
     end
     info("green", "Veins cut and the stone in the vault. Moro's raid next (breathing protection): moro stage raid")
@@ -1506,7 +1506,7 @@ function M.elder()
   run = { active = true, tried = {}, trigs = {}, planet = "the Aoru elder", i = 1, leg = elderLeg() }
   run.finish = function()
     clear(); run.active = false; run.leg = nil
-    if M.autoNext("raid", function() M.raid() end) then
+    if M.autoNext("raid", function() M.beforeRaid() end) then
       return info("green", "Veins cut and the stone in the vault: on to Moro's raid (keep breathing protection on)")
     end
     info("green", "Veins cut and the stone in the vault. Moro's raid next (breathing protection): moro stage raid")
@@ -1775,6 +1775,7 @@ nextBrandPart = function()
   local leg, what = BRAND[name](name == "ink" and run.lastPart == "clue")
   if not leg then M.stop(); return info("yellow", "Kai Brand: " .. what) end
   run.leg, run.i, run.planet, run.lastPart = leg, 1, what, name
+  M.brandLastPart = name
   run.finish = function()
     clear(); run.leg = nil
     info("green", "Kai Brand: " .. what .. " done")
@@ -1784,6 +1785,60 @@ nextBrandPart = function()
   end
   info("green", "Kai Brand: " .. what)
   nextStep()
+end
+
+-- After the veins and the elder, as AutoQuest does: make the Kai Brand, then Moro's raid. A part
+-- that stops short (a cooldown, daylight, a broken cord) is tried again in ten minutes, three times;
+-- then the raid goes ahead without it. The archivist's twenty minutes of setting are waited out.
+local brandThenRaid
+local function brandLaunch(A)
+  A.launched = true
+  M.brand(A.part)
+  local function poll()
+    if M.brandAuto ~= A then return end
+    if run.active then A.timer = tempTimer(5, poll) else brandThenRaid() end
+  end
+  A.timer = tempTimer(5, poll)
+end
+brandThenRaid = function()
+  local A = M.brandAuto
+  if not A then return end
+  local function later(secs, fn) A.timer = tempTimer(secs, function() if M.brandAuto == A then fn() end end) end
+  if M.brandHeld then
+    M.brandAuto = nil
+    info("green", "Kai Brand in hand: on to Moro's raid")
+    return M.raid()
+  end
+  if M.brandReadyAt and now() < M.brandReadyAt then
+    A.launched, A.part = false, "craft"
+    local mins = math.ceil((M.brandReadyAt - now()) / 60)
+    info("green", ("Kai Brand: back to the archivist in %d min to collect it, then Moro's raid"):format(mins))
+    return later(M.brandReadyAt - now() + 5, function() brandLaunch(A) end)
+  end
+  if A.launched then
+    A.launched, A.tries = false, A.tries + 1
+    if A.tries > 3 then
+      M.brandAuto = nil
+      info("yellow", "No Kai Brand after three tries: on to Moro's raid without it")
+      return M.raid()
+    end
+    A.part = M.brandLastPart
+    info("yellow", ("Kai Brand stopped at the %s: trying again in ten minutes (%d of 3)"):format(tostring(A.part), A.tries))
+    return later(600, function() brandLaunch(A) end)
+  end
+  brandLaunch(A)
+end
+function M.beforeRaid()
+  if M.brandAuto then return end
+  if M.brandHeld then return M.raid() end
+  M.brandAuto = { tries = 0 }
+  info("green", "Before Moro's raid: the Kai Brand")
+  brandThenRaid()
+end
+function M.cancelBrandAuto()
+  local A = M.brandAuto
+  if A and A.timer and type(killTimer) == "function" then killTimer(A.timer) end
+  M.brandAuto = nil
 end
 
 -- "Sister Voll steps out of the dark at the end of the block, and the riot here has a leader."
@@ -2149,7 +2204,7 @@ function M.line(l)
     return info("green", "The Moro questline is done for this remort")
   end
   if l:find("^Merus says, 'The veins are cut") then
-    if M.autoNext("raid", function() M.raid() end) then return info("green", "On to Moro's raid (keep breathing protection on)") end
+    if M.autoNext("raid", function() M.beforeRaid() end) then return info("green", "On to Moro's raid (keep breathing protection on)") end
     return info("green", "Moro's raid: breathing protection, then moro stage raid (flies up over the Withered Planet and signals)")
   end
   if l:find("^The vein wakes a guardian%.") then
@@ -2387,7 +2442,7 @@ function M.command(c, arg)
       .. ". moro stage brand makes it (clue, ink, stone, cord, starlight, craft)")
   elseif c == "brand" then M.brand(arg)
   elseif c == "lost" then M.lost()
-  elseif c == "stop" then M.pending = nil; M.stop()
+  elseif c == "stop" then M.pending = nil; M.cancelBrandAuto(); M.stop()
   elseif c == "status" then M.status()
   else M.help() end
 end
@@ -2401,6 +2456,7 @@ function M.status()
     line("Running", (run.planet or "a stage") .. (n and n > 0 and string.format(" (step %d of %d)", math.min(run.i or 1, n), n) or ""))
   else line("Running", "nothing") end
   if M.pending then line("Next", M.pending .. " (starting by itself)") end
+  if M.brandAuto then line("Next", "the Kai Brand, then Moro's raid") end
   if M.lastNote then
     local mins = math.floor((now() - (M.lastNoteAt or now())) / 60)
     line("Last", M.lastNote .. (mins > 0 and string.format(" (%d min ago)", mins) or " (just now)"))

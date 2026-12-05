@@ -49,7 +49,7 @@ Helpers for the Moro questline (Agent Merus, Galactic Patrol). Type `moro help`.
 | `elder` | After the veins: the Aoru elder, then Merus's Records Vault and back to Merus |
 | `raid` | Over the Withered Planet, `signal`, Moro rises |
 | `final` | After the raid: pursue Merus and say report |
-| `brand` | Optional: the Kai Brand for the raid, every part (`brand <part>` from that part on, `brand <part> only` just it) |
+| `brand` | The Kai Brand for the raid (made by itself before it), every part (`brand <part>` from that part on, `brand <part> only` just it) |
 | `lost` | Lost a quest item: pursue Merus and `say lost` |
 | `wardcell` | With Boss Macareni's ward cell: `pursue merus` |
 | `warden` | `pursue irico` with the ward cell, then take his log back to Merus |
@@ -236,8 +236,8 @@ third it pursues the Aoru elder (and says `memory` for the stone if he doesn't g
 and back west to Merus for the reward. `moro stage veins 2` or `3` starts from a chamber you've
 already cleared; `moro stage elder` does just the elder-to-Merus part.
 
-Moro's raid needs breathing protection. It starts by itself once the veins are cut (no group
-needed), or run `moro stage raid`. It flies up over the Withered
+Moro's raid needs breathing protection. Once the veins are cut it makes the Kai Brand first (below),
+then starts the raid by itself (no group needed); or run `moro stage raid`. It flies up over the Withered
 Planet and sends `signal`, and Moro, the Sealed Sorcerer rises. If the beacon says the next boss
 reset is a few minutes off, it waits and signals again. The fight is yours, with some help:
 
@@ -252,9 +252,12 @@ reset is a few minutes off, it waits and signals again. The fight is yours, with
 These came from the official AutoQuest plugin's code, not from your logs, so the exact lines are
 unconfirmed until you see them.
 
-## The Kai Brand (optional)
+## The Kai Brand
 
 `moro stage brand` makes the Kai Brand, which strips what Moro stole when it lands on him in the raid.
+As AutoQuest does, it's made by itself after the veins and the elder, right before the raid. A part that
+stops short (a cooldown, daylight, a broken cord) is tried again in ten minutes, up to three times; then
+the raid goes ahead without it. It waits out the archivist's twenty minutes of setting and collects it.
 Six parts, one after another; `moro stage brand <part>` starts from a part, `moro stage brand <part>
 only` does just that one:
 
