@@ -1284,3 +1284,30 @@ moro.auto = false
 moro.line("Merus says, 'Bring a group. Take the boarding tube east from the freighter's Docking Collar.'")
 ok(LOG:find("moro stage brigade", 1, true), "auto off: just says moro stage brigade")
 moro.brigade = realBrigade
+
+-- the archivist's line comes while the First Seal stage is still finishing: wait, then Seven-Three
+fresh(); moro.auto = true; now = now + 600
+local det = 0
+local realDet = moro.detention
+moro.detention = function() det = det + 1 end
+moro.stage("seal", "say")   -- something running
+moro.line("the Kai archivist says, 'The stone belongs to this seal. Take its pattern to the Patrol's Detention ")
+moro.line("Level with your group, then report to Merus. Keep it for the tracker.'")
+run(6)
+ok(det == 0, "a stage still running: Seven-Three waits")
+local st = ""
+local realCecho = cecho
+cecho = function(t) st = st .. t end
+moro.status()
+cecho = realCecho
+ok(st:find("Running", 1, true) and st:find("detention (starting by itself)", 1, true) and st:find("on to Seven-Three", 1, true),
+  "moro status: running, next and last: " .. st)
+moro.stop()   -- the stage ends (not moro stop's command, which would cancel the next)
+run(4)
+ok(det == 1, "once it's done: on to Seven-Three by itself")
+st = ""; cecho = function(t) st = st .. t end
+moro.status()
+cecho = realCecho
+ok(st:find("nothing", 1, true) and not st:find("starting by itself", 1, true), "moro status: nothing running, nothing pending: " .. st)
+moro.detention = realDet
+moro.auto = false

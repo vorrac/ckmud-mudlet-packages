@@ -12,6 +12,7 @@ Helpers for the Moro questline (Agent Merus, Galactic Patrol). Type `moro help`.
 | `moro space <cmd>` | What gets you somewhere you can `leave` into space (default `crecall`, the Galactic Federation clan hall) |
 | `moro otherworld <cmds>` | Commands (;-separated, your aliases work, e.g. `ot`) to get above King Kai's planet (default `recall;fly;fly`) |
 | `moro attack <cmd>` | Attack used on rivals and escapees (default `de`) |
+| `moro status` | What is running (and which step), what starts next, and the last thing that happened |
 | `moro stop` | Stop whatever is running |
 
 ## Stages

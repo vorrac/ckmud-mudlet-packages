@@ -29,7 +29,11 @@ M.space  = M.space or "crecall"                  -- gets you somewhere you can `
 M.otherworld = M.otherworld or "recall;fly;fly"  -- King Kai's planet, then up above it for the Otherworld survey
 M.names  = M.names or {}
 
-local function info(color, msg) cecho("\n<" .. color .. ">[moro] " .. msg .. "\n") end
+local function info(color, msg)
+  -- the last progress note, for moro status
+  if color ~= "white" then M.lastNote, M.lastNoteAt = msg, (type(getEpoch) == "function" and getEpoch() or os.time()) end
+  cecho("\n<" .. color .. ">[moro] " .. msg .. "\n")
+end
 local function now() return type(getEpoch) == "function" and getEpoch() or os.time() end
 
 -- The Kai Brand's progress survives restarts: the world the archivist named, and the brand in hand
@@ -1876,13 +1880,27 @@ end
 
 -- ---------------------------------------------------------------- every line
 -- The group stages (Brigade ship, Seven-Three, Moro's raid) start by themselves too: solo is fine.
--- Once per stage in two minutes, so Merus repeating himself doesn't start it twice.
+-- Once per stage in two minutes, so Merus repeating himself doesn't start it twice. If a stage
+-- is still finishing (the First Seal's last step comes after the archivist's line), wait for it.
 local autoStarted = {}
 function M.autoNext(name, fn)
   if not M.auto then return false end
-  if run.active or now() - (autoStarted[name] or -1e9) < 120 then return true end
+  if now() - (autoStarted[name] or -1e9) < 120 then return true end
   autoStarted[name] = now()
-  tempTimer(2, function() if not run.active then fn() end end)
+  M.pending = name
+  local tries = 0
+  local function go()
+    if M.pending ~= name then return end   -- moro stop, or another stage took over
+    if run.active then
+      tries = tries + 1
+      if tries <= 30 then return tempTimer(2, go) end
+      M.pending = nil
+      return info("yellow", "Still busy after a minute, not starting " .. name .. ": moro stage " .. name)
+    end
+    M.pending = nil
+    fn()
+  end
+  tempTimer(2, go)
   return true
 end
 
@@ -2299,6 +2317,7 @@ M.HELP = {
   { "moro attack <cmd>",       "Attack used on rivals and escapees (default de)" },
   { "moro ki <cmd>",           "A ki attack for Shimorekka, whom blows don't hurt (default: the attack above)" },
   { "moro brand",              "The optional Kai Brand (moro stage brand): status, and what it does" },
+  { "moro status",             "What is running, what starts next, and the last thing that happened" },
   { "moro stop",               "Stop whatever is running" },
   { "moro update",             "Update MoroQuest to the latest release" },
 }
@@ -2356,8 +2375,26 @@ function M.command(c, arg)
       .. ". moro stage brand makes it (clue, ink, stone, cord, starlight, craft)")
   elseif c == "brand" then M.brand(arg)
   elseif c == "lost" then M.lost()
-  elseif c == "stop" then M.stop()
+  elseif c == "stop" then M.pending = nil; M.stop()
+  elseif c == "status" then M.status()
   else M.help() end
+end
+
+-- moro status: what's running, what starts next, and the last thing that happened
+function M.status()
+  local function line(k, v) cecho(string.format("  <white>%-10s<reset>%s\n", k, v)) end
+  cecho("\n<cyan>Moro questline status:\n")
+  if run.active then
+    local n = run.leg and #run.leg
+    line("Running", (run.planet or "a stage") .. (n and n > 0 and string.format(" (step %d of %d)", math.min(run.i or 1, n), n) or ""))
+  else line("Running", "nothing") end
+  if M.pending then line("Next", M.pending .. " (starting by itself)") end
+  if M.lastNote then
+    local mins = math.floor((now() - (M.lastNoteAt or now())) / 60)
+    line("Last", M.lastNote .. (mins > 0 and string.format(" (%d min ago)", mins) or " (just now)"))
+  end
+  line("Auto", M.auto and "on" or "off (moro auto on)")
+  line("Kai Brand", M.brandHeld and "in hand" or "not in hand")
 end
 
 -- ---------------------------------------------------------------- Gumshoe's `gum repeat`
