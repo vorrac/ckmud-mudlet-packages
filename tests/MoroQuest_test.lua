@@ -1393,3 +1393,20 @@ moro.line("The tablet waits for a practiced hand to read it.")
 run(4)
 ok(LOG:find("Kai Brand: the drained starlight", 1, true) or LOG:find("starlight", 1, true), "then on to the starlight: " .. LOG)
 moro.stop()
+
+-- seen 2026-12-05: after Moro, it kept sending target/de zauyogi at his dropped set pieces
+fresh(); moro.auto = true; now = now + 3000; moro.addsUp = {}
+moro.line("Zauyogi's Guarding Gauntlets lies here. (Tier 10) [Set]")
+moro.line("Zauyogi's Barrier Crest lies here. (Tier 10) [Set]")
+ok(#sent == 0 and not next(moro.addsUp), "items on the ground aren't Zauyogi: " .. table.concat(sent, "|"))
+moro.line("Zauyogi sweeps his hands apart. The gathered light breaks over the fighters surrounding Moro!")
+ok(sent[1] == "target zauyogi", "Zauyogi himself: turns on him")
+now = now + 10; sent = {}
+moro.line("Zauyogi falls. The ring around Moro cracks, then tears apart. Moro can be hurt again!")
+ok(not moro.addsUp["Zauyogi"] and #sent == 0, "Zauyogi falls: crossed off: " .. table.concat(sent, "|"))
+moro.addsUp = { Zauyogi = true }; now = now + 10; sent = {}
+moro.line("You're not fighting anyone to switch targets!")
+ok(not next(moro.addsUp), "not fighting: forgets the adds")
+moro.line("Zauyogi's Barrier Crest lies here. (Tier 10) [Set]")
+ok(#sent == 0, "and stays quiet: " .. table.concat(sent, "|"))
+moro.auto = false

@@ -1550,14 +1550,26 @@ M.ADDS = {
 }
 M.addsUp = M.addsUp or {}
 local lastAdd = 0
+-- An item on the ground isn't the add: "Zauyogi's Guarding Gauntlets lies here. (Tier 10) [Set]"
+-- (seen 2026-12-05: it kept targeting Zauyogi over his dropped set pieces after the fight)
+local function isItemLine(low)
+  return low:find(" lies here", 1, true) or low:find(" is lying here", 1, true) or low:find("%(tier %d+%)")
+    or low:find("%[set%]") or low:find("^you get ") or low:find("^you receive ")
+end
 local function addLine(l)
   local low = l:lower()
-  for _, list in pairs(M.ADDS) do
-    for _, a in ipairs(list) do
-      local name = a[1]:lower()
-      if low:find(name, 1, true) then
-        if low:find(" is dead!", 1, true) then M.addsUp[a[1]] = nil
-        elseif not low:find("^you ") then M.addsUp[a[1]] = true end
+  -- no fight: forget the adds
+  if low:find("^you're not fighting anyone") then M.addsUp = {}; return end
+  if not isItemLine(low) then
+    for _, list in pairs(M.ADDS) do
+      for _, a in ipairs(list) do
+        local name = a[1]:lower()
+        local at, e = low:find(name, 1, true)
+        -- "Zauyogi's ..." is something of his, not him (unless the add's own name is possessive)
+        if at and low:sub(e + 1, e + 2) ~= "'s" then
+          if low:find(" is dead!", 1, true) or low:find("^" .. name:gsub("%p", "%%%0") .. " falls%.") then M.addsUp[a[1]] = nil
+          elseif not low:find("^you ") then M.addsUp[a[1]] = true end
+        end
       end
     end
   end
