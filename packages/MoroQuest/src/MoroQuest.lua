@@ -2159,10 +2159,10 @@ function M.line(l)
   if world then M.brandWorld = world; M.save(); info("green", "Kai Brand: the cold trace is on " .. world) end
   local onth, oglyph = l:match("^The (%a+) older mark is the (%a+)%.")
   if onth and ORDINAL7[onth] then M.brandMarks[ORDINAL7[onth]] = oglyph; return end
-  -- seen 2026-12-05 reading the tablets right after the clue: the older marks need the cord first
+  -- seen 2026-12-05, before and after the cord: what the tablets want is still unknown (not the cord)
   if l:find("The tablet waits for a practiced hand", 1, true) then
     if run.active and run.lastPart == "ink" then M.stop() end
-    return info("yellow", "Kai Brand ink: the tablets need a practiced hand. Do Hanaki's longdrill first: moro stage brand cord, then moro stage brand ink")
+    return info("yellow", "Kai Brand ink: the tablet wants \"a practiced hand\". Make sure the sigil, cord and splinter are loose (not in a bag), then moro stage brand ink")
   end
   if l:find("wrong older mark breaks the pattern", 1, true) or l:find("mistaken marks need sixty seconds", 1, true) then
     if run.active and run.lastPart == "ink" then M.stop() end

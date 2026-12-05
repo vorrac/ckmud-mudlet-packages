@@ -1384,4 +1384,4 @@ ok(table.concat(moro.BRAND_PARTS, ",") == "clue,stone,cord,ink,starlight,craft",
 fresh()
 moro.stage("brand", "ink only")
 moro.line("The tablet waits for a practiced hand to read it.")
-ok(LOG:find("moro stage brand cord", 1, true), "tablets need a practiced hand: points at the cord first")
+ok(LOG:find("practiced hand", 1, true) and not LOG:find("moro stage brand cord", 1, true), "tablets want a practiced hand: says so, no loop back to the cord")
