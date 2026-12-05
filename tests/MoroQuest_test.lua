@@ -1410,3 +1410,61 @@ ok(not next(moro.addsUp), "not fighting: forgets the adds")
 moro.line("Zauyogi's Barrier Crest lies here. (Tier 10) [Set]")
 ok(#sent == 0, "and stays quiet: " .. table.concat(sent, "|"))
 moro.auto = false
+
+-- seen 2026-12-05: Robo the Android jumped Vorricer on the radar walk to the old stone; after
+-- the fight only "radar" went out again and nothing read the answer, so it sat until it timed out
+fresh(); moro.auto = true
+moro.stage("brand", "stone only")
+moro.brandFollow("stone")
+sent = {}
+say("Old stone: 35 squares, south west.")
+run(1)
+ok(sent[#sent] == "radar" and #sent > 2, "radar walk: steps and reads again: " .. table.concat(sent, "|"))
+say("Robo the Android flies out of nowhere and attacks you!")
+run(1)
+ok(LOG:find("Rival: Robo the Android", 1, true) and sent[#sent] == "de robo", "rival: fights back: " .. table.concat(sent, "|"))
+say("Old stone: 34 squares, south west.")
+run(1)
+ok(sent[#sent] == "de robo", "mid-fight readings are left alone: " .. table.concat(sent, "|"))
+say("Robo the Android is dead!  R.I.P.")
+run(2)
+ok(sent[#sent] == "radar", "rival down: radar again: " .. table.concat(sent, "|"))
+sent = {}
+say("Old stone: 34 squares, south west.")
+run(1)
+ok(#sent > 1 and sent[#sent] == "radar", "and keeps walking on the readings: " .. table.concat(sent, "|"))
+sent = {}
+say("You lift a splinter of the old stone.")
+run(1)
+ok(table.concat(sent, "|"):find("survey", 1, true), "splinter: on to Oriz's hall: " .. table.concat(sent, "|"))
+moro.stop()
+-- a rival with nothing running: fight back anyway
+fresh(); sent = {}
+say("Robo the Android flies out of nowhere and attacks you!")
+run(1)
+ok(sent[1] == "de robo", "rival between steps: fights back: " .. table.concat(sent, "|"))
+
+-- seen the same night: "moro stage brand craft)" started the whole brand over from the clue,
+-- while the archivist was still setting it
+fresh(); LOG = ""
+moro.command("stage", "brand craft)")
+ok(LOG:find("the archivist, to set the Kai Brand", 1, true) and not LOG:find("clue", 1, true), "stray bracket: still the craft: " .. LOG)
+moro.stop()
+-- a full brand while it's being set: collect it, don't redo the clue and the stone
+fresh(); LOG = ""; moro.brandHeld = nil
+moro.brandReadyAt = now + 300
+moro.stage("brand")
+ok(LOG:find("collecting it", 1, true) and not LOG:find("archivist's clue", 1, true), "being set: straight to collecting: " .. LOG)
+moro.stop()
+-- the archivist says it's still being set mid-run: wait, then back to him for it
+fresh(); LOG = ""; moro.brandReadyAt = nil
+moro.stage("brand", "clue")
+moro.line("The archivist keeps his hands above the unfinished mark. The twenty-minute setting is still in progress.")
+ok(LOG:find("collecting it from the archivist in 2 min", 1, true), "still being set: waits: " .. LOG)
+LOG = ""
+run(130)
+ok(LOG:find("the archivist, to set the Kai Brand", 1, true), "then goes to collect it: " .. LOG)
+moro.line("The archivist folds the finished Kai brand into your hand.")
+ok(moro.brandHeld and not moro.brandReadyAt, "brand in hand")
+moro.stop(); moro.brandHeld = nil
+moro.auto = false

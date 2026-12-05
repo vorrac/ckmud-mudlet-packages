@@ -1636,11 +1636,12 @@ local function toSurface(leg, planet)
 end
 
 -- Follow "<what>: N squares, <way>." readings from `cmd` (the radar or the spectrometer)
-local function follow(what, cmd, done, stops)
+local function follow(what, cmd, done, stops, h)
   clear()
-  local h = { n = 0, steps = 0 }
+  h = h or { n = 0, steps = 0 }
   local function again() send(cmd); timeout(60, what) end
-  run.resume = again
+  -- after a rival (whose fight cleared these triggers) set them all up again, not just the reading
+  run.resume = function() follow(what, cmd, done, stops, h) end
   on(what .. ": ", function()
     local l = line or ""
     h.steps = h.steps + 1
@@ -1724,9 +1725,13 @@ BRAND.starlight = function()
   return leg, "the drained starlight on " .. world
 end
 BRAND.craft = function()
-  local leg = toArchivist({})
+  local leg = {}
+  local left = M.brandReadyAt and M.brandReadyAt - now()
+  if left and left > 0 then leg[1] = { delay = math.ceil(left) + 5 } end
+  toArchivist(leg)
+  -- "the setting is still in progress" isn't here: M.line waits it out and comes back
   leg[#leg + 1] = { wait = { "begins setting the mark", "finished Kai brand into your hand", "mark already in your keeping",
-    "setting is still in progress", "cannot be set for you twice", "finished mark remains on the setting stone" }, soft = true, timeout = 8 }
+    "cannot be set for you twice", "finished mark remains on the setting stone" }, soft = true, timeout = 8 }
   return leg, "the archivist, to set the Kai Brand"
 end
 
@@ -1769,6 +1774,12 @@ end
 -- moro stage brand [part]: every part still to do from `part` on (default: all, from the clue)
 function M.brand(part, only)
   local start = 1
+  -- the archivist is already setting it (the four parts went to him): collect it, don't start over
+  if (not part or part == "clue") and M.brandReadyAt and not M.brandHeld then
+    part = "craft"
+    local left = math.max(0, math.ceil((M.brandReadyAt - now()) / 60))
+    info("green", "Kai Brand: the archivist is setting it" .. (left > 0 and (", " .. left .. " min left") or "") .. ": collecting it")
+  end
   if part then
     start = nil
     for i, p in ipairs(M.BRAND_PARTS) do if p == part then start = i end end
@@ -1798,6 +1809,17 @@ nextBrandPart = function()
   end
   info("green", "Kai Brand: " .. what)
   nextStep()
+end
+
+-- The archivist is still setting the brand: whatever part this run was on, wait, then collect it
+function M.brandWaitSet(secs)
+  clear()
+  run.leg = nil
+  for i, p in ipairs(M.BRAND_PARTS) do if p == "craft" then run.brandAt = i end end
+  local function collect() run.resume = nil; if run.active then nextBrandPart() end end
+  run.resume = collect   -- a rival in the meantime: straight back to the archivist
+  info("green", ("Kai Brand: collecting it from the archivist in %d min"):format(math.max(1, math.ceil((secs - 5) / 60))))
+  run.timer = tempTimer(secs, function() run.timer = nil; collect() end)
 end
 
 -- After the veins and the elder, as AutoQuest does: make the Kai Brand, then Moro's raid. A part
@@ -1875,8 +1897,12 @@ M.MOVES = { n = true, s = true, e = true, w = true, u = true, d = true, ne = tru
 
 -- A rival jumps you on the way: fight back, then pick the step up again (redo the pursue)
 function M.rival(name)
-  if not run.active or run.rival then return end
-  local target = name:match("^(%S+)"):lower()
+  local target = (name:match("^(%S+)") or name):lower()
+  if not run.active then   -- between steps: fight back all the same, nothing to resume
+    info("yellow", "Rival: " .. name .. " - fighting back")
+    return send(M.attack .. " " .. target)
+  end
+  if run.rival then return end
   run.rival = name
   clear()
   info("yellow", "Rival: " .. name .. " - fighting back")
@@ -2190,14 +2216,19 @@ function M.line(l)
     return info("green", "Kai Brand: the archivist is setting it, ready in twenty minutes (then moro stage brand craft)")
   end
   if l:find("finished Kai brand into your hand", 1, true) or l:find("mark already in your keeping", 1, true) then
-    M.brandHeld = true; M.save()
+    M.brandHeld = true; M.brandReadyAt = nil; M.save()
     return info("green", "Kai Brand in hand: keep it loose. In Moro's raid it goes on him by itself (brand moro)")
   end
   if l:find("finished mark remains on the setting stone", 1, true) then
     return info("yellow", "Kai Brand is done but your inventory is full: make room, then moro stage brand craft")
   end
-  if l:find("setting is still in progress", 1, true) then
-    return info("yellow", "Kai Brand: still being set" .. (M.brandReadyAt and (", about " .. math.max(0, math.ceil((M.brandReadyAt - now()) / 60)) .. " min left") or ""))
+  if l:find("twenty-minute setting is still", 1, true) or l:find("setting is still in progress", 1, true) then
+    -- set in an earlier session (no time known): look again every two minutes
+    if not M.brandReadyAt or M.brandReadyAt <= now() then M.brandReadyAt = now() + 120 end
+    local left = M.brandReadyAt - now()
+    info("yellow", "Kai Brand: still being set, about " .. math.max(1, math.ceil(left / 60)) .. " min left")
+    if run.active and run.brandAt then M.brandWaitSet(left + 5) end
+    return
   end
   if l:find("cannot be set for you twice within two hours", 1, true) then
     return info("yellow", "Kai Brand: the archivist sets one every two hours")
@@ -2429,7 +2460,9 @@ function M.command(c, arg)
     for i, st in ipairs(M.STAGES) do cecho(string.format("  <white>%2d <yellow>%-12s<white>%s\n", i, st[1], st[2])) end
   elseif c == "stage" then
     if not arg then return info("yellow", "moro stage <name> [arg]: see moro stages") end
-    local name, rest = arg:match("^(%S+)%s*(.-)$")
+    -- stray punctuation ("brand craft)") would otherwise not match a part
+    local name, rest = arg:gsub("[^%w%s]", " "):match("^%s*(%S+)%s*(.-)%s*$")
+    if rest then rest = rest:gsub("%s+", " ") end
     M.stage(name, rest ~= "" and rest or nil)
   -- the old one-word commands still work
   elseif STAGE[c or ""] then STAGE[c][3](arg)
