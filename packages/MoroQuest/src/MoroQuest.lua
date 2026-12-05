@@ -1554,12 +1554,23 @@ local lastAdd = 0
 -- (seen 2026-12-05: it kept targeting Zauyogi over his dropped set pieces after the fight)
 local function isItemLine(low)
   return low:find(" lies here", 1, true) or low:find(" is lying here", 1, true) or low:find("%(tier %d+%)")
-    or low:find("%[set%]") or low:find("^you get ") or low:find("^you receive ")
+    or low:find("%[set%]") or low:find("^you get ") or low:find("^you receive ") or low:find(" drops ", 1, true)
 end
+-- an add that died stays crossed off for the rest of the fight (seen 2026-12-05: "Zauyogi drops
+-- Dragonball Token..." after his death put him back, and it sent target zauyogi for minutes)
+M.addsDead = M.addsDead or {}
+local DEAD_FOR = 600
+local lastAddName
 local function addLine(l)
   local low = l:lower()
   -- no fight: forget the adds
   if low:find("^you're not fighting anyone") then M.addsUp = {}; return end
+  -- the add we just turned on isn't in the room: cross it off
+  if low:find("^they aren't here") and lastAddName and now() - lastAdd < 6 then
+    M.addsUp[lastAddName], M.addsDead[lastAddName] = nil, now()
+    lastAddName = nil
+    return
+  end
   if not isItemLine(low) then
     for _, list in pairs(M.ADDS) do
       for _, a in ipairs(list) do
@@ -1567,8 +1578,11 @@ local function addLine(l)
         local at, e = low:find(name, 1, true)
         -- "Zauyogi's ..." is something of his, not him (unless the add's own name is possessive)
         if at and low:sub(e + 1, e + 2) ~= "'s" then
-          if low:find(" is dead!", 1, true) or low:find("^" .. name:gsub("%p", "%%%0") .. " falls%.") then M.addsUp[a[1]] = nil
-          elseif not low:find("^you ") then M.addsUp[a[1]] = true end
+          if low:find(" is dead!", 1, true) or low:find("^" .. name:gsub("%p", "%%%0") .. " falls%.") then
+            M.addsUp[a[1]], M.addsDead[a[1]] = nil, now()
+          elseif not low:find("^you ") and now() - (M.addsDead[a[1]] or -DEAD_FOR) >= DEAD_FOR then
+            M.addsUp[a[1]] = true
+          end
         end
       end
     end
@@ -1578,7 +1592,7 @@ local function addLine(l)
   for _, key in ipairs({ "raid", "saganbo", "yuzun" }) do
     for _, a in ipairs(M.ADDS[key]) do
       if M.addsUp[a[1]] then
-        lastAdd = now()
+        lastAdd, lastAddName = now(), a[1]
         send("target " .. a[2])
         return send(M.attack .. " " .. a[2])
       end
@@ -2248,7 +2262,7 @@ function M.line(l)
     return tempTimer(3, function() if not run.active then M.toMerus("Copy lattice") end end)
   end
   if l:find("^Then Merus comes through: When you are clear, bring your final 'report'") then
-    M.raidOn, M.addsUp, M.branded, M.brandTries = nil, {}, nil, nil
+    M.raidOn, M.addsUp, M.addsDead, M.branded, M.brandTries = nil, {}, {}, nil, nil
     return info("green", "Moro is down. Loot up, then moro stage final (pursues Merus and says report)")
   end
   if l:find("Your final 'report', when you are ready%.") then

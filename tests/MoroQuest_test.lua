@@ -1468,3 +1468,24 @@ moro.line("The archivist folds the finished Kai brand into your hand.")
 ok(moro.brandHeld and not moro.brandReadyAt, "brand in hand")
 moro.stop(); moro.brandHeld = nil
 moro.auto = false
+
+-- seen 2026-12-05 (raid): after "Zauyogi is dead!" the next line, "Zauyogi drops Dragonball
+-- Token...", put him back up and it sent target/de zauyogi for minutes
+fresh(); moro.auto = true; now = now + 3000; moro.addsUp, moro.addsDead = {}, {}
+moro.line("Zauyogi sweeps his hands apart. The gathered light breaks over the fighters surrounding Moro!")
+ok(sent[1] == "target zauyogi", "raid: Zauyogi up: turns on him")
+moro.line("Zauyogi is dead!  R.I.P.")
+moro.line("Zauyogi drops Dragonball Token -1000- and 11 more, 4,026 tokens in all.")
+now = now + 10; sent = {}
+moro.line("Zauyogi tries to rise on one elbow, but the strength Moro lent him has already gone.")
+moro.line("Moro, the Planet Eater is dripping blood on the floor. [30,000,005,120]")
+ok(#sent == 0 and not next(moro.addsUp), "dead Zauyogi stays dead: " .. table.concat(sent, "|"))
+-- and if one is stuck anyway, "They aren't here." crosses it off
+moro.addsUp, moro.addsDead = { Yunba = true }, {}; now = now + 10; sent = {}
+moro.line("Moro, the Planet Eater is dripping blood on the floor.")
+ok(sent[1] == "target yunba", "Yunba: turns on her")
+moro.line("They aren't here.")
+now = now + 10; sent = {}
+moro.line("Moro, the Planet Eater is dripping blood on the floor.")
+ok(#sent == 0 and not next(moro.addsUp), "not here: crossed off: " .. table.concat(sent, "|"))
+moro.auto = false
