@@ -1053,6 +1053,21 @@ ok(joined() == "accuse piccolo with gauntlet at midnight | accuse piccolo with g
 G.newCase(); G.room = nil; sent = {}; G.autoChain = true; LOG = ""
 G.done(G.solve())
 ok(#sent == 0 and LOG:find("Not sure enough", 1, true), "auto: a guess is never sent")
+-- January (New Year), as the official AutoMansion: no accusing by itself while the notebook still
+-- has the fast party watch to sort out
+G.newCase(); G.room = nil
+for _, k in ipairs({ "intro", "guests", "chart", "remains", "logs", "partylog", "weapon", "evidence", "plate",
+                     "first-statements", "notebook-end", "final-statements", "accuse" }) do feed(P[k]) end
+local r = G.solve()
+G.case.fastWatch = nil
+feed({ "GALACTIC PATROL, PARTY INCIDENT REPORT", "Season: New Year.", "One honest guest's party watch runs fast.", "Status: OPEN, 30 minutes left" })
+ok(G.case.fastWatch and G.case.seasonName == "New Year", "January: the fast watch is noticed")
+sent = {}; G.autoChain = true; LOG = ""
+G.autoAccuse(r)
+ok(#sent == 0 and LOG:find("fast watch", 1, true), "January: not accusing while the watch is unsorted: " .. LOG)
+G.case.fastWatch = nil; sent = {}
+G.autoAccuse(r)
+ok(joined() == "accuse piccolo with gauntlet at midnight", "January: once sorted, accuses: " .. joined())
 -- off: gum case only says case
 G.command("auto", "off")
 ok(G.auto == false, "gum auto off")

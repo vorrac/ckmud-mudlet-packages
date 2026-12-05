@@ -532,6 +532,11 @@ local function parseLead(done, n, text)
 end
 
 local function notebookLine(l)
+  -- January (New Year): until the fast watch is sorted out the notebook still says "One honest
+  -- guest's party watch ...", and the official AutoMansion won't accuse then ("Missing fast watch")
+  if l:find("party watch", 1, true) then G.case.fastWatch = true end
+  local season = l:match("^Season: ([^.]+)%.")
+  if season then G.case.seasonName = season end
   local mins = l:match("^Status: %u+, (%d+) minutes left")
   if mins then G.case.minutes = tonumber(mins); return end
   -- "Case: the robot DJ smashed, Dining Room" / locked room: "..., Study, bolted from inside"
@@ -691,6 +696,7 @@ function G.line(l)
   -- blocks with ==== borders
   if l:find("^GALACTIC PATROL, PARTY INCIDENT REPORT") then
     B.kind, B.eq, B.section, B.list = "notebook", 0, nil, nil
+    if G.case then G.case.fastWatch = nil end
     G.unsearched, G.unquestioned = {}, {}
   elseif l:find("^STATEMENTS ABOUT ") then
     local t = TIMES[(l:match("^STATEMENTS ABOUT (%u+)") or ""):lower()]
@@ -1796,6 +1802,10 @@ end
 function G.autoAccuse(r)
   if not (r and r.sure) then
     return info("yellow", "Not sure enough to accuse by itself: check gum solve, then gum accuse (twice to confirm)")
+  end
+  if G.case and G.case.fastWatch then
+    return info("yellow", "January's fast watch isn't sorted out in the notebook yet (\"One honest guest's party watch\"): "
+      .. "not accusing by itself. Check gum solve, then gum accuse (twice to confirm). Please send me this case's log.")
   end
   local line = G.accuseLine(r)
   if not line then return end
