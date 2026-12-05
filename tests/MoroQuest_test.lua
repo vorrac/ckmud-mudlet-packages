@@ -1378,3 +1378,10 @@ moro.beforeRaid()
 ok(calls[1] == "raid", "Kai Brand in hand: straight to the raid")
 moro.brand, moro.raid, moro.brandHeld = realBrand, realRaid, nil
 moro.auto = false
+
+-- the Kai Brand parts in AutoQuest's order; the tablets before the cord stop the ink with a hint
+ok(table.concat(moro.BRAND_PARTS, ",") == "clue,stone,cord,ink,starlight,craft", "Kai Brand: AutoQuest's order")
+fresh()
+moro.stage("brand", "ink only")
+moro.line("The tablet waits for a practiced hand to read it.")
+ok(LOG:find("moro stage brand cord", 1, true), "tablets need a practiced hand: points at the cord first")

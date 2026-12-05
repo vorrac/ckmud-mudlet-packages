@@ -1601,7 +1601,9 @@ M.SEVER = {
 --   craft     back to the archivist with all four loose: "takes the four parts and begins setting
 --             the mark" (twenty minutes, then once every two hours); later "folds the finished Kai
 --             brand into your hand".
-M.BRAND_PARTS = { "clue", "ink", "stone", "cord", "starlight", "craft" }
+-- AutoQuest's order: the tablets only show the older marks to "a practiced hand", after Hanaki's
+-- longdrill (the cord), so the ink comes after the stone and the cord.
+M.BRAND_PARTS = { "clue", "stone", "cord", "ink", "starlight", "craft" }
 M.brandMarks = M.brandMarks or {}
 local ORDINAL7 = { first = 1, second = 2, third = 3, fourth = 4, fifth = 5, sixth = 6, seventh = 7 }
 local nextBrandPart
@@ -2157,6 +2159,11 @@ function M.line(l)
   if world then M.brandWorld = world; M.save(); info("green", "Kai Brand: the cold trace is on " .. world) end
   local onth, oglyph = l:match("^The (%a+) older mark is the (%a+)%.")
   if onth and ORDINAL7[onth] then M.brandMarks[ORDINAL7[onth]] = oglyph; return end
+  -- seen 2026-12-05 reading the tablets right after the clue: the older marks need the cord first
+  if l:find("The tablet waits for a practiced hand", 1, true) then
+    if run.active and run.lastPart == "ink" then M.stop() end
+    return info("yellow", "Kai Brand ink: the tablets need a practiced hand. Do Hanaki's longdrill first: moro stage brand cord, then moro stage brand ink")
+  end
   if l:find("wrong older mark breaks the pattern", 1, true) or l:find("mistaken marks need sixty seconds", 1, true) then
     if run.active and run.lastPart == "ink" then M.stop() end
     return info("yellow", "Kai Brand ink: wrong mark. Wait sixty seconds, then moro stage brand ink")
@@ -2365,7 +2372,7 @@ M.STAGES = {
   { "elder",       "After the veins: pursue the Aoru elder, then Merus and his Records Vault", function() M.elder() end },
   { "raid",        "Group + breathing protection: over the Withered Planet, signal, Moro rises", function() M.raid() end },
   { "final",       "After Moro's raid: pursue merus and say report to close the questline", function() M.final() end },
-  { "brand",       "Optional Kai Brand for the raid: clue, ink, stone, cord, starlight, craft [part = from there; part only = just it]", function(a)
+  { "brand",       "Optional Kai Brand for the raid: clue, stone, cord, ink, starlight, craft [part = from there; part only = just it]", function(a)
       local part, only = (a or ""):match("^(%a*)%s*(%a*)$")
       M.brand(part ~= "" and part or nil, only == "only") end },
   { "lost",        "Lost a quest item: pursue merus and say lost for a new one",            function() M.lost() end },
@@ -2439,7 +2446,7 @@ function M.command(c, arg)
   elseif c == "brand" and not arg then
     info("white", "Kai Brand: " .. (M.brandHeld and "in hand, goes on Moro in the raid" or "not in hand")
       .. (M.brandWorld and (". Cold trace world: " .. M.brandWorld) or "")
-      .. ". moro stage brand makes it (clue, ink, stone, cord, starlight, craft)")
+      .. ". moro stage brand makes it (clue, stone, cord, ink, starlight, craft)")
   elseif c == "brand" then M.brand(arg)
   elseif c == "lost" then M.lost()
   elseif c == "stop" then M.pending = nil; M.cancelBrandAuto(); M.stop()

@@ -258,15 +258,15 @@ unconfirmed until you see them.
 As AutoQuest does, it's made by itself after the veins and the elder, right before the raid. A part that
 stops short (a cooldown, daylight, a broken cord) is tried again in ten minutes, up to three times; then
 the raid goes ahead without it. It waits out the archivist's twenty minutes of setting and collects it.
-Six parts, one after another; `moro stage brand <part>` starts from a part, `moro stage brand <part>
+Six parts, one after another, in AutoQuest's order; `moro stage brand <part>` starts from a part, `moro stage brand <part>
 only` does just that one:
 
 | Part | What it does |
 |---|---|
 | `clue` | Otherworld: on the Seal Floor `look seam`, then `say brand` to the Kai archivist. He names the world with the cold trace (saved) |
-| `ink` | `look tablet` in the five alcoves now also names seven older marks: `inscribe` all seven on the Seal Floor ("Seven threads lift") |
 | `stone` | Namek's surface: follow `radar` ("Old stone: N squares, ...") to the splinter, then by Oriz in the basin hall |
 | `cord` | Konats: Hanaki's `say longdrill`, twelve calls answered with `sever <call>`. One strike breaks it, then half an hour's wait |
+| `ink` | After the cord (before it the tablets say "The tablet waits for a practiced hand"): `look tablet` in the five alcoves names seven older marks; `inscribe` all seven on the Seal Floor ("Seven threads lift") |
 | `starlight` | The world the archivist named, at night: follow `calibrate` ("Cold trace: N squares, ...") to the drained starlight. In daylight it waits for night |
 | `craft` | Back to the archivist with all four loose: he sets the brand in twenty minutes (one every two hours). Run `craft` again to collect it |
 
