@@ -81,7 +81,7 @@ local function world(startCard, opts)
     elseif c == "inspect restraints" then
       assert(here == "Cumber's Confinement", "inspect restraints outside the Confinement")
       say("The restraints hum around the echo. The north exit remains your retreat route."); return
-    elseif c == "challenge" then
+    elseif c == "challenge cumber" then
       assert(here == "Cumber's Confinement", "challenge outside the Confinement")
       challenges = challenges + 1
       say("You challenge Cumber's containment echo!")
@@ -271,8 +271,8 @@ LOG, sent = "", {}
 cumber.command("fight"); run(400)
 s = table.concat(sent, "|")
 ok(s:find("^crecall|leave|pursue cumber|south|crecall|leave|pursue rusk"), "not cleared: does Rusk's assignment first")
-ok(paid and s:find("say coupler|pursue cumber|south|inspect restraints|challenge", 1, true), "then back to Cumber: in, inspects the restraints, challenges")
-ok(select(2, s:gsub("flee", "")) == 1 and s:find("challenge|flee|south|challenge", 1, true), "flees the rush aimed at us, goes back in, challenges again")
+ok(paid and s:find("say coupler|pursue cumber|south|inspect restraints|challenge cumber", 1, true), "then back to Cumber: in, inspects the restraints, challenges")
+ok(select(2, s:gsub("flee", "")) == 1 and s:find("challenge cumber|flee|south|challenge cumber", 1, true), "flees the rush aimed at us, goes back in, challenges again")
 ok(LOG:find("bitten chain link", 1, true) and next(timers) == nil, "Cumber dead: reports the trophy and stops")
 
 -- already cleared; Rusk's interlock shut once and Cumber not up once: waits a minute each
@@ -282,8 +282,8 @@ here = "Somewhere"
 LOG, sent, at = "", {}, {}
 cumber.command("fight"); run(200)
 s = table.concat(sent, "|")
-ok(s == "pursue cumber|pursue cumber|south|pursue cumber|south|inspect restraints|challenge", "no ki, then the interlock shut: tries again each time")
-ok(at["challenge"] - at["pursue cumber"] >= 120 and not LOG:find("bitten", 1, true) and next(timers) == nil, "waits a minute each time; no trophy, none reported")
+ok(s == "pursue cumber|pursue cumber|south|pursue cumber|south|inspect restraints|challenge cumber", "no ki, then the interlock shut: tries again each time")
+ok(at["challenge cumber"] - at["pursue cumber"] >= 120 and not LOG:find("bitten", 1, true) and next(timers) == nil, "waits a minute each time; no trophy, none reported")
 
 MSDP.Player.BasePl = nil
 world(1, { cleared = true, fight = { { { 3, DEAD[1] } } } })

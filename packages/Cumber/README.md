@@ -41,7 +41,7 @@ to space, `pursue cumber`, and goes `south` into Cumber's Confinement.
 
 - If the interlock says you have not done the rehearsal, it does Rusk's assignment first, then comes back.
 - If Rusk's interlock stays shut, or Cumber can't be sensed, it tries again every minute (up to half an hour).
-- Inside it sends `inspect restraints`, then `challenge`.
+- Inside it sends `inspect restraints`, then `challenge cumber` (a bare `challenge` would be a mud-wide PvP challenge).
 - When Cumber's rush is aimed at you, it sends `flee`, waits for the rush to pass, goes back in and challenges again.
   It knows your name from the MSDP package; without it, it flees every rush.
 - When Cumber dies it tells you if you got Cumber's bitten chain link.

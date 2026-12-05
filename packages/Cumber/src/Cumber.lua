@@ -298,7 +298,7 @@ end
 
 -- ---------------------------------------------------------------- the Cumber fight
 -- `cumber fight`: AutoQuest's ending. Into Cumber's Confinement (south of Restraint Anchor South),
--- `inspect restraints`, open with `challenge`, flee his rush when it's aimed at you, then go back in.
+-- `inspect restraints`, open with `challenge cumber`, flee his rush when it's aimed at you, then go back in.
 -- Seen in our logs: `pursue cumber` (tracks to Restraint Anchor South or into the Confinement),
 -- "The inner containment interlock requires the completed rehearsal.", the rush line, and
 -- "Cumber's containment echo is dead!  R.I.P.". The rest are AutoQuest lines, unconfirmed.
@@ -390,7 +390,7 @@ end
 fightCumber = function()
   run.stage, run.fighting, run.cumberOn = "fight", true, true
   info("white", "Challenging " .. C.ECHO)
-  send("challenge")
+  send("challenge cumber")   -- a bare `challenge` is a mud-wide PvP challenge
   run.wait, run.handler = C.ECHO .. " to die", nil
   stopTimer()
   if not run.fightTimer then
