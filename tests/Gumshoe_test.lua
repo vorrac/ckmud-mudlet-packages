@@ -1024,6 +1024,40 @@ wait(2)
 ok(sent[1] == "look" and G.running and G.autoChain, "auto: Jaco's briefing over, the run starts: " .. joined())
 G.stop(); respond = nil
 ok(not G.autoChain, "gum stop drops the auto accusation")
+-- in a fight: Gumshoe waits for it to end before going to Jaco or onto the case
+do
+  local realClock = G.clock
+  G.clock = function() return now end
+  G.auto = false
+  G.newCase(); G.room = nil; sent = {}; LOG = ""
+  respond = function(c)
+    if c == "look" then tempTimer(0.2, function() gum.line("Front Steps") end) end
+  end
+  gum.line("[Target: a vein burrower] [Rage: 12%]")
+  G.toJaco()
+  wait(1)
+  ok(#sent == 0 and LOG:find("In a fight", 1, true), "fighting: doesn't set off for Jaco: " .. joined())
+  for _ = 1, 5 do gum.line("[Target: a vein burrower] [Rage: 30%]"); wait(4) end
+  ok(#sent == 0, "still fighting: still waits: " .. joined())
+  gum.line(" Combat Time: 21 seconds")
+  wait(5)
+  ok(sent[#sent] == "say case hard" and LOG:find("Fight over", 1, true), "fight over: off to Jaco: " .. joined())
+  -- gum stop while it waits: nothing more happens
+  G.newCase(); G.room = nil; sent = {}; LOG = ""
+  gum.line("[Target: a vein burrower] [Rage: 12%]")
+  G.run()
+  wait(1)
+  G.stop()
+  wait(20)
+  ok(#sent == 0 and not G.running, "gum stop cancels the wait: " .. joined())
+  -- MSDP's opponent counts too
+  msdp = { OPPONENT_LEVEL = "120" }
+  ok(G.inFight(), "MSDP opponent: in a fight")
+  msdp = { OPPONENT_LEVEL = "0" }; G.fightAt = nil
+  ok(not G.inFight(), "no opponent: not")
+  msdp = nil
+  G.clock = realClock; respond = nil
+end
 -- hard refused for the rank: a normal case instead (auto and not)
 for _, auto in ipairs({ true, false }) do
   G.auto = auto

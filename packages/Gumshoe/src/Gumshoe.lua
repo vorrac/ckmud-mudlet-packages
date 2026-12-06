@@ -651,6 +651,11 @@ function G.line(l)
   if type(l) ~= "string" then return end
   l = l:gsub("%s+$", "")
 
+  -- a fight: the prompt shows "[Target: ...]" only while you fight; the round summary's
+  -- "Combat Time:" closes it
+  if l:find("^%[Target: ") then G.fightAt = G.clock(); return end
+  if l:find("^%s*Combat Time:") or l:find("^You're not fighting anyone") then G.fightAt = nil end
+
   -- the room we're in, and who stands there
   if G.EXITS[l] then
     G.room = l
@@ -1846,6 +1851,8 @@ end
 
 function G.stop()
   G.gen = G.gen + 1
+  if G.fightWait then killTimer(G.fightWait); G.fightWait = nil end
+  G.fightWaitShown = nil
   G.running, G.autoChain = false, false
   clearWait()
   G.tally(nil)
@@ -2125,6 +2132,41 @@ function G.cooldown()
     info("yellow", "Next case in " .. mmss(left) .. " (at " .. os.date("%H:%M", G.nextCase) .. ")")
   end
 end
+
+-- ---------------------------------------------------------------- not in the middle of a fight
+-- Going to Jaco or starting on a case waits for a fight to end (the prompt's [Target: ...] line
+-- stops for G.FIGHT_GAP seconds, or MSDP says no opponent). gum stop cancels the wait.
+G.FIGHT_GAP = G.FIGHT_GAP or 8
+function G.inFight()
+  local m = rawget(_G, "msdp")
+  if type(m) == "table" and (tonumber(m.OPPONENT_LEVEL) or 0) ~= 0 then return true end
+  return G.fightAt ~= nil and G.clock() - G.fightAt < G.FIGHT_GAP
+end
+local unpackArgs = table.unpack or unpack
+local function afterFight(name)
+  local go = G[name]
+  local gated
+  gated = function(...)
+    if G.fightWait then killTimer(G.fightWait); G.fightWait = nil end
+    if not G.inFight() then return go(...) end
+    local args, n, gen = { ... }, select("#", ...), G.gen
+    if not G.fightWaitShown then
+      G.fightWaitShown = true
+      info("yellow", "In a fight: Gumshoe waits for it to end (gum stop cancels)")
+    end
+    G.fightWait = tempTimer(3, function()
+      G.fightWait = nil
+      if G.gen ~= gen then G.fightWaitShown = nil; return end   -- gum stop (or something else) in the meantime
+      if G.inFight() then return gated(unpackArgs(args, 1, n)) end
+      G.fightWaitShown = nil
+      info("green", "Fight over: Gumshoe carries on")
+      go(unpackArgs(args, 1, n))
+    end)
+  end
+  G[name] = gated
+end
+afterFight("toJaco")
+afterFight("run")
 
 do -- pick up the wait from before a restart
   local f, saved = cdFile(), {}
