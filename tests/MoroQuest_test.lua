@@ -1104,15 +1104,19 @@ for _, w in ipairs({
   sent = {}; say(w); run(1)
   ok(sent[1] == "sever", "sever warning answered: " .. w:sub(1, 40))
 end
--- adds: no target switching mid-fight (1.26.7, the user's call)
-fresh(); moro.auto = true
-for _, l in ipairs({ "Yunba crawls out of Moro's shadow!", "Seven-Three's husk lurches up beside him.",
-  "Zauyogi sweeps his hands apart. The gathered light breaks over the fighters surrounding Moro!",
-  "Moro's gift sigil flares on the navigation table." }) do say(l); run(5) end
-local switched = false
-for _, c in ipairs(sent) do if c:find("^target ") then switched = true end end
-ok(not switched and #sent == 0, "adds: never switches targets: " .. table.concat(sent, "|"))
-moro.auto = false
+-- adds: the first one still up, in AutoQuest's order
+fresh(); moro.auto = true; moro.addsUp = {}
+moro.line("[Target: Moro, the World Devourer] [Rage: 99%]"); say("Yunba crawls out of Moro's shadow!"); run(1)
+ok(sent[1] == "target yunba" and sent[2] == "de yunba", "an add: turns on it: " .. table.concat(sent, "|"))
+sent = {}; run(5); moro.line("[Target: Moro, the World Devourer] [Rage: 99%]"); say("Seven-Three's husk lurches up beside him."); run(1)
+ok(sent[1] == "target husk", "a higher one comes up: the husk first: " .. table.concat(sent, "|"))
+sent = {}; run(5); moro.line("[Target: Moro, the World Devourer] [Rage: 99%]"); say("Seven-Three's husk is dead!  R.I.P."); run(1)
+ok(sent[1] == "target yunba", "husk dead: back to Yunba: " .. table.concat(sent, "|"))
+sent = {}; run(5); moro.line("[Target: Moro, the World Devourer] [Rage: 99%]"); say("Yunba is dead!  R.I.P."); run(1)
+ok(#sent == 0 and next(moro.addsUp) == nil, "all adds down: nothing more")
+moro.line("[Target: Moro, the World Devourer] [Rage: 99%]"); say("Moro's gift sigil flares on the navigation table."); run(1)
+ok(sent[2] == "de sigil", "Saganbo's sigil: " .. table.concat(sent, "|"))
+moro.addsUp = {}
 -- Shimorekka with a ki attack set
 fresh(); moro.ki = "kishot"
 moro.stage("radar"); sent = {}
@@ -1390,6 +1394,23 @@ run(4)
 ok(LOG:find("Kai Brand: the drained starlight", 1, true) or LOG:find("starlight", 1, true), "then on to the starlight: " .. LOG)
 moro.stop()
 
+-- seen 2026-12-05: after Moro, it kept sending target/de zauyogi at his dropped set pieces
+fresh(); moro.auto = true; now = now + 3000; moro.addsUp = {}
+moro.line("[Target: Moro, the World Devourer] [Rage: 99%]"); moro.line("Zauyogi's Guarding Gauntlets lies here. (Tier 10) [Set]")
+moro.line("[Target: Moro, the World Devourer] [Rage: 99%]"); moro.line("Zauyogi's Barrier Crest lies here. (Tier 10) [Set]")
+ok(#sent == 0 and not next(moro.addsUp), "items on the ground aren't Zauyogi: " .. table.concat(sent, "|"))
+moro.line("[Target: Moro, the World Devourer] [Rage: 99%]"); moro.line("Zauyogi sweeps his hands apart. The gathered light breaks over the fighters surrounding Moro!")
+ok(sent[1] == "target zauyogi", "Zauyogi himself: turns on him")
+now = now + 10; sent = {}
+moro.line("[Target: Moro, the World Devourer] [Rage: 99%]"); moro.line("Zauyogi falls. The ring around Moro cracks, then tears apart. Moro can be hurt again!")
+ok(not moro.addsUp["Zauyogi"] and #sent == 0, "Zauyogi falls: crossed off: " .. table.concat(sent, "|"))
+moro.addsUp = { Zauyogi = true }; now = now + 10; sent = {}
+moro.line("[Target: Moro, the World Devourer] [Rage: 99%]"); moro.line("You're not fighting anyone to switch targets!")
+ok(not next(moro.addsUp), "not fighting: forgets the adds")
+moro.line("[Target: Moro, the World Devourer] [Rage: 99%]"); moro.line("Zauyogi's Barrier Crest lies here. (Tier 10) [Set]")
+ok(#sent == 0, "and stays quiet: " .. table.concat(sent, "|"))
+moro.auto = false
+
 -- seen 2026-12-05: Robo the Android jumped Vorricer on the radar walk to the old stone; after
 -- the fight only "radar" went out again and nothing read the answer, so it sat until it timed out
 fresh(); moro.auto = true
@@ -1448,3 +1469,41 @@ ok(moro.brandHeld and not moro.brandReadyAt, "brand in hand")
 moro.stop(); moro.brandHeld = nil
 moro.auto = false
 
+-- 1.26.7: no more target husk long after the fight (the prompt's [Target: ...] line is gone)
+fresh(); moro.auto = true; now = now + 3000; moro.addsUp, moro.addsDead = {}, {}
+moro.line("[Target: Moro, the World Devourer] [Rage: 99%]")
+moro.line("Seven-Three's husk lurches up beside him.")
+ok(sent[1] == "target husk", "in the fight: turns on the husk: " .. table.concat(sent, "|"))
+moro.line("  Combat Time: 946 seconds")
+now = now + 30; sent = {}
+moro.line("Seven-Three's husk lurches up beside him.")
+moro.line("Moro, the World Devourer drops the Stellar Husk [Set].")
+ok(#sent == 0, "fight over: no target switching: " .. table.concat(sent, "|"))
+moro.addsUp = { ["Seven-Three's husk"] = true }; moro.fightAt = now - 60; sent = {}
+moro.line("Time folds behind you. [Dark Tremor 1]")
+ok(#sent == 0, "no [Target:] prompt for a while: quiet: " .. table.concat(sent, "|"))
+moro.line("[Target: Seven-Three's husk] [Rage: 99%]"); now = now + 5
+moro.line("Seven-Three's husk lurches up beside him.")
+ok(#sent == 0, "already on the husk: nothing sent: " .. table.concat(sent, "|"))
+moro.auto = false
+
+-- seen 2026-12-05 (raid): after "Zauyogi is dead!" the next line, "Zauyogi drops Dragonball
+-- Token...", put him back up and it sent target/de zauyogi for minutes
+fresh(); moro.auto = true; now = now + 3000; moro.addsUp, moro.addsDead = {}, {}
+moro.line("[Target: Moro, the World Devourer] [Rage: 99%]"); moro.line("Zauyogi sweeps his hands apart. The gathered light breaks over the fighters surrounding Moro!")
+ok(sent[1] == "target zauyogi", "raid: Zauyogi up: turns on him")
+moro.line("[Target: Moro, the World Devourer] [Rage: 99%]"); moro.line("Zauyogi is dead!  R.I.P.")
+moro.line("[Target: Moro, the World Devourer] [Rage: 99%]"); moro.line("Zauyogi drops Dragonball Token -1000- and 11 more, 4,026 tokens in all.")
+now = now + 10; sent = {}
+moro.line("[Target: Moro, the World Devourer] [Rage: 99%]"); moro.line("Zauyogi tries to rise on one elbow, but the strength Moro lent him has already gone.")
+moro.line("[Target: Moro, the World Devourer] [Rage: 99%]"); moro.line("Moro, the Planet Eater is dripping blood on the floor. [30,000,005,120]")
+ok(#sent == 0 and not next(moro.addsUp), "dead Zauyogi stays dead: " .. table.concat(sent, "|"))
+-- and if one is stuck anyway, "They aren't here." crosses it off
+moro.addsUp, moro.addsDead = { Yunba = true }, {}; now = now + 10; sent = {}
+moro.line("[Target: Moro, the World Devourer] [Rage: 99%]"); moro.line("Moro, the Planet Eater is dripping blood on the floor.")
+ok(sent[1] == "target yunba", "Yunba: turns on her")
+moro.line("[Target: Moro, the World Devourer] [Rage: 99%]"); moro.line("They aren't here.")
+now = now + 10; sent = {}
+moro.line("[Target: Moro, the World Devourer] [Rage: 99%]"); moro.line("Moro, the Planet Eater is dripping blood on the floor.")
+ok(#sent == 0 and not next(moro.addsUp), "not here: crossed off: " .. table.concat(sent, "|"))
+moro.auto = false

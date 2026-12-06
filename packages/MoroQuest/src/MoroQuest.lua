@@ -1538,8 +1538,81 @@ function M.signal()
   timeout(20, "the Patrol beacon")
 end
 
--- ---------------------------------------------------------------- fights: sever warnings
--- (1.26.7: no more turning on adds mid-fight; the user asked for it to stop switching targets)
+-- ---------------------------------------------------------------- fights: adds and sever warnings
+-- From AutoQuest's code (not seen in your logs yet): these fights summon adds it kills first,
+-- in this order, before going back to the boss. moro keeps a list of the ones it has seen and
+-- turns on the first that's still up; "<name> is dead!" crosses one off.
+M.ADDS = {
+  raid    = { { "Seven-Three's husk", "husk" }, { "Zauyogi", "zauyogi" }, { "Yunba", "yunba" },
+              { "echo of Saganbo", "echo" }, { "echo of Majora", "echo" }, { "echo of Yuzun", "echo" } },
+  saganbo = { { "Moro's gift sigil", "sigil" } },
+  yuzun   = { { "split body", "split" } },
+}
+M.addsUp = M.addsUp or {}
+local lastAdd = 0
+-- An item on the ground isn't the add: "Zauyogi's Guarding Gauntlets lies here. (Tier 10) [Set]"
+-- (seen 2026-12-05: it kept targeting Zauyogi over his dropped set pieces after the fight)
+local function isItemLine(low)
+  return low:find(" lies here", 1, true) or low:find(" is lying here", 1, true) or low:find("%(tier %d+%)")
+    or low:find("%[set%]") or low:find("^you get ") or low:find("^you receive ") or low:find(" drops ", 1, true)
+end
+-- an add that died stays crossed off for the rest of the fight (seen 2026-12-05: "Zauyogi drops
+-- Dragonball Token..." after his death put him back, and it sent target zauyogi for minutes)
+M.addsDead = M.addsDead or {}
+local DEAD_FOR = 600
+local lastAddName
+-- In a fight the prompt has a "[Target: ...]" line; it's gone once the fight ends ("Combat Time:"
+-- in the round summary). Adds are only turned on while that line keeps coming (1.26.7: it went on
+-- sending target husk long after Moro was dead).
+local FIGHT_GAP = 10
+M.fightAt, M.fightTarget = nil, nil
+local function addLine(l)
+  local low = l:lower()
+  local tgt = l:match("^%[Target: (.-)%]")
+  if tgt then M.fightAt, M.fightTarget = now(), tgt:lower(); return end
+  -- no fight: forget the adds
+  if low:find("^you're not fighting anyone") or low:find("^%s*combat time:") then
+    M.addsUp, M.fightAt, M.fightTarget = {}, nil, nil
+    return
+  end
+  -- the add we just turned on isn't in the room: cross it off
+  if low:find("^they aren't here") and lastAddName and now() - lastAdd < 6 then
+    M.addsUp[lastAddName], M.addsDead[lastAddName] = nil, now()
+    lastAddName = nil
+    return
+  end
+  if not isItemLine(low) then
+    for _, list in pairs(M.ADDS) do
+      for _, a in ipairs(list) do
+        local name = a[1]:lower()
+        local at, e = low:find(name, 1, true)
+        -- "Zauyogi's ..." is something of his, not him (unless the add's own name is possessive)
+        if at and low:sub(e + 1, e + 2) ~= "'s" then
+          if low:find(" is dead!", 1, true) or low:find("^" .. name:gsub("%p", "%%%0") .. " falls%.") then
+            M.addsUp[a[1]], M.addsDead[a[1]] = nil, now()
+          elseif not low:find("^you ") and now() - (M.addsDead[a[1]] or -DEAD_FOR) >= DEAD_FOR then
+            M.addsUp[a[1]] = true
+          end
+        end
+      end
+    end
+  end
+  -- the first add still up, in priority order: turn on it (not more than every few seconds)
+  if not next(M.addsUp) or not M.auto or now() - lastAdd < 4 then return end
+  if not M.fightAt or now() - M.fightAt > FIGHT_GAP then return end
+  for _, key in ipairs({ "raid", "saganbo", "yuzun" }) do
+    for _, a in ipairs(M.ADDS[key]) do
+      if M.addsUp[a[1]] then
+        -- already on it: nothing to send
+        if M.fightTarget and M.fightTarget:find(a[1]:lower(), 1, true) then return end
+        lastAdd, lastAddName = now(), a[1]
+        send("target " .. a[2])
+        return send(M.attack .. " " .. a[2])
+      end
+    end
+  end
+end
+
 -- "Sever" warnings (Moro and Seven-Three): plain `sever` answers each one
 M.SEVER = {
   "Moro opens one hand, and the stars behind him dim. Sever before the next round!",
@@ -2144,6 +2217,7 @@ function M.line(l)
   for _, w in ipairs(M.SEVER) do
     if l:find(w, 1, true) then return send("sever") end
   end
+  addLine(l)
   -- the Kai Brand
   local world = l:match("The cold trace lies on (%a+)%.")
   if world then M.brandWorld = world; M.save(); info("green", "Kai Brand: the cold trace is on " .. world) end
@@ -2201,7 +2275,7 @@ function M.line(l)
     return tempTimer(3, function() if not run.active then M.toMerus("Copy lattice") end end)
   end
   if l:find("^Then Merus comes through: When you are clear, bring your final 'report'") then
-    M.raidOn, M.branded, M.brandTries = nil, nil, nil
+    M.raidOn, M.addsUp, M.addsDead, M.branded, M.brandTries, M.fightAt = nil, {}, {}, nil, nil, nil
     return info("green", "Moro is down. Loot up, then moro stage final (pursues Merus and says report)")
   end
   if l:find("Your final 'report', when you are ready%.") then
