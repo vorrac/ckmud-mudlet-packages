@@ -243,9 +243,7 @@ reset is a few minutes off, it waits and signals again. The fight is yours, with
 
 - It answers every "Sever ..." warning with `sever`: Moro's stars dimming, the planet splitting open,
   his copied technique, and Seven-Three's Full Copy and neck touch.
-- Adds are killed first, in this order: Seven-Three's husk, Zauyogi, Yunba, then the echoes of
-  Saganbo, Majora and Yuzun (`target <add>` and your attack), then back to Moro. The same goes for
-  Moro's gift sigil in Saganbo's fight and the split body in Yuzun's.
+- It doesn't switch targets to the adds: you pick who to hit.
 - With the Kai Brand in hand it sends `brand moro` once he's Moro, the World Devourer ("The Kai brand
   sears into Moro's chest").
 
