@@ -118,6 +118,7 @@ M.LEGS = {
 M.POSTED = "You pin a bulletin"
 
 local rep, repClear = {}   -- the walk back to Merus (defined further down)
+local nextStep, nextLeg, doWalk
 local run = {}
 local function clear()
   for _, id in ipairs(run.trigs or {}) do killTrigger(id) end
@@ -132,10 +133,38 @@ function M.stop()
 end
 local function on(text, fn) run.trigs[#run.trigs + 1] = tempTrigger(text, fn) end
 local function onRe(re, fn) run.trigs[#run.trigs + 1] = tempRegexTrigger(re, fn) end
+-- Gumshoe (the mansion mysteries) moves you around too: while it's on a case or on its way to
+-- Jaco, moro holds its run (seen 2026-12-05: Gumshoe's return capsule took Vorricer into the
+-- mansion just as moro sent `pursue merus`, and the run timed out). A short grace after it stops
+-- covers the gap between Jaco's "say case" and the case starting.
+M.gumGrace = M.gumGrace or 20
+local gumSeen
+function M.gumBusy()
+  local g = rawget(_G, "gum")
+  if type(g) == "table" and g.running then gumSeen = now(); return true end
+  return gumSeen ~= nil and now() - gumSeen < M.gumGrace
+end
+local gumWaiting
+-- run the current step again once Gumshoe is done
+local function waitForGum(resume)
+  clear()
+  if not gumWaiting then info("yellow", "Gumshoe is on a case: moro waits until it's done") end
+  gumWaiting = true
+  run.timer = tempTimer(5, function()
+    run.timer = nil
+    if not run.active then gumWaiting = nil; return end
+    if M.gumBusy() then return waitForGum(resume) end
+    gumWaiting = nil
+    info("green", "Gumshoe is done: moro carries on")
+    if resume and run.resume then return run.resume() end
+    nextStep()
+  end)
+end
 local function timeout(secs, what)
   if run.timer then killTimer(run.timer) end
   run.timer = tempTimer(secs, function()
     run.timer = nil
+    if run.active and M.gumBusy() then return waitForGum(true) end
     M.stop()
     info("yellow", "Timed out waiting for " .. what .. " - finish this part by hand, then moro stage <name> to carry on (moro stages lists them)")
   end)
@@ -153,7 +182,6 @@ function M.parseLeft(text, what)
   return left
 end
 
-local nextStep, nextLeg, doWalk
 -- after `leave`: the space room says you can land; "You fly up into the air." only shows when you
 -- weren't flying already
 M.IN_SPACE = { "You can 'land' here.", "You fly up into the air." }
@@ -213,6 +241,7 @@ end
 nextStep = function()
   local leg = run.leg
   if not leg then return end
+  if run.active and M.gumBusy() then return waitForGum(false) end
   local step = leg[run.i]
   if step == nil and run.finish then return run.finish() end
   if step == nil then   -- at the spaceport

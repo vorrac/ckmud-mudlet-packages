@@ -284,3 +284,7 @@ office yourself also says report when he asks for it. The questline repeats each
 
 With Gumshoe's repeat on (`gum set repeat on`), a case that comes up while a stage is running waits until moro has
 finished it (and been idle a few seconds), so it doesn't pull you away mid-stage.
+
+The other way round: while Gumshoe is on a case or on its way to Jaco, moro holds its run. It waits
+before the next step, and a step that times out meanwhile isn't given up: about 20 seconds after Gumshoe
+stops, moro tries that step again.

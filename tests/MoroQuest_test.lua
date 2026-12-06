@@ -1534,3 +1534,26 @@ now = now + 10; sent = {}
 moro.line("[Target: Moro, the World Devourer] [Rage: 99%]"); moro.line("Moro, the Planet Eater is dripping blood on the floor.")
 ok(#sent == 0 and not next(moro.addsUp), "not here: crossed off: " .. table.concat(sent, "|"))
 moro.auto = false
+
+-- seen 2026-12-05: Gumshoe's return capsule took Vorricer into the mansion just as moro sent
+-- `pursue merus`, and the run timed out. moro now waits while Gumshoe runs.
+fresh(); sent, LOG = {}, ""
+respond = nil
+gum = { running = true }
+moro.stage("elder")
+run(1)
+ok(#sent == 0 and LOG:find("Gumshoe is on a case", 1, true), "Gumshoe busy: moro holds the run: " .. table.concat(sent, "|"))
+run(120)
+ok(#sent == 0, "and keeps holding while it runs: " .. table.concat(sent, "|"))
+gum.running = false
+run(40)
+ok(sent[1] == "pursue aoru" and LOG:find("Gumshoe is done", 1, true), "Gumshoe done: carries on: " .. table.concat(sent, "|"))
+-- mid-step: Gumshoe starts while moro waits on a line; the timeout doesn't stop the run
+sent, LOG = {}, ""
+gum.running = true
+run(100)
+ok(not LOG:find("Timed out", 1, true) and LOG:find("Gumshoe is on a case", 1, true), "timeout while Gumshoe runs: waits instead: " .. LOG)
+gum.running = false
+run(40)
+ok(sent[1] == "pursue aoru", "then tries that step again: " .. table.concat(sent, "|"))
+moro.stop(); gum = nil
