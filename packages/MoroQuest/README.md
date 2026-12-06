@@ -234,7 +234,8 @@ Road, west past the survey stakes to the Western Scar, and into each of the thre
 the vein wakes its guardian it attacks the husk; when "Your guardian falls" it sends `sever vein` and
 answers each "The vein calls: X" with `sever X` until "You separate the stolen light". After the
 third it pursues the Aoru elder (and says `memory` for the stone if he doesn't give it), pursues Merus, goes east into the Records Vault,
-and back west to Merus for the reward. `moro stage veins 2` or `3` starts from a chamber you've
+and back west to Merus for the reward. If the tracker hasn't settled yet ("The 'tracker' still needs 123
+seconds to settle"), it waits that long, steps south and back in, and carries on. `moro stage veins 2` or `3` starts from a chamber you've
 already cleared; `moro stage elder` does just the elder-to-Merus part.
 
 Moro's raid needs breathing protection. Once the veins are cut it makes the Kai Brand first (below),

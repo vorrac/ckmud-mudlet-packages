@@ -13,6 +13,8 @@ local RE = {
   [ [[^The radar shrieks: (.+) is here]] ] = function(l) local w = l:match("^The radar shrieks: (.+) is here"); if w then return { l, w } end end,
   [ [[^You bottle what is left of the light\. (\d+) of (\d+) vials]] ] = function(l)
     local a, b = l:match("^You bottle what is left of the light%. (%d+) of (%d+) vials"); if a then return { l, a, b } end end,
+  [ [[The 'tracker' still needs (\d+) seconds to settle]] ] = function(l)
+    local n = l:match("The 'tracker' still needs (%d+) seconds to settle"); if n then return { l, n } end end,
 }
 function tempRegexTrigger(p, f) id = id + 1; temps[id] = { re = assert(RE[p], p), f = f }; return id end
 function killTrigger(i) if i then temps[i] = nil end end
@@ -874,6 +876,28 @@ ok(vaulted and where == "Merus's Office", "elder, Merus, the vault and back to M
 ok(LOG:find("on to Moro's raid", 1, true), "then on to the raid by itself (no group needed)")
 run(30)
 ok(signalled, "flies over the Withered Planet and signals")
+-- seen 2026-12-06: back from the vault before the tracker settled: "still needs 123 seconds"
+moro.stop()
+for k in pairs(temps) do temps[k] = nil end
+for k in pairs(timers) do timers[k] = nil end
+sent, LOG, signalled, where = {}, "", false, "Merus's Office"
+local settleAt = now + 60
+local realRespond = respond
+respond = function(c)
+  if (c == "w" and where == "Records Vault") or (c == "n" and where == "Evidence Laboratory") then
+    where = "Merus's Office"; say("Merus's Office")
+    if now < settleAt then return say("Merus says, 'The 'tracker' still needs " .. math.floor(settleAt - now) .. " seconds to settle.'") end
+    return say("Merus says, 'The veins are cut. He is starving now, and a starving thing comes out to feed.'")
+  end
+  if c == "s" and where == "Merus's Office" then where = "Evidence Laboratory"; return say("Evidence Laboratory") end
+  return realRespond(c)
+end
+moro.stage("elder")
+run(30)
+ok(not LOG:find("Timed out", 1, true) and LOG:find("tracker settles in", 1, true), "tracker not settled: waits for it: " .. LOG)
+run(60)
+all = table.concat(sent, "|")
+ok(all:find("|s|n", 1, true) and LOG:find("on to Moro's raid", 1, true), "then out and back in to Merus, and on to the raid: " .. all)
 moro.brandHeld = nil
 respond = nil
 

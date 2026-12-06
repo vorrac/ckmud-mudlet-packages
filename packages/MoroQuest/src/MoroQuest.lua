@@ -261,6 +261,7 @@ nextStep = function()
   if step.survey then return doSurvey(step.survey, step.arrive) end
   if step.hunt then return M.hunt() end
   if step.signal then return M.signal() end
+  if step.trackerSettle then return M.trackerSettle() end
   if step.brandFollow then return M.brandFollow(step.brandFollow) end
   if step.brandCord then return M.brandCord() end
   if step.call then step.call(); run.i = run.i + 1; return nextStep() end
@@ -1441,8 +1442,33 @@ local function elderLeg()
            { wait = { "Carry this stone loose", "Guardians defeated:", "Patrol keeps our memory" }, soft = true, timeout = 5 },
            { pursue = "merus" },
            "e", { wait = "The vault reads the stone", timeout = 20 }, "w",
-           { wait = "Merus says, 'The veins are cut", timeout = 20 } }
+           { trackerSettle = true } }
 end
+-- Back in Merus's office: "The veins are cut..." if the tracker has settled, else (seen 2026-12-06)
+-- "Merus says, 'The 'tracker' still needs 123 seconds to settle.'": wait that long, step out to the
+-- Evidence Laboratory and back in so he speaks again
+local function trackerSettle(tries)
+  tries = tries or 0
+  clear()
+  on("Merus says, 'The veins are cut", stepDone)
+  onRe("The 'tracker' still needs (\\d+) seconds to settle", function()
+    clear()
+    if tries >= 6 then
+      M.stop()
+      return info("yellow", "The tracker still isn't ready: walk out of Merus's office and back in later, then moro stage raid")
+    end
+    local secs = tonumber(matches[2]) or 60
+    info("green", "The tracker settles in " .. secs .. " s: waiting, then back in to Merus")
+    run.timer = tempTimer(secs + 3, function()
+      run.timer = nil
+      if not run.active then return end
+      trackerSettle(tries + 1)
+      send("s"); send("n")
+    end)
+  end)
+  timeout(30, "Merus says, 'The veins are cut")
+end
+M.trackerSettle = function() trackerSettle() end
 -- from = 1 (Cracked Landing), 2 (in the first chamber, done) or 3 (in the second, done)
 function M.veins(from)
   M.stop()
