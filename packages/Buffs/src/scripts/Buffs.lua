@@ -171,9 +171,10 @@ function AutoBuff:load()
         _mvkey(self.durations,     old, new)
     end
 
-    -- Durations under MIN_DURATION were learned from a death (26.12.3.1 to 26.12.3.3): forget them
+    -- Durations under MIN_DURATION were learned from a death (26.12.3.1 to 26.12.3.3), and ones over
+    -- MAX_DURATION from a fade line long after the cast (a disconnect in between): forget them
     for skill, d in pairs(self.durations) do
-        if type(d) ~= "number" or d < self.MIN_DURATION then self.durations[skill] = nil end
+        if type(d) ~= "number" or d < self.MIN_DURATION or d > self.MAX_DURATION then self.durations[skill] = nil end
     end
 
     -- A buff added by hand before it was built in (iron will): the built-in one takes over
@@ -248,10 +249,14 @@ end
 -- fromMSDP (the buff left AFFECTS, no fade line): only ever lengthens what we know, since dying
 -- also empties AFFECTS; the fade line is the exact measure.
 AutoBuff.MIN_DURATION = 120
+-- No buff lasts over MAX_DURATION either ('affects' shows at most about 162 minutes with Lasting
+-- Focus): a longer time means the fade wasn't seen when it happened (disconnected, Mudlet left
+-- running overnight). Seen 2026-12-06: buffs learned as 9 hours, the window showing 8 hours left.
+AutoBuff.MAX_DURATION = 4 * 3600
 function AutoBuff:_learn(skill, st, now, fromMSDP)
     if st and st.active and st.castAt and not st.restored then
         local observed = now - st.castAt
-        if observed < self.MIN_DURATION then return end
+        if observed < self.MIN_DURATION or observed > self.MAX_DURATION then return end
         if fromMSDP and self.durations[skill] and observed < self.durations[skill] then return end
         self.durations[skill] = observed
     end

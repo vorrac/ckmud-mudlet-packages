@@ -154,6 +154,18 @@ AutoBuff = nil; saved["/profile/AutoBuff_data.lua"].durations = { barrier = 69, 
 dofile("packages/Buffs/src/scripts/Buffs.lua"); A = AutoBuff; A.enabled = true
 ok(A.durations.barrier == nil and A.durations["iron will"] == nil and A.durations.zanzoken == 1800,
   "durations under 2 minutes saved by 26.12.3.1-3 are dropped on load")
+-- seen 2026-12-06: buffs learned as 9 hours (a fade seen long after the cast), the window showing 8 h left
+AutoBuff = nil; saved["/profile/AutoBuff_data.lua"].durations = { barrier = 32505, zanzoken = 1800, hasshuken = 9600 }
+dofile("packages/Buffs/src/scripts/Buffs.lua"); A = AutoBuff; A.enabled = true
+ok(A.durations.barrier == nil and A.durations.zanzoken == 1800 and A.durations.hasshuken == 9600,
+  "durations over 4 hours are dropped on load (160 minutes is kept)")
+A.status = { barrier = { active = true, castAt = os.time() - 32505 } }
+A:_learn("barrier", A.status.barrier, os.time())
+ok(A.durations.barrier == nil, "a fade nine hours after the cast isn't learned")
+A.status = { barrier = { active = true, castAt = os.time() - 9700 } }
+A:_learn("barrier", A.status.barrier, os.time())
+ok(A.durations.barrier == 9700, "a real long buff (Lasting Focus) still is")
+A.durations.barrier = nil
 A.desired = { "barrier", "zanzoken", "iron will" }
 local t0 = os.time() - 69
 A.status = { barrier = { active = true, castAt = t0, msdpActive = true }, zanzoken = { active = true, castAt = t0, msdpActive = true },
