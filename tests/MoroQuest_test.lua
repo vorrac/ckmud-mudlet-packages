@@ -797,7 +797,8 @@ respond = function(c)
     if pos == "Detention Level" then say("Seven-Three's fingers drift toward your neck. Sever his reach before the next round!") end
     return
   end
-  if c == "de seven" then return say("You receive Seven-Three's copy lattice.") end
+  if c == "de seven" then say("You receive Seven-Three's copy lattice."); say("Seven-Three, the escaped copy is dead!  R.I.P.")
+    return say("Seven-Three, the escaped copy drops the Stellar Mimic Collar [Set].") end
   if c == "say tracker" then return say("Merus says, 'The tracker needs 172 seconds to settle.'") end
   if c == "leave" then return say("You fly up into the air.") end
   if c == "survey 13 fly" then return say("You have arrived at Withered Planet.") end
@@ -809,13 +810,15 @@ all = table.concat(sent, "|")
 ok(all:find("crecall|leave|pursue merus|d|d|n", 1, true) and all:find("|sever|", 1, true) and not all:find("sever reach", 1, true)
   and all:find("de seven", 1, true), "out to space, down to the Detention Level, sever (by itself), fights Seven-Three: " .. all)
 ok(merusN == 2 and LOG:find("copy lattice loose", 1, true), "then the lattice back to Merus")
+ok(all:find("get all|pursue merus", (all:find("de seven", 1, true)), true), "picks up his loot before going back: " .. all)
 -- fought by hand, no run: the lattice still goes to Merus
 sent, merusN = {}, 1
 local wasAuto = moro.auto
 moro.auto = true
 moro.line("You receive Seven-Three's copy lattice.")
+moro.line("Seven-Three, the escaped copy is dead!  R.I.P.")
 run(10)
-ok(sent[1] == "pursue merus" and merusN == 2, "lattice from a fight by hand: pursues Merus: " .. table.concat(sent, "|"))
+ok(sent[1] == "get all" and sent[2] == "pursue merus" and merusN == 2, "fight by hand: loot, then the lattice to Merus: " .. table.concat(sent, "|"))
 moro.auto = wasAuto
 run(10)
 sent = {}

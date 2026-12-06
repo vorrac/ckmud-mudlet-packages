@@ -222,7 +222,8 @@ With the seal rubbing, Seven-Three waits on the Detention Level below Merus. The
 fight, but it starts by itself once the First Seal is done (or run `moro stage detention`). It goes out into space (pursue can't sense Merus from Otherworld), pursues Merus, goes down to the Patrol Concourse, down to the Brig Corridor,
 then north, and attacks him. When "Seven-Three's fingers drift toward your neck" it answers `sever`
 by itself ("Use 'sever' by itself against a warned attack"). On "You receive Seven-Three's copy
-lattice" it pursues Merus to hand it in, even if you fought him without the stage. Keep the dragon chip, star chart, seal
+lattice" it waits for him to die, sends `get all` for his loot (the Stellar Mimic Collar and such), then
+pursues Merus to hand it in, even if you fought him without the stage. Keep the dragon chip, star chart, seal
 rubbing and copy lattice loose for his tracker. When he says the tracker needs three minutes it
 says tracker and flies to the Withered Planet (landmark 13) and lands.
 

@@ -1363,7 +1363,7 @@ end
 -- ---------------------------------------------------------------- 14. Seven-Three (group) and the tracker
 -- With the seal rubbing: Merus's office, down to the Patrol Concourse, down to the Brig Corridor,
 -- north to the Detention Level, where Seven-Three waits. When "his fingers drift toward your neck"
--- it answers `sever` ("Use 'sever' by itself against a warned attack": not `sever reach`). "You receive Seven-Three's copy lattice", then back to Merus.
+-- it answers `sever` ("Use 'sever' by itself against a warned attack": not `sever reach`). "You receive Seven-Three's copy lattice", `get all` once he's dead, then back to Merus.
 function M.detention()
   M.stop()
   run = { active = true, tried = {}, trigs = {}, planet = "Seven-Three", i = 1, leg = {
@@ -1372,7 +1372,10 @@ function M.detention()
     W("Merus's Office", { "d", "Patrol Concourse" }, { "d", "Brig Corridor" }, { "n", "Detention Level" }),
     { call = function() send(M.attack .. " seven") end },
     { wait = "You receive Seven-Three's copy lattice", timeout = 600 },
-    { delay = 2 }, { pursue = "merus" },
+    -- the lattice comes just before he dies; his loot drops after ("Seven-Three, the escaped copy
+    -- drops the Stellar Mimic Collar [Set]."): pick it all up before leaving
+    { wait = "the escaped copy is dead!", soft = true, timeout = 30 },
+    { delay = 2 }, "get all", { delay = 2 }, { pursue = "merus" },
   } }
   run.finish = function() clear(); run.active = false; run.leg = nil end
   info("green", "Off to the Detention Level for Seven-Three")
@@ -2269,10 +2272,14 @@ function M.line(l)
     M.brandTries, M.brandLast = (M.brandTries or 0) + 1, now()
     send("brand moro")
   end
-  -- fought by hand (no run): take the lattice to Merus all the same
+  -- fought by hand (no run): pick up his loot, then take the lattice to Merus all the same
+  if l:find("^Seven%-Three, the escaped copy is dead!") then
+    if not run.active then tempTimer(1, function() if not run.active then send("get all") end end) end
+    return
+  end
   if l:find("^You receive Seven%-Three's copy lattice") then
     if not M.auto or run.active then return end
-    return tempTimer(3, function() if not run.active then M.toMerus("Copy lattice") end end)
+    return tempTimer(4, function() if not run.active then M.toMerus("Copy lattice") end end)
   end
   if l:find("^Then Merus comes through: When you are clear, bring your final 'report'") then
     M.raidOn, M.addsUp, M.addsDead, M.branded, M.brandTries, M.fightAt = nil, {}, {}, nil, nil, nil
