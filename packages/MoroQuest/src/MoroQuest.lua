@@ -291,6 +291,7 @@ nextStep = function()
   if step.hunt then return M.hunt() end
   if step.signal then return M.signal() end
   if step.trackerSettle then return M.trackerSettle() end
+  if step.brandCollect then return M.brandCollect() end
   if step.brandFollow then return M.brandFollow(step.brandFollow) end
   if step.brandCord then return M.brandCord() end
   if step.call then step.call(); run.i = run.i + 1; return nextStep() end
@@ -1815,9 +1816,32 @@ BRAND.craft = function()
   if left and left > 0 then leg[1] = { delay = math.ceil(left) + 5 } end
   toArchivist(leg)
   -- "the setting is still in progress" isn't here: M.line waits it out and comes back
-  leg[#leg + 1] = { wait = { "begins setting the mark", "finished Kai brand into your hand", "mark already in your keeping",
-    "cannot be set for you twice", "finished mark remains on the setting stone" }, soft = true, timeout = 8 }
+  leg[#leg + 1] = { brandCollect = true }
   return leg, "the archivist, to set the Kai Brand"
+end
+-- At the archivist: walking in is enough. He takes the four parts ("begins setting the mark"),
+-- hands over the finished brand, or says it's too soon. Only his greeting ("These stones remember
+-- the first seal.", seen 2026-12-06) means he has nothing of yours and you don't carry the four
+-- parts: moro thought he was setting one (a note left over from before 1.26.5), so forget that
+-- and make the brand from the clue.
+local BRAND_REPLIES = { "begins setting the mark", "finished Kai brand into your hand", "mark already in your keeping",
+  "cannot be set for you twice", "finished mark remains on the setting stone" }
+function M.brandCollect()
+  clear()
+  local answered = false
+  for _, w in ipairs(BRAND_REPLIES) do on(w, function() answered = true; clear(); stepDone() end) end
+  on("These stones remember the first seal.", function()
+    tempTimer(2, function()
+      if answered or not run.active or run.lastPart ~= "craft" then return end
+      clear()
+      M.brandReadyAt = nil
+      info("yellow", "Kai Brand: the archivist has nothing set for you: making it from the clue")
+      for i, p in ipairs(M.BRAND_PARTS) do if p == "clue" then run.brandAt = i end end
+      run.leg, run.brandOnly = nil, nil
+      run.timer = tempTimer(1, function() run.timer = nil; if run.active then nextBrandPart() end end)
+    end)
+  end)
+  run.timer = tempTimer(8, function() run.timer = nil; if run.active and not answered then stepDone() end end)
 end
 
 function M.brandFollow(kind)
@@ -1860,6 +1884,8 @@ end
 function M.brand(part, only)
   local start = 1
   -- the archivist is already setting it (the four parts went to him): collect it, don't start over
+  -- (a note over an hour past its time is stale: the archivist only keeps it so long)
+  if M.brandReadyAt and now() > M.brandReadyAt + 3600 then M.brandReadyAt = nil end
   if (not part or part == "clue") and M.brandReadyAt and not M.brandHeld then
     part = "craft"
     local left = math.max(0, math.ceil((M.brandReadyAt - now()) / 60))
@@ -2319,7 +2345,7 @@ function M.line(l)
     return info("yellow", "Kai Brand: the archivist sets one every two hours")
   end
   if l:find("The Kai brand sears into Moro's chest", 1, true) or l == "He already bears the brand." then
-    M.branded = true; M.brandHeld = nil; M.save()
+    M.branded = true; M.brandHeld, M.brandReadyAt = nil, nil; M.save()
     return info("green", "Kai Brand is on Moro")
   end
   if M.brandHeld and M.auto and not M.branded and l:find("Moro, the World Devourer", 1, true)

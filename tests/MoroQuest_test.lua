@@ -1496,6 +1496,42 @@ ok(moro.brandHeld and not moro.brandReadyAt, "brand in hand")
 moro.stop(); moro.brandHeld = nil
 moro.auto = false
 
+-- seen 2026-12-06: a note "the archivist is setting it" left over from before 1.26.5 sent every
+-- brand run to collect it; the archivist only greeted ("These stones remember the first seal.")
+-- and it gave up three times, then raided without the brand
+fresh(); LOG = ""; moro.brandHeld = nil
+moro.brandReadyAt = now - 600
+moro.stage("brand")
+ok(LOG:find("collecting it", 1, true), "a recent note: off to collect it: " .. LOG)
+moro.brandCollect()   -- (at the archivist)
+LOG = ""
+say("the Kai archivist says, 'These stones remember the first seal.'")
+run(4)
+ok(not moro.brandReadyAt and LOG:find("nothing set for you", 1, true) and LOG:find("archivist's clue", 1, true),
+  "only his greeting: forgets the note and starts from the clue: " .. LOG)
+moro.stop()
+-- he greets and then takes the parts: that's the real answer, stays on the craft
+fresh(); LOG = ""; moro.brandReadyAt = now - 600
+moro.stage("brand")
+moro.brandCollect()
+LOG = ""
+say("the Kai archivist says, 'These stones remember the first seal.'")
+say("The archivist takes the four parts and begins setting the mark. Return in twenty minutes.")
+run(4)
+ok(not LOG:find("nothing set for you", 1, true) and moro.brandReadyAt and moro.brandReadyAt > now, "greeting then setting: no restart: " .. LOG)
+moro.stop(); moro.brandReadyAt = nil
+-- a note hours old is dropped: a full brand starts from the clue
+fresh(); LOG = ""
+moro.brandReadyAt = now - 3 * 3600
+moro.stage("brand")
+ok(not LOG:find("collecting it", 1, true) and LOG:find("archivist's clue", 1, true) and not moro.brandReadyAt, "stale note: from the clue: " .. LOG)
+moro.stop()
+-- branding Moro forgets any note
+moro.brandReadyAt, moro.brandHeld = now + 100, true
+moro.line("The Kai brand sears into Moro's chest. Whatever he stole will fall from him whole.")
+ok(not moro.brandReadyAt and not moro.brandHeld, "brand on Moro: no note left")
+moro.branded = nil
+
 -- 1.26.7: no more target husk long after the fight (the prompt's [Target: ...] line is gone)
 fresh(); moro.auto = true; now = now + 3000; moro.addsUp, moro.addsDead = {}, {}
 moro.line("[Target: Moro, the World Devourer] [Rage: 99%]")
