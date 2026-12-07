@@ -288,3 +288,10 @@ finished it (and been idle a few seconds), so it doesn't pull you away mid-stage
 The other way round: while Gumshoe is on a case or on its way to Jaco, moro holds its run. It waits
 before the next step, and a step that times out meanwhile isn't given up: about 20 seconds after Gumshoe
 stops, moro tries that step again.
+
+## Fights
+
+While you're in a fight (the `[Target: ...]` prompt line keeps coming), moro doesn't start its next
+step: a Kai Brand retry or the raid that comes up mid-fight waits until about ten seconds after the
+fight ends. Over the Withered Planet, "the next boss reset is in N minutes" waits the full N minutes
+before signalling again. Updating MoroQuest stops the run in progress (carry on with `moro stage <name>`).

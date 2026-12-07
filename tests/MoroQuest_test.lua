@@ -923,7 +923,7 @@ respond = nil
 
 -- moro start: from anywhere up to the Galactic King; into space without "You fly up" (already flying)
 local function fresh()
-  moro.stop()
+  moro.stop(); moro.fightAt = nil
   for k in pairs(temps) do temps[k] = nil end
   for k in pairs(timers) do timers[k] = nil end
   sent, LOG = {}, ""
@@ -1169,9 +1169,43 @@ respond = function(c)
   end
 end
 moro.stage("raid"); run(5)
-ok(signals == 1 and LOG:find("signalling again in 2 min", 1, true), "boss reset: waits")
-run(80)
+ok(signals == 1 and LOG:find("signalling again in 2 min", 1, true), "boss reset: waits: " .. signals .. LOG)
+run(60)
+ok(signals == 1, "not again within a minute of 'in 2 minutes'")
+run(70)
 ok(signals == 2 and LOG:find("fight him with your group", 1, true), "then signals again and Moro rises")
+-- seen 2026-12-07: "in 1 minute" signalled again every five seconds
+fresh(); signals = 0
+respond = function(c)
+  if c == "leave" then return say("You can 'land' here.") end
+  if c == "survey 13 fly" then return say("You have arrived at Withered Planet.") end
+  if c == "signal" then
+    signals = signals + 1
+    if signals == 1 then return say("Moro has already risen once since the last boss reset. The next boss reset is in 1 minute; signal") end
+    return say("The Patrol beacon finds the sorcerer. Moro rises over the grey world.")
+  end
+end
+moro.stage("raid"); run(40)
+ok(signals == 1, "'in 1 minute': no signal spam: " .. signals)
+run(30)
+ok(signals == 2, "signals again after the minute")
+-- seen 2026-12-06: the raid (and a brand retry) set off in the middle of a fight: recall and
+-- leave were refused. The run holds until the fight prompt stops.
+fresh(); signals = 0
+moro.line("[Target: Zauyogi] [Rage: 58%]")
+moro.stage("raid"); run(2)
+ok(not table.concat(sent, "|"):find("leave", 1, true) and LOG:find("In a fight", 1, true), "in a fight: holds: " .. table.concat(sent, "|"))
+for _ = 1, 4 do moro.line("[Target: Zauyogi] [Rage: 58%]"); run(5) end
+ok(not table.concat(sent, "|"):find("leave", 1, true), "still fighting: still holds")
+run(20)
+ok(table.concat(sent, "|"):find("leave", 1, true) and LOG:find("Fight over", 1, true), "fight over: off it goes: " .. table.concat(sent, "|"))
+-- an update loads the file again: the old copy's run stops (its timers don't carry on)
+fresh(); respond = nil
+moro.stage("raid"); run(1)
+local oldStop = moro.stop
+dofile("packages/MoroQuest/src/MoroQuest.lua")
+ok(LOG:find("Stopped", 1, true) and moro.stop ~= oldStop, "reloaded: the old run is stopped: " .. LOG)
+moro.auto = false
 -- say lost
 fresh()
 respond = function(c)

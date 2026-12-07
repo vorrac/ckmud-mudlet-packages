@@ -21,6 +21,11 @@
 --    of it, `calibrate` again to bottle the light, then on to the next world.
 moro = moro or {}
 local M = moro
+-- An update loads this file again over the old copy: stop the old copy's run and its timers first
+-- (seen 2026-12-06: updated 1.26.6 -> 1.27.1 while a Kai Brand retry was waiting; the old timers
+-- carried on next to the new code, called the brand stopped and started the raid mid-fight)
+if type(M.stop) == "function" then pcall(M.stop) end
+if type(M.cancelBrandAuto) == "function" then pcall(M.cancelBrandAuto) end
 
 M.auto   = (M.auto == nil) and true or M.auto    -- chain every step by itself (off: show the next command only)
 M.attack = M.attack or "de"                      -- used on rivals that jump you on the way
@@ -160,6 +165,25 @@ local function waitForGum(resume)
     nextStep()
   end)
 end
+-- In a fight (the prompt's "[Target: ...]" line keeps coming): hold the run until it's over
+-- (seen 2026-12-06: a brand retry, then the raid, set off in the middle of Moro's fight, and
+-- recall and leave were refused)
+M.FIGHT_HOLD = M.FIGHT_HOLD or 10
+function M.inFight() return M.fightAt ~= nil and now() - M.fightAt <= M.FIGHT_HOLD end
+local fightWaiting
+local function waitForFight()
+  clear()
+  if not fightWaiting then info("yellow", "In a fight: moro waits for it to end") end
+  fightWaiting = true
+  run.timer = tempTimer(3, function()
+    run.timer = nil
+    if not run.active then fightWaiting = nil; return end
+    if M.inFight() then return waitForFight() end
+    fightWaiting = nil
+    info("green", "Fight over: moro carries on")
+    nextStep()
+  end)
+end
 local function timeout(secs, what)
   if run.timer then killTimer(run.timer) end
   run.timer = tempTimer(secs, function()
@@ -242,6 +266,7 @@ nextStep = function()
   local leg = run.leg
   if not leg then return end
   if run.active and M.gumBusy() then return waitForGum(false) end
+  if run.active and M.inFight() then return waitForFight() end
   local step = leg[run.i]
   if step == nil and run.finish then return run.finish() end
   if step == nil then   -- at the spaceport
@@ -1588,7 +1613,8 @@ function M.signal()
     local mins = tonumber((line or ""):match("reset is in (%d+) minute")) or 1
     clear()
     info("yellow", "Moro waits for the boss reset: signalling again in " .. mins .. " min")
-    run.timer = tempTimer(math.max(5, (mins - 1) * 60 + 5), function() run.timer = nil; if run.active then M.signal() end end)
+    -- ("in 1 minute" is up to a minute: 1.27.1 signalled again every five seconds)
+    run.timer = tempTimer(mins * 60 + 5, function() run.timer = nil; if run.active then M.signal() end end)
   end)
   on("no Patrol clearance", function()
     M.stop(); info("yellow", "The beacon says no Patrol clearance: finish the questline up to the raid first")
@@ -2121,6 +2147,7 @@ local buf, plaqueBuf, prevLine
 local merusSpeech, merusParts   -- Merus's speech so far, while the game wraps it over more lines
 function M.line(l)
   if type(l) ~= "string" then return end
+  if l:find("^%[Target: ") then M.fightAt = now() end   -- (before anything returns early)
   -- "Merus says, '... Say" / "'ready' and we beat them to it.'": the wrapped halves don't read
   -- "Say 'ready'", so once his speech closes, check it joined up (only for that)
   if l:find("^Merus says, '") then merusSpeech, merusParts = l:gsub("%s+$", ""), 1
