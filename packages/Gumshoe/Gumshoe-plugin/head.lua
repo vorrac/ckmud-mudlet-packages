@@ -4,8 +4,11 @@
 --   node scripts/build-plugin.cjs -o gumshoe.xml head.lua ../Gumshoe.mpackage tail.lua
 -- The same gumshoe.xml installs in both: Mudlet (Package Manager) and the CKMud client (catalog).
 gum = gum or {}
+-- The CKMud client has mud.plugin. So does Mudlet with the local CKMud plugin shim (CKShim, for the
+-- official plugins): that is still Mudlet, and Gumshoe must run as the Mudlet package there.
 gum.client = type(mud) == 'table' and type(mud.plugin) == 'table' and type(mud.plugin.register) == 'function'
-if not gum.client and (type(mud) == 'table' or type(getMudletVersion) ~= 'function') then
+  and type(CKShim) ~= 'table'
+if not gum.client and (type(getMudletVersion) ~= 'function' or (type(mud) == 'table' and type(CKShim) ~= 'table')) then
   error('Gumshoe needs Mudlet, or the CKMud client with plugin support. Update the client, then import again.')
 end
 
@@ -32,7 +35,9 @@ if gum.client then
   -- other colour names would print as text.
   local COLOURS = { cyan = 'sky_blue', grey = 'slate_grey', gray = 'slate_grey', magenta = 'sky_blue' }
   local raw = cecho
-  cecho = function(text)
-    return raw((tostring(text):gsub('<(%a+)>', function(c) return COLOURS[c] and ('<' .. COLOURS[c] .. '>') end)))
+  cecho = function(a, b, ...)
+    -- cecho(window, text) from other packages: leave it alone
+    if b ~= nil then return raw(a, b, ...) end
+    return raw((tostring(a):gsub('<(%a+)>', function(c) return COLOURS[c] and ('<' .. COLOURS[c] .. '>') end)))
   end
 end

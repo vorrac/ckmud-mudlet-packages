@@ -2,7 +2,7 @@
 -- The client's sandbox (Plugin API) has no os library, only io.exists, no tempTrigger, no line
 -- editing (deleteLine), no sendAll and no Geyser. This fills in what our packages use, so their
 -- Mudlet code runs as it is. In Mudlet (mud.plugin missing) it does nothing.
-if type(mud) == 'table' and type(mud.plugin) == 'table' then
+if type(mud) == 'table' and type(mud.plugin) == 'table' and type(CKShim) ~= 'table' then   -- CKShim: Mudlet with the local plugin shim
   local function now() return getEpoch() end
 
   -- os.time / os.clock from getEpoch. The sandbox has no time zone, so os.date is UTC.

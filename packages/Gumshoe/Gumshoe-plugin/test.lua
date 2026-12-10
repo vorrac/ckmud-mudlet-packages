@@ -343,4 +343,18 @@ advance(60 * 60)
 check('Mudlet: off stays off across a reload, no leftover repeat timers', jacoTrips(output()) == 0 and not E.gum.rep.on)
 E.gum.nextCase = nil; input('gum cd'); check('Mudlet: gum cd', output():find('No finished case') ~= nil)
 
+-- Mudlet with the local CKMud plugin shim (CKShim) installed first: it makes a global mud with
+-- mud.plugin.register. Gumshoe is still the Mudlet package there (seen 2026-12-10: it took that for
+-- the client, wrapped cecho, and Buffs' cecho(window, text) printed the window name in the main window)
+out, sent, timers, triggers, aliases, handlers, effects = {}, {}, {}, {}, {}, {}, {}
+E = env(true)
+E.CKShim = {}
+E.mud = { plugin = { register = function(v) effects[#effects + 1] = {'register', v}; return {} end } }
+local mudletCecho = E.cecho
+load_plugin(true, true)
+local registered = false
+for _, ef in ipairs(effects) do if ef[1] == 'register' then registered = true end end
+check('Mudlet with CKShim: runs as the Mudlet package', E.gum.client == false and not registered)
+check('Mudlet with CKShim: cecho left alone', E.cecho == mudletCecho)
+
 print(fails == 0 and 'ALL PASSED' or (fails .. ' FAILED')); realExit(fails == 0 and 0 or 1)

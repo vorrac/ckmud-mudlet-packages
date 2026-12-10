@@ -246,6 +246,8 @@ respond = function(c)
         if i then H["ev" .. i] = text end
       end
       event("search " .. H.room)
+      -- the game: one find and the room is done (the notebook stops listing it)
+      if #items == 0 then H.searched[H.room] = true end
       return out(item)
     end
     H.searched[H.room] = true
@@ -318,6 +320,15 @@ G.timingReport()
 G.now = realNow
 ok(LOG:find("Took 0:15: searching 0:10 %(1%), other 0:05, stopped 30:00 %(not counted%)") ~= nil,
   "time stopped isn't counted: " .. LOG:gsub("\n", ""))
+-- the arrest fight after the right accusation has its own line
+G.now = function() return now end
+G.timing = { start = now, secs = {}, count = {} }
+G.tally("notebook", 1); wait(3)
+gum.line("Jaco's voice crackles over your tablet, 'Everyone, freeze! Deputy Vorrac has solved it.'"); wait(25)
+LOG = ""
+G.timingReport()
+G.now = realNow
+ok(LOG:find("Took 0:28: notebook 0:03 %(1%), arrest fight 0:25") ~= nil, "the arrest fight on its own: " .. LOG:gsub("\n", ""))
 local all = true
 for r2 in pairs(H.searchable) do if not H.searched[r2] then all = false; print("   not searched: " .. r2) end end
 ok(all and H.searched["Underground Lab"] and H.searched["Gravity Chamber"] and H.searched["Bulma's Suite"],
@@ -338,8 +349,12 @@ ok(shut and light == shut + 1, "shut gravity, then straight to the flashlight")
 local has = {} for _, e in ipairs(H.events) do has[e] = true end
 ok(has.analyze and has.plate, "analyzed #3 and plated Yamcha before naming him")
 ok(G.result and G.result.line == "accuse yamcha with dream at midnight" and G.result.sure, "and names him: " .. tostring(G.result and G.result.line))
-local busy = 0 for _, c in ipairs(sent) do if c == "search" then busy = busy + 1 end end
-ok(busy > 30, "searched again after every find and every 'still turning this room over'")
+local searches, again = 0, 0
+for i, e in ipairs(H.events) do
+  if e:find("^search ") then searches = searches + 1 end
+  if e:find("^searched ") and H.events[i - 1] == "search " .. e:sub(10) then again = again + 1 end
+end
+ok(again == 0, "no second search in a room after a find (" .. searches .. " finds)")
 
 -- gum pause: solved, but no accusation by itself; gum accuse then sends it and confirms
 respond = nil
@@ -891,6 +906,33 @@ wait(10)
 -- the whole way goes out at once; the moves after the robots' walk just meet a wall
 ok(joined() == "look | s | s | e | s | say case hard", "robots walk you out: say case anyway: " .. joined())
 respond = nil
+-- the prompt after the room (GA): arrived at once, not 0.4 s after the room name
+do
+  local promptNow = false
+  G.isPrompt = function() return promptNow end
+  G.running = true; G.room = "Grand Hall"
+  local at
+  G.walk("Inner Hall", function(okWalk) at = okWalk and now end)
+  local start = now
+  gum.line("Inner Hall"); gum.line("Obvious exits:")
+  promptNow = true; gum.line("[Pl: 100 100%]"); promptNow = false
+  ok(at == start, "arrived on the prompt, with no wait")
+  -- the empty line the game prints before its prompt ends the room; a map row of spaces doesn't
+  at = nil; G.walk("Grand Hall", function(okWalk) at = okWalk and now end)
+  start = now
+  gum.line("Grand Hall"); gum.line("o-----o"); gum.line("                ")
+  ok(at == nil, "a map row of spaces isn't the end of the room")
+  gum.line("Obvious exits:"); gum.line("Yamcha stands about, looking festive."); gum.line("")
+  ok(at == start, "arrived on the empty line before the prompt")
+  -- no prompt (another client, or no GA): still arrives 0.4 s after the room name
+  at = nil; G.walk("Portrait Gallery", function(okWalk) at = okWalk and now end)
+  start = now
+  gum.line("Portrait Gallery"); gum.line("Obvious exits:")
+  ok(at == nil, "no prompt: not yet")
+  wait(1)   -- whole seconds: later tests format the clock as m:ss
+  ok(at and at - start <= 0.41, "no prompt: arrived 0.4 s after the room name")
+  G.isPrompt = nil; G.running = false; sent = {}
+end
 
 -- a whole way sent at once: a house that keeps its own place and answers each move in order
 do

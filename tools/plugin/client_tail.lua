@@ -6,7 +6,7 @@
 -- that walk or fight, takes plugin control before the first command: every send waits until the
 -- client grants movement/combat, and control goes back after a quiet spell or a stop. If another
 -- plugin or the client takes it, the package is stopped.
-if type(mud) == 'table' and type(mud.plugin) == 'table' then
+if type(mud) == 'table' and type(mud.plugin) == 'table' and type(CKShim) ~= 'table' then   -- CKShim: Mudlet with the local plugin shim
   local ID = PLUGIN.id
   local actions = { { key = 'help', label = 'Help' } }
   if PLUGIN.stop then actions[#actions + 1] = { key = 'stop', label = 'Stop' } end

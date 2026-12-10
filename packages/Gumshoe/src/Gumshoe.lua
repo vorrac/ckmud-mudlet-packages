@@ -2,14 +2,15 @@
 --
 -- Reads everything the case prints (notebook, statements, Garter's door log, the seating chart,
 -- evidence, secrets, the remains), walks the house, and works out who did it. `gum run` does the
--- legwork: search every room until it's done, question every guest, inspect the remains, read the
+-- legwork: search every room once, question every guest, inspect the remains, read the
 -- door log, open the sealed rooms, confront the secrets, then re-read the statements and solve.
 gum = gum or {}
 local G = gum
 
 -- ---------------------------------------------------------------- settings
-G.searchDelay = G.searchDelay or 1.5   -- seconds between searches in the same room
 G.busyDelay   = G.busyDelay or 2       -- after "You are still turning this room over."
+-- Mudlet's isPrompt(): true for the prompt line when the game ends it with GA (nil elsewhere)
+G.isPrompt = G.isPrompt or (type(isPrompt) == "function" and isPrompt or nil)
 G.stepTimeout = G.stepTimeout or 6     -- seconds to wait for a room / an answer
 G.FEAST_ROOM  = "Dining Room"          -- the seating chart is who sat in here
 G.difficulty  = G.difficulty or "hard" -- `gum case` with no difficulty
@@ -148,8 +149,8 @@ local function info(color, msg) cecho("\n<" .. color .. ">[gum] " .. msg .. "\n"
 -- case one line says how long each took.
 G.now = G.now or function() return (getEpoch and getEpoch()) or os.time() end
 local TALLY_NAMES = { walk = "walking", search = "searching", question = "questioning", notebook = "notebook",
-                      unwrap = "presents", wait = "waiting", other = "other" }
-local TALLY_ORDER = { "walk", "search", "question", "notebook", "unwrap", "wait", "other" }
+                      arrest = "arrest fight", unwrap = "presents", wait = "waiting", other = "other" }
+local TALLY_ORDER = { "walk", "search", "question", "notebook", "arrest", "unwrap", "wait", "other" }
 local DIRS = { n = true, s = true, e = true, w = true, u = true, d = true }
 function G.tallyKind(c)
   local w = (c or ""):match("^(%S+)") or ""
@@ -649,6 +650,7 @@ end
 
 function G.line(l)
   if type(l) ~= "string" then return end
+  local empty = l == ""   -- truly empty, not a map row of spaces
   l = l:gsub("%s+$", "")
 
   -- a fight: the prompt shows "[Target: ...]" only while you fight; the round summary's
@@ -668,6 +670,13 @@ function G.line(l)
     G.arriveTimer = tempTimer(0.4, function() G.arriveTimer = nil; arrived() end)
     check(l)
     return
+  end
+  -- the room's end: the game prints an empty line before its prompt (the map's blank rows are
+  -- spaces), or Mudlet marks the prompt (GA). The room and who stands there are all in, so it's
+  -- arrived now instead of 0.4 s after the room name
+  if G.arriveTimer and (empty or (G.isPrompt and G.isPrompt())) then
+    killTimer(G.arriveTimer); G.arriveTimer = nil
+    arrived()
   end
   if B.listing then
     for _, g in ipairs(G.guests) do
@@ -943,6 +952,10 @@ function G.line(l)
   end
   local cards = l:match("^%s*Calling cards:%s+(%d+)")
   if cards then G.cards = tonumber(cards) end
+
+  -- the right accusation: Jaco opens the way and the culprit fights until "Case closed". That fight
+  -- counts on its own line, not as notebook time
+  if l:find("'Everyone, freeze! Deputy .- has solved it") then G.tally("arrest") end
 
   -- the end
   local verdict2 = l:match("^Case closed: (.+)$")
@@ -1517,7 +1530,12 @@ function DO.search(_, cb)
         -- not a real try: fetch a light, then this room comes up again
         G.tries["search " .. room] = (G.tries["search " .. room] or 1) - 1
         return cb()
-      elseif k == "found" then misses = 0; later(G.searchDelay, go)
+      elseif k == "found" then
+        -- One find and the room is done: in every log since November the next search there only
+        -- said "This room is done for now". The notebook still lists a room that isn't done, and
+        -- then it comes up again.
+        G.unsearched[room] = nil
+        cb()
       elseif k == "busy" then
         busy = busy + 1
         if busy > 15 then return cb() end
