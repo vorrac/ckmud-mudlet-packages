@@ -1033,7 +1033,26 @@ end
 
 -- Where `s` was at `t`, checked against the witnesses, the seating chart and the door log.
 -- Returns rank (0 seen ... 3 lied), short tag and why.
+local alibiOwn
+-- A witness (never lies) who names them somewhere else, away from the scene, settles where they were,
+-- whatever they said themselves: a lie then is a secret, not the crime (Vorricer, 12 December: Mai
+-- lied about the Robot Workshop at midnight, Android 18 was with her in the Grand Hall).
 function G.alibi(s, t)
+  local rank, tag, why = alibiOwn(s, t)
+  local at = G.statements[t] or {}
+  local st = at[s]
+  if rank > 0 and st then
+    for w in pairs(G.witnesses) do
+      local ws = at[w]
+      if w ~= s and ws and ws.room and ws.room ~= st.room and ws.room ~= G.case.scene and has(ws.with or {}, s) then
+        return 0, tag, why .. "; but " .. w .. " puts them in the " .. ws.room
+      end
+    end
+  end
+  return rank, tag, why
+end
+
+alibiOwn = function(s, t)
   local at = G.statements[t] or {}
   local st = at[s]
   if not st then return 2, "?", "no statement yet" end

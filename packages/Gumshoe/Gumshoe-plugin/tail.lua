@@ -179,6 +179,13 @@ startCase = function()
     rep.watchdog = nil
     if not rep.on then return end
     if G.running then rep.watchdog = tempTimer(300, watch); return end   -- still on it: check again later
+    -- three in a row with no case (busy elsewhere, a NoPortal room, no way to Jaco): give up
+    rep.fails = (rep.fails or 0) + 1
+    if rep.fails >= 3 then
+      G.info('red', 'Repeat: no case finished in 3 tries (an hour and a half): repeat off. gum set repeat on when you are free')
+      rep.fails = 0
+      return setRepeat(false)
+    end
     G.info('yellow', 'Repeat: no case finished in 30 minutes, trying again'); startCase()
   end
   rep.watchdog = tempTimer(WATCHDOG, watch)
@@ -288,6 +295,7 @@ local caseOver = G.caseOver
 G.caseOver = function(...)
   local r = caseOver(...)
   rep.halts = 0
+  rep.fails = 0
   if rep.on then cancel('watchdog'); schedule(untilJaco(5)); park(60) end
   return r
 end
@@ -300,7 +308,7 @@ G.stop = function(...)
 end
 
 -- The version, also written out in mud.plugin.register below (test.lua checks they match)
-G.VERSION = '1.19.3'
+G.VERSION = '1.19.4'
 
 if not CLIENT then
   -- Mudlet: show it in Package Manager. An .xml package has no config.lua, so its name, version,
@@ -351,7 +359,7 @@ for _, h in ipairs(G.HELP) do help[#help + 1] = { command = h[1], description = 
 P = mud.plugin.register{
   -- Written out (not variables) so the catalog tools can read them. Raise the version on every
   -- change, so the client offers the update (1.15.5: a normal case when hard is above your rank).
-  api = 1, id = 'gumshoe', name = 'Gumshoe', version = '1.19.3',
+  api = 1, id = 'gumshoe', name = 'Gumshoe', version = '1.19.4',
   description = "Jaco's party mysteries at the Briefs house (help mansion): walks the house, searches every room, questions every guest, opens the sealed rooms, confronts the secrets and works out who did it.",
   settings = {
     { key = 'auto', label = 'After Open case: run it and accuse when sure', type = 'boolean', default = true },

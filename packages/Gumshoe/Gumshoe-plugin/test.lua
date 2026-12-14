@@ -244,6 +244,12 @@ event('ck.plugin.gumshoe.control', 'denied', 'Boss Summoner'); local den = outpu
 advance(119); local tooSoon = jacoTrips(output()); advance(1)
 check('movement denied: says so, tries again 2 min later', den:find('tries again in 2 minutes') ~= nil and tooSoon == 0 and jacoTrips(output()) == 1, den)
 input('gum repeat off'); output()
+-- three 30-minute tries in a row with no case (busy elsewhere): repeat turns itself off
+input('gum repeat on'); advance(5); output()
+local gaveUp = ''
+for i = 1, 3 do advance(30 * 60); E.gum.running = false; gaveUp = gaveUp .. output() end
+advance(60 * 60)
+check('3 tries with no case: repeat off, no more trips', gaveUp:find('no case finished in 3 tries') ~= nil and gaveUp:find('Repeat off') ~= nil and jacoTrips(output()) == 0, gaveUp)
 -- logging in with repeat saved on: waits 15 s, then goes
 load_plugin(); E.gum.nextCase = nil; output()
 event('ck.plugin.gumshoe.ready', '{"repeat":true}'); advance(14); local soon = jacoTrips(output()); advance(1)

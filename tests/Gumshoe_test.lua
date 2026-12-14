@@ -749,6 +749,20 @@ G.statements[11]["Gohan"].with = { "Yajirobe" }
 r = G.solve()
 ok(not r.sure, "only one backs Tien and his misses may be planted: not sure")
 
+-- Hard case from a real run (Vorricer, 12 December): Trunks' stand-in smashed in the Study at midnight with
+-- the Capsule Taser. At midnight Yamcha and Mai both lied (the door log is one short in the rooms they
+-- claimed and nobody there names them), but Android 18, a witness, was in the Grand Hall "with Mai and
+-- Tien": Mai was there, not in the Study. Yamcha is the only liar nobody places: sure.
+G.newCase(); G.room = nil
+RUN = {}
+for l in io.lines("tests/fixtures/gumshoe-hard-witness-places-liar.log") do RUN[#RUN + 1] = l end
+feed(RUN)
+r = G.solve()
+ok(r.line == "accuse yamcha with taser at midnight", "real Hard case, a witness places the other liar: " .. tostring(r.line))
+local rank2, tag2, why2 = G.alibi("Mai", 12)
+ok(rank2 == 0 and tag2 == "LIED" and why2:find("Android 18 puts them in the Grand Hall"), "Mai lied, but Android 18 puts her in the Grand Hall: " .. tostring(why2))
+ok(r.sure, "Yamcha is the only liar nobody places: sure")
+
 -- Hard sabotage from a real run (Vorreed): the Capsule Taser from the Kitchen, rigged at eleven. Mai (nine),
 -- Oolong and Emperor Pilaf (ten) were in the Kitchen first. Pilaf is seen at eleven by Krillin; Oolong only
 -- misses an unverified clue, but Yajirobe and Gohan both put him in the Conservatory; Mai claims the same room

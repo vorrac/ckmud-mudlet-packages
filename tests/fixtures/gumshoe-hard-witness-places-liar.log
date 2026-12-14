@@ -1,0 +1,397 @@
+gum start
+
+Conservatory
+Status:  NoQuit, NoRecall, NoPortal
+Gravity: Normal    Regen: Normal
+o---------------------------------o
+                                 
+                                 
+                                 
+                                 
+              o                  
+          o o o o🧍              
+              o                  
+        .   o o o   o            
+        . . o o o # o            
+        .   o o o   o            
+             🏃 # . . . . @ @ @  
+o---------------------------------o
+Obvious exits:
+West  -  East Corridor
+Up    -  Upper Landing East
+Piccolo leans against the wall in his turban and cape, plainly wishing he were elsewhere.
+Mai stands very straight, as if on guard duty.
+
+[Time: 5:00]
+[Kaioken: 120/120 ] 
+[Pl: 195,124,880,181 100% | Ki: 100% | Fatigue: 63%] [SP] [FLY][1/44172x G]
+========================================
+THE GUESTS, AS ANYONE CAN SEE THEM
+========================================
+  Guest          Ki      Tread Hair
+  Yamcha         flaring light dark
+  Oolong         quiet   light not dark
+  Launch         quiet   heavy not dark
+  Mai            quiet   light dark
+  Tien           flaring heavy not dark
+  Gohan          flaring heavy dark
+  Piccolo        flaring heavy not dark
+  Videl          flaring light dark
+Cake: only Mrs. Briefs' stand-in knows. plate <suspect> in the Kitchen, once per case.
+Witnesses: Android 18, Puar, Dende and Mr. Popo. Never the culprit, never liars.
+Match these against your evidence: notebook lists what you found.
+========================================
+
+[Time: 5:00]
+[Kaioken: 120/120 ] 
+[Pl: 195,124,880,181 100% | Ki: 100% | Fatigue: 63%] [SP] [FLY][1/44172x G]
+========================================
+GALACTIC PATROL, PARTY INCIDENT REPORT
+Case: Trunks' stand-in smashed, Study
+Status: OPEN, 57 minutes left
+Difficulty: Hard, one more liar, no lab analyzer, a second broken sensor
+Wrong accusations: 0 of 3. notebook commands lists every command.
+========================================
+Season: Christmas.
+Leads:
+ [x] 1. When: between eleven and midnight; the party log says all was quiet at eleven.
+ [x] 2. Weapon: the Capsule Taser, kept in the Kitchen. notebook <time> shows who claimed the 
+Kitchen before the attack.
+ [x] 3. Physical evidence: 6 of 6 found. search the rooms; the lab analyzer is off on a Hard case. 
+notebook guests shows who looks like what.
+      #1 [unverified] an untouched slice of cake, the fork never lifted
+      #2 [unverified] deep footprints pressed into the carpet pile
+      #3 [unverified] a single dark hair caught on a splinter
+      #4 [unverified] a trail of light, quick footprints through spilled punch
+      #5 [unverified] a tuft of something that is not dark hair
+      #6 [unverified] fresh scorch marks, the wallpaper still smoking
+      The gift tag: from someone with dark hair.
+      Searched: every open room.
+ [x] 4. Statements: 12 of 12. question <guest> where they stand; notebook <time> compares them, and 
+read log <time> in the Inner Hall counts heads. Find the one nobody saw.
+ [ ] 5. Secrets: Yamcha (confronted); Launch (confronted), a phrase on the back; Mai (confront 
+them); Videl (confronted)
+      Scribbled on the back: "capsule corp forever".
+ [x] 6. Sealed rooms: the lab open; the Gravity Chamber open; Bulma's Suite open.
+ [ ] 7. Accuse: 14 of 4 findings. Anywhere in the house: accuse <suspect> with <weapon> at <time>, 
+then accuse yes. accuse alone shows the words.
+Weapons: Gravity Gauntlet, Battle Jacket Mk.0, Lights Out Capsule, Dream Ray, Hoi Poi Hornets, 
+Capsule Taser.
+Times: nine, ten, eleven, midnight (or 9 to 12).
+========================================
+
+[Time: 5:00]
+[Kaioken: 120/120 ] 
+[Pl: 195,124,880,181 100% | Ki: 100% | Fatigue: 63%] [SP] [FLY][1/44172x G]
+East Corridor
+Status:  NoQuit, NoRecall, NoPortal
+Gravity: Normal    Regen: Normal
+o---------------------------------o
+                                 
+                                 
+                                 
+                                 
+                o                
+            o o o🧍 o            
+                o                
+          .   o o o   o          
+          . . o o o # o          
+          .   o o o   o          
+               🏃 # . . . . @ @ @
+o---------------------------------o
+Obvious exits:
+East  -  Conservatory
+West  -  Garden Hall
+
+[Time: 5:00]
+[Kaioken: 120/120 ] 
+[Pl: 195,124,880,181 100% | Ki: 100% | Fatigue: 63%] [SP] [FLY][1/44172x G]
+Garden Hall
+Status:  NoQuit, NoRecall, NoPortal
+Gravity: Normal    Regen: Normal
+o---------------------------------o
+                                 
+                                 
+                                 
+                                 
+                  o              
+              o o🧍 o o          
+                  o              
+            .   o o o   o        
+            . . o o o # o        
+            .   o o o   o        
+                 🏃 # . . . . @ @
+o---------------------------------o
+Obvious exits:
+North -  Lab Vestibule
+East  -  East Corridor
+South -  Portrait Gallery
+West  -  West Corridor
+Dende smiles shyly at everyone who passes.
+
+[Time: 5:00]
+[Kaioken: 120/120 ] 
+[Pl: 195,124,880,181 100% | Ki: 100% | Fatigue: 63%] [SP] [FLY][1/44172x G]
+Portrait Gallery
+Status:  NoQuit, NoRecall, NoPortal
+Gravity: Normal    Regen: Normal
+o---------------------------------o
+                                 
+                                 
+                                 
+                  o              
+              o o o o o          
+                 🧍              
+            .   o o o   o        
+            . . o o o # o        
+            .   o o o   o        
+                 🏃 # . . . . @ @
+                  o          ❗ @
+o---------------------------------o
+Obvious exits:
+North -  Garden Hall
+South -  Inner Hall
+
+[Time: 5:00]
+[Kaioken: 120/120 ] 
+[Pl: 195,124,880,181 100% | Ki: 100% | Fatigue: 63%] [SP] [FLY][1/44172x G]
+Inner Hall
+Status:  NoQuit, NoRecall, NoPortal
+Gravity: Normal    Regen: Normal
+o---------------------------------o
+                                 
+                                 
+                  o              
+              o o o o o          
+                  o              
+            .   o🧍 o   o        
+            . . o o o # o        
+            .   o o o   o        
+                 🏃 # . . . . @ @
+                  o          ❗ @
+                              o o
+o---------------------------------o
+Obvious exits:
+North -  Portrait Gallery
+East  -  Dr. Briefs' Study
+South -  Grand Hall
+West  -  Kitchen
+Garter the butler robot stands by the door panel, polishing it.
+Garter the butler robot says quietly, 'Good evening, deputy. My door log is at your service: read 
+log <time>, nine, ten, eleven or midnight. It counts heads, not faces.'
+
+[Time: 5:00]
+[Kaioken: 120/120 ] 
+[Pl: 195,124,880,181 100% | Ki: 100% | Fatigue: 63%] [SP] [FLY][1/44172x G]
+
+[Time: 5:00]
+[Kaioken: 120/120 ] 
+[Pl: 195,124,880,181 100% | Ki: 100% | Fatigue: 63%] [SP] [FLY][1/44172x G]
+Garter's door log for ten, heads per room:
+  Grand Hall       2
+  Dining Room      sensor broken
+  Family Lounge    sensor broken
+  Kitchen          2
+  Study            sensor broken
+  Robot Workshop   0
+  Menagerie Yard   2
+  Conservatory     2
+
+[Time: 5:00]
+[Kaioken: 120/120 ] 
+[Pl: 195,124,880,181 100% | Ki: 100% | Fatigue: 63%] [SP] [FLY][1/44172x G]
+Garter's door log for eleven, heads per room:
+  Grand Hall       0
+  Dining Room      sensor broken
+  Family Lounge    sensor broken
+  Kitchen          3
+  Study            sensor broken
+  Robot Workshop   0
+  Menagerie Yard   3
+  Conservatory     0
+
+[Time: 5:00]
+[Kaioken: 120/120 ] 
+[Pl: 195,124,880,181 100% | Ki: 100% | Fatigue: 63%] [SP] [FLY][1/44172x G]
+Garter's door log for midnight, heads per room:
+  Grand Hall       3
+  Dining Room      sensor broken
+  Family Lounge    sensor broken
+  Kitchen          0
+  Study            sensor broken
+  Robot Workshop   3
+  Menagerie Yard   2
+  Conservatory     3
+
+[Time: 5:00]
+[Kaioken: 120/120 ] 
+[Pl: 195,124,880,181 100% | Ki: 100% | Fatigue: 63%] [SP] [FLY][1/44172x G]
+========================================
+GALACTIC PATROL, PARTY INCIDENT REPORT
+Case: Trunks' stand-in smashed, Study
+Status: OPEN, 57 minutes left
+Difficulty: Hard, one more liar, no lab analyzer, a second broken sensor
+Wrong accusations: 0 of 3. notebook commands lists every command.
+========================================
+Season: Christmas.
+Leads:
+ [x] 1. When: between eleven and midnight; the party log says all was quiet at eleven.
+ [x] 2. Weapon: the Capsule Taser, kept in the Kitchen. notebook <time> shows who claimed the 
+Kitchen before the attack.
+ [x] 3. Physical evidence: 6 of 6 found. search the rooms; the lab analyzer is off on a Hard case. 
+notebook guests shows who looks like what.
+      #1 [unverified] an untouched slice of cake, the fork never lifted
+      #2 [unverified] deep footprints pressed into the carpet pile
+      #3 [unverified] a single dark hair caught on a splinter
+      #4 [unverified] a trail of light, quick footprints through spilled punch
+      #5 [unverified] a tuft of something that is not dark hair
+      #6 [unverified] fresh scorch marks, the wallpaper still smoking
+      The gift tag: from someone with dark hair.
+      Searched: every open room.
+ [x] 4. Statements: 12 of 12. question <guest> where they stand; notebook <time> compares them, and 
+read log <time> in the Inner Hall counts heads. Find the one nobody saw.
+ [ ] 5. Secrets: Yamcha (confronted); Launch (confronted), a phrase on the back; Mai (confront 
+them); Videl (confronted)
+      Scribbled on the back: "capsule corp forever".
+ [x] 6. Sealed rooms: the lab open; the Gravity Chamber open; Bulma's Suite open.
+ [ ] 7. Accuse: 14 of 4 findings. Anywhere in the house: accuse <suspect> with <weapon> at <time>, 
+then accuse yes. accuse alone shows the words.
+Weapons: Gravity Gauntlet, Battle Jacket Mk.0, Lights Out Capsule, Dream Ray, Hoi Poi Hornets, 
+Capsule Taser.
+Times: nine, ten, eleven, midnight (or 9 to 12).
+========================================
+
+[Time: 5:00]
+[Kaioken: 120/120 ] 
+[Pl: 195,124,880,181 100% | Ki: 100% | Fatigue: 63%] [SP] [FLY][1/44172x G]
+========================================
+STATEMENTS ABOUT NINE
+========================================
+Dining Room, 2 say so:
+   Gohan, with Puar.
+   Puar, with Gohan.
+Kitchen, 2 say so:
+   Yamcha, with Mr. Popo.
+   Mr. Popo, with Yamcha.
+Study, 2 say so:
+   Videl, with Dende.
+   Dende, with Videl.
+Robot Workshop, 2 say so:
+   Launch, with Piccolo.
+   Piccolo, with Launch.
+Menagerie Yard, 2 say so:
+   Oolong, with Mai.
+   Mai, with Oolong.
+Conservatory, 2 say so:
+   Tien, with Android 18.
+   Android 18, with Tien.
+========================================
+
+[Time: 5:00]
+[Kaioken: 120/120 ] 
+[Pl: 195,124,880,181 100% | Ki: 100% | Fatigue: 63%] [SP] [FLY][1/44172x G]
+========================================
+STATEMENTS ABOUT TEN
+========================================
+Grand Hall, 2 say so:
+   Oolong, with Piccolo.
+   Piccolo, with Oolong.
+Family Lounge, 2 say so:
+   Yamcha, with Gohan.
+   Gohan, with Yamcha.
+Kitchen, 2 say so:
+   Tien, with Mr. Popo.
+   Mr. Popo, with Tien.
+Study, 2 say so:
+   Mai, with Dende.
+   Dende, with Mai.
+Menagerie Yard, 2 say so:
+   Launch, with Android 18.
+   Android 18, with Launch.
+Conservatory, 2 say so:
+   Videl, with Puar.
+   Puar, with Videl.
+========================================
+
+[Time: 5:00]
+[Kaioken: 120/120 ] 
+[Pl: 195,124,880,181 100% | Ki: 100% | Fatigue: 63%] [SP] [FLY][1/44172x G]
+========================================
+STATEMENTS ABOUT ELEVEN (in the window)
+========================================
+Dining Room, 3 say so:
+   Mai, with Tien and Dende.
+   Tien, with Mai and Dende.
+   Dende, with Mai and Tien.
+Kitchen, 3 say so:
+   Gohan, with Android 18 and Puar.
+   Android 18, with Gohan and Puar.
+   Puar, with Gohan and Android 18.
+Study, 3 say so:
+   Yamcha, with Piccolo and Videl.
+   Piccolo, with Yamcha and Videl.
+   Videl, with Yamcha and Piccolo.
+Menagerie Yard, 3 say so:
+   Oolong, with Launch and Mr. Popo.
+   Launch, with Oolong and Mr. Popo (first said the Kitchen).
+   Mr. Popo, with Oolong and Launch.
+========================================
+
+[Time: 5:00]
+[Kaioken: 120/120 ] 
+[Pl: 195,124,880,181 100% | Ki: 100% | Fatigue: 63%] [SP] [FLY][1/44172x G]
+========================================
+STATEMENTS ABOUT MIDNIGHT (in the window)
+========================================
+Grand Hall, 2 say so:
+   Tien, with Mai and Android 18.
+   Android 18, with Mai and Tien.
+Robot Workshop, 4 say so:
+   Oolong, with Piccolo and Videl.
+   Mai, with Oolong and Piccolo.
+   Piccolo, with Oolong and Videl.
+   Videl, with Oolong and Piccolo (first said the Menagerie Yard).
+Menagerie Yard, 2 say so:
+   Puar, with Dende.
+   Dende, with Puar.
+Conservatory, 4 say so:
+   Yamcha, with Launch, Gohan and Mr. Popo (first said the Grand Hall).
+   Launch, with Gohan and Mr. Popo.
+   Gohan, with Launch and Mr. Popo.
+   Mr. Popo, with Launch and Gohan.
+========================================
+
+[Time: 5:00]
+[Kaioken: 120/120 ] 
+[Pl: 195,124,880,181 100% | Ki: 100% | Fatigue: 63%] [SP] [FLY][1/44172x G]
+========================================
+THE GUESTS, AS ANYONE CAN SEE THEM
+========================================
+  Guest          Ki      Tread Hair
+  Yamcha         flaring light dark
+  Oolong         quiet   light not dark
+  Launch         quiet   heavy not dark
+  Mai            quiet   light dark
+  Tien           flaring heavy not dark
+  Gohan          flaring heavy dark
+  Piccolo        flaring heavy not dark
+  Videl          flaring light dark
+Cake: only Mrs. Briefs' stand-in knows. plate <suspect> in the Kitchen, once per case.
+Witnesses: Android 18, Puar, Dende and Mr. Popo. Never the culprit, never liars.
+Match these against your evidence: notebook lists what you found.
+========================================
+
+[Time: 5:00]
+[Kaioken: 120/120 ] 
+[Pl: 195,124,880,181 100% | Ki: 100% | Fatigue: 63%] [SP] [FLY][1/44172x G]
+Accuse in one line, anywhere in the house:
+  accuse <suspect> with <weapon> at <time>
+Suspects: yamcha oolong launch mai
+          tien gohan piccolo videl
+Weapons:  gauntlet jacket lights
+          dream hornets taser
+Times:    nine ten eleven midnight (or 9 to 12)
+Example:  accuse oolong with dream at ten
+Short:    accuse oolong dream 10
+Then accuse yes makes the arrest.
+Findings: 14 of 4. Three wrong and the case goes cold.
