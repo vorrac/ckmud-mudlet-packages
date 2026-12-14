@@ -26,6 +26,7 @@ G.panicCmd   = G.panicCmd or nil  -- e.g. "sz": run through your aliases; nil = 
 -- Zenni buffs that must be on: the farm doesn't start without them and stops (between rounds) when
 -- one runs out. Read from `status`. false = don't check.
 if G.needBuffs == nil then G.needBuffs = true end
+if G.autoBuy == nil then G.autoBuy = true end   -- gog start buys the Essences the Diamonds need
 
 -- ---------------------------------------------------------------- state
 G.active  = G.active or false
@@ -463,11 +464,15 @@ end
 -- `gog buy <n>`: read `eshop` for the Essence's number and price (they change with the events),
 -- then `eshop buy <#>` n times, no more than the event points cover.
 G.shop = G.shop or {}
-function G.buy(n)
-  G.shop = { want = n }
+function G.buy(n, done)
+  G.shop = { want = n, done = done }
   send("eshop")
   G.shop.timer = tempTimer(8, function()
-    if G.shop.want then info("red", "Couldn't read the event shop"); G.shop = {} end
+    if G.shop.want then
+      local d = G.shop.done
+      info("red", "Couldn't read the event shop"); G.shop = {}
+      if d then d(0) end
+    end
   end)
 end
 
@@ -483,10 +488,14 @@ function G.shopPoints(points)
   if not sh.want then return end
   if sh.timer then killTimer(sh.timer) end
   G.shop = {}
-  if not sh.num then return info("red", "No Essence from a Dying Star in the event shop right now") end
+  local function finish(got) if sh.done then sh.done(got) end end
+  if not sh.num then info("red", "No Essence from a Dying Star in the event shop right now"); return finish(0) end
   local have = tonumber((points:gsub(",", ""))) or 0
   local n = math.min(sh.want, math.floor(have / sh.cost))
-  if n < 1 then return info("red", ("Not enough event points: an Essence costs %d, you have %d"):format(sh.cost, have)) end
+  if n < 1 then
+    info("red", ("Not enough event points: an Essence costs %d, you have %d"):format(sh.cost, have))
+    return finish(0)
+  end
   info("green", ("Buying %d Essence%s from a Dying Star (#%d, %d each, %d of %d points)%s"):format(
     n, n == 1 and "" or "s", sh.num, sh.cost, n * sh.cost, have, n < sh.want and " - all you can afford" or ""))
   G.buying = { want = n, got = 0 }
@@ -494,9 +503,10 @@ function G.shopPoints(points)
   tempTimer((n - 1) * 0.3 + 4, function()
     local b = G.buying
     G.buying = nil
-    if not b then return end
+    if not b then return finish(0) end
     if b.got == b.want then info("green", ("Bought %d Essence%s"):format(b.got, b.got == 1 and "" or "s"))
     else info("red", ("Only %d of %d Essences were bought - check the shop's replies"):format(b.got, b.want)) end
+    finish(b.got)
   end)
 end
 
@@ -515,6 +525,7 @@ G.HELP = {
   { "gog check",        "Count your Essences and Diamonds (how many rounds you can run)" },
   { "gog ui <ui|tui|off>", "Keep Ultra Instinct (or True Ultra Instinct) up while looping (now: " .. G.uiMode .. ")" },
   { "gog buffs [on|off]", "Show the zenni buffs; on: needed to start, the farm stops when one runs out" },
+  { "gog autobuy on|off", "gog start buys Essences to match the Diamonds first (default on)" },
   { "gog buy <n>",      "Buy n Essences from a Dying Star from the event shop (finds its number in eshop)" },
   { "gog update",       "Update Gogeta to the latest release" },
 }
@@ -531,7 +542,17 @@ function G.command(c, arg)
     local n = tonumber(arg)
     if arg and not n then return info("yellow", "gog start [rounds]") end
     if G.active then return info("yellow", "Already running. gog stop first") end
-    G.count(function(rounds)
+    local bought = false
+    local function counted(rounds)
+      if rounds == nil then return end
+      -- fewer Essences than Diamonds: buy the difference from the event shop first, then count again
+      local m = G.mats or {}
+      local want = (n and math.min(n, m.diamond or 0) or (m.diamond or 0)) - (m.essence or 0)
+      if G.autoBuy and not bought and want > 0 then
+        bought = true
+        info("white", ("Buying %d Essence%s to match the Diamonds (gog autobuy off to skip)"):format(want, want == 1 and "" or "s"))
+        return G.buy(want, function() G.count(counted) end)
+      end
       if rounds == 0 then return info("red", "Nothing to give Kami: not started") end
       local function go()
         G.active, G.rounds, G.rivals, G.detour = true, 0, {}, nil
@@ -547,7 +568,11 @@ function G.command(c, arg)
         info("white", G.buffSummary())
         go()
       end)
-    end)
+    end
+    G.count(counted)
+  elseif c == "autobuy" then
+    if arg == "on" or arg == "off" then G.autoBuy = arg == "on" end
+    return info("white", G.autoBuy and "gog start buys the Essences the Diamonds need" or "gog start doesn't buy Essences")
   elseif c == "check" then G.count()
   elseif c == "resume" then
     if not G.active then return info("yellow", "Not running") end

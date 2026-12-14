@@ -4,7 +4,7 @@ Command: `gog`
 
 ## Before it starts
 
-`gog start` first runs `inventory` and `materials` and counts your **Essences from a Dying Star** and **Celestial Diamond Gemstones**. Each round uses one of each, so it runs as many rounds as the smaller count allows (or fewer, with `gog start <n>`). With none of either it doesn't start. Each finished round shows what's left, and it stops by itself when you run out. `gog check` only counts.
+`gog start` first runs `inventory` and `materials` and counts your **Essences from a Dying Star** and **Celestial Diamond Gemstones**. Each round uses one of each, so it runs as many rounds as the smaller count allows (or fewer, with `gog start <n>`). With fewer Essences than Diamonds it first buys the difference from the event shop (as `gog buy` does) and counts again; `gog autobuy off` turns that off. With no Diamonds it doesn't start. Each finished round shows what's left, and it stops by itself when you run out. `gog check` only counts.
 
 ## Each round
 
@@ -27,7 +27,7 @@ Getting to the bosses:
 
 **Emergency heal.** `lua gog.panicCmd = "sz"` runs that command (through your aliases) when your powerlevel drops to 35% during the loop, at most every 30 seconds. Off by default.
 
-**Rivals.** When a rival crashes down on you (*The sky splits open as … crashes down upon you* or *… flies out of nowhere and attacks you*), the round pauses. Rivals attacking other players are ignored. While a rival is alive:
+**Rivals.** When a rival crashes down on you (*The sky splits open as … crashes down upon you*, *… flies out of nowhere and attacks you*, or your nemesis: *The air falls deathly still. A crushing killing intent washes over you as … descends, eyes locked on you alone!*), the round pauses. Rivals attacking other players are ignored. While a rival is alive:
 
 - it attacks the rival again every 15 seconds, because strong ones (a nemesis) take a while;
 - if the attack finds nobody (*Death Beam who?*), the rival moved, so it senses it;
@@ -46,6 +46,7 @@ If you die (*You are dead!*), it stops.
 | `gog check` | Count your Essences and Diamonds: how many rounds you can run |
 | `gog stop` | Stop |
 | `gog resume` | Forget the rivals being fought and carry on with the round |
+| `gog autobuy on\|off` | Whether `gog start` buys the Essences your Diamonds need first (default on) |
 | `gog buy <n>` | Buy n Essences from a Dying Star from the event shop. It reads `eshop` first, because the item numbers change with each event, and never buys more than your event points cover. It counts the *You spend 500 epoints* replies and says if any purchase didn't go through |
 | `gog buffs [on\|off]` | Show the time left on the Zenni Boost and Temp: Zenni; `on` (default) needs both to start and stops the farm when one runs out |
 | `gog ui <ui\|tui\|off>` | Keep Ultra Instinct (or True Ultra Instinct) up while looping, or not (default `ui`) |

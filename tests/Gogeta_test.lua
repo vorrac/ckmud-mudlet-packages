@@ -40,6 +40,7 @@ local TRIG = {
   { "^(SSJ4 [GV]%a+) is dead!%s+R%.I%.P%.", function(m) if m == "SSJ4 Goku" or m == "SSJ4 Vegeta" or m == "SSJ4 Gogeta" then gog.dead(m) end end },
   { "^The sky splits open as (.-) crashes down upon (%w+), wreathed in a blazing aura!$", function(a, b) gog.rivalAppears(a, b) end },
   { "^(.-) flies out of nowhere and attacks (%w+)!$", function(a, b) gog.rivalAppears(a, b) end },
+  { "^The air falls deathly still%. A crushing killing intent washes over you as (.-) descends, eyes locked on you alone!$", function(a) gog.rivalAppears(a, "you") end },
   { "^(.-) is dead!%s+R%.I%.P%.", function(m) gog.rivalDead(m) end },
   { "^[%w ]+ who%?$", function() gog.noTarget() end },
   { "^%[Pl: [%d,]+ (%d+)%% ", function(m, _, l) gog.prompt(m, l) end },
@@ -195,6 +196,35 @@ gog.command("buy", "1"); sent = {}
 feed((SHOP:gsub("%(19%)%s+500%s+Essence from a Dying Star\n", ""))); wait(1); expect("")
 ok(LOG:find("No Essence from a Dying Star"), "no Essence in the shop: buys nothing")
 feed(SHOP); wait(1); expect("")   -- a later eshop by hand buys nothing
+
+-- gog start with fewer Essences than Diamonds: buys the difference first, then starts
+gog.command("start"); expect("inventory | materials")
+mats(nil, 100); expect("eshop")
+ok(LOG:find("Buying 100 Essences to match the Diamonds"), "no Essences: buys as many as the Diamonds")
+feed(SHOP); wait(31); sent = {}
+for _ = 1, 100 do feed(BOUGHT) end
+wait(5); expect("inventory | materials")
+mats(100, 100); expect("pursue kami")
+ok(gog.active and gog.limit == 100, "then starts for the 100 rounds")
+gog.command("stop"); sent = {}
+gog.command("start", "5"); expect("inventory | materials")
+mats(2, 100); expect("eshop")
+ok(LOG:find("Buying 3 Essences"), "gog start 5 with 2 Essences buys 3")
+feed(SHOP); wait(1); sent = {}; feed(BOUGHT .. "\n" .. BOUGHT .. "\n" .. BOUGHT); wait(5); expect("inventory | materials")
+mats(5, 100); expect("pursue kami")
+gog.command("stop"); sent = {}
+gog.command("autobuy", "off")
+gog.command("start"); mats(nil, 100); expect("inventory | materials")
+ok(not gog.active and LOG:find("not started"), "gog autobuy off: doesn't buy")
+gog.command("autobuy", "on")
+
+-- A nemesis on the way to Kami (Vorricer, 11 December): fight it, then pursue Kami again
+gog.command("start", "1"); mats(5, 5); expect("inventory | materials | pursue kami")
+feed("The air falls deathly still. A crushing killing intent washes over you as Formflux the Changeling descends, eyes locked on you alone!")
+expect("de formflux")
+feed("Formflux the Changeling is dead!  R.I.P."); wait(2); expect("pursue kami")
+ok(gog.active, "after the nemesis: back to Kami")
+gog.command("stop"); sent = {}
 
 -- Super Saiyan 3 Goku answers `pursue goku` first: kill him, then pursue the SSJ4 one
 gog.command("start", "1"); mats(5, 5); expect("inventory | materials | pursue kami")
