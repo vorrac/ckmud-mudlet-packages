@@ -1511,6 +1511,20 @@ fresh(); LOG = ""
 moro.command("stage", "brand craft)")
 ok(LOG:find("the archivist, to set the Kai Brand", 1, true) and not LOG:find("clue", 1, true), "stray bracket: still the craft: " .. LOG)
 moro.stop()
+-- seen 2026-12-13 (Vorricer): `moro stage brand craft` with ten minutes left sat silent: say how
+-- long, and leave a minute early; with three minutes or less left, go now
+fresh(); LOG = ""; moro.brandHeld = nil
+moro.brandReadyAt = now + 600
+moro.command("stage", "brand craft")
+run(1)
+ok(LOG:find("needs about 10 more min: off to him in 9 min", 1, true) and #sent == 0, "craft, 10 min left: says so, waits: " .. LOG)
+moro.stop()
+fresh(); LOG = ""; moro.brandHeld = nil
+moro.brandReadyAt = now + 120
+moro.command("stage", "brand craft")
+run(1)
+ok(not LOG:find("more min", 1, true) and #sent > 0, "craft, 2 min left: off now: " .. table.concat(sent, "|"))
+moro.stop(); moro.brandReadyAt = nil
 -- a full brand while it's being set: collect it, don't redo the clue and the stone
 fresh(); LOG = ""; moro.brandHeld = nil
 moro.brandReadyAt = now + 300

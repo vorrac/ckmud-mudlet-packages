@@ -1839,7 +1839,15 @@ end
 BRAND.craft = function()
   local leg = {}
   local left = M.brandReadyAt and M.brandReadyAt - now()
-  if left and left > 0 then leg[1] = { delay = math.ceil(left) + 5 } end
+  -- (seen 2026-12-13: this wait was silent, and `moro stage brand craft` looked like it did nothing)
+  -- the trip takes a minute or so, and a visit too early just waits there: with three minutes
+  -- or less to go, go now; otherwise say how long, and leave a minute early
+  if left and left > 180 then
+    local secs = math.ceil(left) - 60
+    info("green", ("Kai Brand: the archivist needs about %d more min: off to him in %d min (moro stop to cancel)")
+      :format(math.ceil(left / 60), math.ceil(secs / 60)))
+    leg[1] = { delay = secs }
+  end
   toArchivist(leg)
   -- "the setting is still in progress" isn't here: M.line waits it out and comes back
   leg[#leg + 1] = { brandCollect = true }
