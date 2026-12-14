@@ -1,0 +1,48 @@
+{
+  "name": "NagaMarsh",
+  "version": "1.1.5",
+  "title": "Naga Marsh seals and Ultimate Omega Porunga",
+  "description": "Does the Naga Marsh on Namek: Elder Moru's five seals (Caretaker Pell's 100 marshlings, Watcher Kalo's escort through the maze, Archivist Torin's Ritual Tablet, sitting with Seer Naava, Hunter Rek's crest), the five seal bosses, the Dragon Ascension Relic, Drakkorym on the altar, then hunts and fights Ultimate Omega Porunga (or `naga farm`: stop at the relic). Next time only the bosses, the relic, the altar and Porunga are left. Needs the MSDP package. Type `naga help`.",
+  "author": "Vorrac",
+  "scripts": [
+    {
+      "name": "NagaMarsh",
+      "file": "src/NagaMarsh.lua"
+    }
+  ],
+  "aliases": [
+    {
+      "name": "naga",
+      "regex": "^naga(?:\\s+(\\w+)(?:\\s+(.+))?)?$",
+      "script": "if matches[2] == \"update\" then return CKMudUpdate(\"NagaMarsh\") end\nlocal function arg(s) if s and s ~= \"\" then return s end end\nnaga.command(arg(matches[2]), arg(matches[3]))"
+    }
+  ],
+  "triggers": [
+    {
+      "name": "NagaMarsh",
+      "folder": true,
+      "children": [
+        {
+          "name": "naga Every line",
+          "patterns": [
+            {
+              "type": "regex",
+              "pattern": "^.*$"
+            }
+          ],
+          "script": "naga.line(type(matches) == \"table\" and matches[1] or line)"
+        }
+      ]
+    }
+  ],
+  "plugin": {
+    "id": "naga-marsh",
+    "name": "Naga Marsh and Ultimate Omega Porunga",
+    "help": "naga help",
+    "stop": "naga stop",
+    "control": [
+      "movement",
+      "combat"
+    ]
+  }
+}
