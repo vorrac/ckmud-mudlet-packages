@@ -33,7 +33,7 @@ end
 local function ok(c, what) assert(c, what); print("OK  " .. what) end
 dofile("packages/NagaMarsh/src/NagaMarsh.lua")
 local N = naga
-ok(N.attack == "de", "default attack is de")
+ok(N.attack == "kill", "default attack is kill"); N.attack = "de"   -- the model answers `de <target>`
 
 -- the map
 local function walk(from, to)

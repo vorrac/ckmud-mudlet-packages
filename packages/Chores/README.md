@@ -67,11 +67,11 @@ off.
 ### Boss fish, rivals and dying
 
 A boss fish ("A massive shadow emerges from the depths...") gets `boss_before`, then `boss_attack`
-until it dies, then `boss_after`, and fishing goes on. A rival ("<Name> flies out of nowhere and
+on it (`kill catfish`: the last word of its name) until it dies, then `boss_after`, and fishing goes on. A rival ("<Name> flies out of nowhere and
 attacks you!") gets `rival_before` (`$target` is the rival), `rival_attack <rival>` until the
 fight ends, then `rival_after`, and whatever was interrupted carries on: an interrupted delivery
-goes straight back to the cook. With `boss_attack` or `rival_attack` empty it only warns and
-leaves the fight to you. If you die, it heads back to fishing.
+goes straight back to the cook. Both attacks are `kill` by default; with `chores set boss_attack off`
+(or `rival_attack off`) it only warns and leaves the fight to you. If you die, it heads back to fishing.
 
 ### Pausing for Gumshoe's repeat
 
@@ -100,8 +100,8 @@ than leaving it idle somewhere odd.
 | `grave_path` | `focus 'instant' gine;pursue gravedigger` | To Gravedigger Billy (empty: no excavation) |
 | `grave_period` | 5 | Minutes between gravedigger tasks |
 | `grave_plot_1` ... `grave_plot_7` | working routes | From Billy to each plot |
-| `boss_before`, `boss_attack`, `boss_after` | | Boss fish fight |
-| `rival_before`, `rival_attack`, `rival_after` | | Rival fight (`$target` is the rival) |
+| `boss_before`, `boss_attack`, `boss_after` | `kill` (attack) | Boss fish fight (`off`: you fight it) |
+| `rival_before`, `rival_attack`, `rival_after` | `kill` (attack) | Rival fight (`$target` is the rival; `off`: you fight it) |
 
 Settings are saved in `chores.lua` in your profile folder.
 

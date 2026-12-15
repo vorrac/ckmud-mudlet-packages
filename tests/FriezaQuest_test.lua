@@ -48,6 +48,7 @@ local ENGINE, STEER, COMMS, POWER = "say kinitiras", "say dief", "say epikoin", 
 local OPEN = "With the voice pattern confirmed, the hatch swings open."
 
 dofile("packages/FriezaQuest/src/FriezaQuest.lua")
+assert(fq.attack == "kill", "default attack is kill"); fq.attack = "ss"   -- the model below answers `ss <target>`
 -- item check: dark matter missing -> not started, nothing fetched
 fq.command("start"); expect("locate evermore")
 locate("evermore", "an Evermore Fusion Cell"); expect("locate tufftech")

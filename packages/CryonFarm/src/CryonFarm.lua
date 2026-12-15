@@ -15,7 +15,8 @@ cryon = cryon or {}
 local C = cryon
 
 -- ---------------------------------------------------------------- settings
-C.attack = C.attack or "fg f"        -- kills an Electromagnetic Field (the Elite that charges in dies to auto-combat)
+C.attack = C.attack or "kill"        -- `<attack> f` kills an Electromagnetic Field (the Elite that charges in dies to auto-combat)
+C.attack = C.attack:gsub("%s+f$", "")  -- an older setting carried the keyword: "fg f" -> "fg"
 C.stepTimeout = C.stepTimeout or 8   -- seconds to wait for each room
 C.fightTimeout = C.fightTimeout or 90
 C.checkTime = C.checkTime or 3       -- seconds to read inventory, materials, weapons and equipment
@@ -259,7 +260,7 @@ local function runStep(step)
 
   if step.field then
     if not C.fieldHere then return nextStep() end
-    send(C.attack, false)
+    send(C.attack .. " f", false)
     return expect({ { "Electromagnetic Field blocking the path to the Kidnapped Icerian Citizen weakens", "ok" },
                     { "Electromagnetic Field blocking the path to the Kidnapped Icerian Citizen shatters", "ok" } },
       C.fightTimeout, function(k)
@@ -342,7 +343,7 @@ C.HELP = {
   { "cryon start [force]",  "From anywhere: it innkeeper, the lab, the four samples, the confession (force: even if done this respawn)" },
   { "cryon stop",           "Stop" },
   { "cryon resume",         "Carry on from where it stopped (fix things by hand first, then resume)" },
-  { "cryon attack <cmd>",   "What kills an Electromagnetic Field (now: " .. C.attack .. ")" },
+  { "cryon attack <cmd>",   "How an Electromagnetic Field is attacked: <cmd> f (now: " .. C.attack .. ")" },
   { "cryon status",         "Where it is, confessions this session" },
   { "cryon update",         "Update CryonFarm to the latest release" },
 }
@@ -359,7 +360,7 @@ function C.command(c, arg)
   elseif c == "resume" then
     if C.active then return info("yellow", "Already running") end
     C.start(true, math.max(C.step, 1))
-  elseif c == "attack" and arg then C.attack = arg; info("white", "Fields are attacked with: " .. arg)
+  elseif c == "attack" and arg then C.attack = arg:gsub("%s+f$", ""); info("white", "Fields are attacked with: " .. C.attack .. " f")
   elseif c == "status" then
     local s = C.ROUTE[C.step]
     info("white", (C.active and "Running" or "Stopped") .. ", step " .. C.step .. "/" .. #C.ROUTE ..

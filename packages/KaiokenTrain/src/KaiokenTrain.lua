@@ -38,9 +38,46 @@ K.prompted = false             -- a prompt has been seen since connecting
 local function info(color, msg) cecho("\n<" .. color .. ">[kt] <white>" .. msg .. "\n") end
 local function quiet(cmd) send(cmd, false) end
 
+-- Without the MSDP package (the CKMud clients can't run it; they have MSDP built in): the same
+-- tables, read from the raw `msdp` values (numbers without commas). Anything written to them stays.
+local RAWMSDP = {
+  Player = { Pl = "POWERLEVEL", MaxPl = "POWERLEVEL_MAX", BasePl = "BASE_PL", Ki = "KI", MaxKi = "KI_MAX",
+    GK = "GODKI", MaxGK = "GODKI_MAX", Fatigue = "FATIGUE", MaxFatigue = "FATIGUE_MAX", Zenni = "ZENNI",
+    Hitroll = "HITROLL", Damroll = "DAMROLL", Armor = "ARMOR", MaxGravity = "MAX_GRAVITY", Level = "LEVEL" },
+  Room = { Gravity = "ROOM_GRAVITY", vnum = "ROOM_VNUM" },
+  Target = { name = "OPPONENT_NAME", level = "OPPONENT_LEVEL" },
+}
+local rawViews = {}
+local function rawView(kind)
+  if rawViews[kind] then return rawViews[kind] end
+  local function raw(name)
+    local m = rawget(_G, "msdp")
+    if type(m) ~= "table" then return nil end
+    local ok, v = pcall(function() return m[name] end)
+    if ok then return v end
+  end
+  rawViews[kind] = setmetatable({}, { __index = function(_, k)
+    if kind == "Player" and (k == "Stats" or k == "BaseStats") then
+      local t, any = {}, false
+      for _, s in ipairs({ "STR", "INT", "WIS", "SPD", "CON" }) do
+        local v = tonumber((tostring(raw(s .. (k == "BaseStats" and "_BASE" or "")) or ""):gsub(",", "")))
+        if v then t[s] = v; any = true end
+      end
+      return any and t or nil
+    end
+    local name = RAWMSDP[kind] and RAWMSDP[kind][k]
+    local v = name and raw(name)
+    if v == nil then return nil end
+    if k == "name" then return v end
+    return tonumber((tostring(v):gsub(",", "")))
+  end })
+  return rawViews[kind]
+end
+local function hasRawMsdp() return type(rawget(_G, "msdp")) == "table" end
 local function player()
   local M = rawget(_G, "MSDP")
-  return M and M.Player
+  if M then return M.Player end
+  if hasRawMsdp() then return rawView("Player") end
 end
 
 local function connected()
@@ -257,7 +294,7 @@ function K.status()
   local state = K.on and (K.resting and "<yellow>resting" or "<green>training") or "<grey>off"
   info("white", string.format("%s<white>   kaioken x%d   mastery x%s   ceiling x%d (mastered at x%d)",
     state, K.kaioken, K.mastery and tostring(K.mastery) or "? (type status)", K.max, K.max - 8))
-  if not player() then info("red", "The MSDP package isn't installed: KaiokenTrain needs it for your stats.") end
+  if not player() then info("red", "No MSDP: KaiokenTrain needs it for your stats (turn it on, or install the MSDP package).") end
 end
 
 function K.command(c, arg)

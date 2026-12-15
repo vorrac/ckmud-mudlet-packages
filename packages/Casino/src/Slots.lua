@@ -100,7 +100,11 @@ local function why()
   if SL.maxPulls > 0 and s.pulls >= SL.maxPulls then return "played " .. s.pulls .. " pulls" end
   if SL.stopLoss > 0 and n <= -SL.stopLoss then return "stop loss reached (" .. signed(n) .. ")" end
   if SL.target > 0 and n >= SL.target then return "target reached (" .. signed(n) .. ")" end
-  local z = rawget(_G, "MSDP") and MSDP.Player and MSDP.Player.Zenni
+  local M = rawget(_G, "MSDP")
+  local z = type(M) == "table" and M.Player and M.Player.Zenni
+  if type(z) ~= "number" and casino and casino.rawMsdp then
+    z = tonumber((tostring(casino.rawMsdp("ZENNI") or ""):gsub(",", "")))
+  end
   if SL.keep > 0 and type(z) == "number" and z < SL.keep then return "zenni below " .. fmt(SL.keep) end
 end
 

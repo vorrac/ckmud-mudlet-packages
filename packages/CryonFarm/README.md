@@ -20,7 +20,7 @@ It first reads `inventory`, `materials`, `weapons` and `equipment`:
 | `cryon start` | Do the whole run. Refuses if you already farmed since the last respawn; `cryon start force` goes anyway |
 | `cryon stop` | Stop |
 | `cryon resume` | Carry on from the step it stopped at. Sort things out by hand first |
-| `cryon attack <cmd>` | What kills an Electromagnetic Field (default `fg f`) |
+| `cryon attack <cmd>` | How an Electromagnetic Field is attacked: `<cmd> f` (default `kill`, e.g. `cryon attack fg`) |
 | `cryon status` | The step it's on and confessions this session |
 
 ## The run

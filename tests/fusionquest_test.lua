@@ -21,6 +21,7 @@ local function run(secs)
 end
 local function ok(c, what) assert(c, what); print("OK  " .. what) end
 dofile("packages/FusionQuest/src/FusionQuest.lua")
+assert(fus.attack == "kill", "default attack is kill"); fus.attack = "k"   -- the model below answers `k <target>`
 
 -- every walk the helper will make, in order: the model checks each move against it
 local moves = {}

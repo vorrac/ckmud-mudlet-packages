@@ -50,7 +50,7 @@ If you die (*You are dead!*), it stops.
 | `gog buy <n>` | Buy n Essences from a Dying Star from the event shop. It reads `eshop` first, because the item numbers change with each event, and never buys more than your event points cover. It counts the *You spend 500 epoints* replies and says if any purchase didn't go through |
 | `gog buffs [on\|off]` | Show the time left on the Zenni Boost and Temp: Zenni; `on` (default) needs both to start and stops the farm when one runs out |
 | `gog ui <ui\|tui\|off>` | Keep Ultra Instinct (or True Ultra Instinct) up while looping, or not (default `ui`) |
-| `gog attack <cmd>` | Attack sent as `<cmd> <target>`, on bosses and rivals (default `de`, death beam) |
+| `gog attack <cmd>` | Attack sent as `<cmd> <target>`, on bosses and rivals (default `kill`; e.g. `de` for death beam) |
 | `gog status` | Phase, rounds done, and whether a rival is being fought |
 
 Celestial Diamond Gemstones can't be bought: they drop from bosses.

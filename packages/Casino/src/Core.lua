@@ -37,10 +37,27 @@ function C.parseAmount(text)
   return math.floor(tonumber(n) * mult + 0.5)
 end
 
--- My name, from the shared MSDP package
+-- The raw `msdp` table (Mudlet's, or the CKMud clients' built-in one, which can't run the MSDP package)
+local function rawMsdp(k)
+  local m = rawget(_G, "msdp")
+  if type(m) ~= "table" then return nil end
+  local ok, v = pcall(function() return m[k] end)
+  if ok and v ~= nil and v ~= "" then return v end
+end
+-- The profile's last word ("CKMUD Vorricer"): the server no longer sends CHARACTER_NAME
+local function profileName()
+  if type(getProfileName) ~= "function" then return nil end
+  local ok, p = pcall(getProfileName)
+  return ok and type(p) == "string" and p:match("(%S+)%s*$") or nil
+end
+C.rawMsdp = rawMsdp
+
+-- My name: the MSDP package, else raw MSDP, else the profile name
 function C.me()
-  local name = rawget(_G, "MSDP") and MSDP.Player and MSDP.Player.name
+  local M = rawget(_G, "MSDP")
+  local name = type(M) == "table" and M.Player and M.Player.name
   if name and name ~= "" then return name end
+  return rawMsdp("CHARACTER_NAME") or profileName()
 end
 
 -- ---------------------------------------------------------------- games

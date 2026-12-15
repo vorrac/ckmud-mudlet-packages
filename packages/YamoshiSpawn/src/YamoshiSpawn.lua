@@ -4,7 +4,7 @@ ys = ys or {}
 local YS = ys
 
 -- ---------------------------------------------------------------- settings
-YS.attack = YS.attack or "ss"        -- attack used on the bosses
+YS.attack = YS.attack or "kill"        -- attack used on the bosses
 YS.vortex = "enter vortex"           -- the swirling vortexes from the hallways into the trials
 YS.exit   = "up"                     -- the way back out; the vortex doesn't take you out of a trial
 
@@ -621,7 +621,7 @@ YS.HELP = {
   { "ys stop",          "Turn the helper off and cancel whatever it's doing" },
   { "ys status",        "Show the current stage" },
   { "ys stage <name>",  "Set the stage: " .. table.concat(YS.STAGES, ", ") },
-  { "ys attack <cmd>",  "Attack used on the bosses (default ss)" },
+  { "ys attack <cmd>",  "Attack used on the bosses (default kill)" },
   { "ys portal",        "Walk the switches and portals (with fragments on: searching until a fragment turns up)" },
   { "ys spirits",       "Spirit Realm battlefields: sense and kill every Evil, then every Righteous Saiyan Spirit, then search every room (fragments on)" },
   { "ys search",        "Search every battlefield room for the fragment (stops at the first)" },

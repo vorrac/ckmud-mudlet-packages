@@ -16,7 +16,7 @@ Runs the Data Lords v2.0 boss chain, but only for an event **you** requested, an
 | `dl2 tokens` | Tokens spent this session and in past sessions |
 | `dl2 tokens reset` | Start a new session count now |
 | `dl2 limit <n>\|off` | Per-session token limit for the loop, e.g. `dl2 limit 200k` (default 100,000) |
-| `dl2 attack <cmd>` | Attack used on bosses and rivals (default `ss`) |
+| `dl2 attack <cmd>` | Attack used on bosses and rivals (default `kill`) |
 | `dl2 resume` | Forget pending rivals and continue the pursuit |
 | `dl2 off` | Stop the event automation now |
 

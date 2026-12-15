@@ -53,6 +53,7 @@ local function run(secs)
 end
 local function ok(c, what) assert(c, what); print("OK  " .. what) end
 dofile("packages/MoroQuest/src/MoroQuest.lua")
+assert(moro.attack == "kill", "default attack is kill"); moro.attack = "de"   -- the model below answers `de <target>`
 ok(moro.auto == true, "auto is on by default")
 moro.auto = false   -- the manual flow first
 

@@ -22,6 +22,7 @@ local function expect(want)
 end
 
 dofile("packages/Gogeta/src/Gogeta.lua")
+assert(gog.attack == "kill", "default attack is kill"); gog.attack = "de"   -- the model below answers `de <target>`
 gog.needBuffs = false   -- the zenni buff checks have their own tests at the end
 -- The package.json triggers, as Lua patterns
 local TRIG = {
@@ -83,7 +84,7 @@ local function mats(e, d)
        (d and ("(" .. d .. ") a Celestial Diamond Gemstone (Tier 6)\n") or "") .. "To see additional inventory use:")
 end
 
-assert(gog.attack == "de")
+assert(gog.attack == "de")   -- (set above; the default is kill)
 -- gog check: counts both
 gog.command("check"); expect("inventory | materials")
 mats(19, "3"); ok(gog.mats.essence == 19 and gog.mats.diamond == 3 and LOG:find("3 rounds"), "materials counted: 3 rounds")

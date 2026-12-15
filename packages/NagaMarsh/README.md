@@ -4,7 +4,7 @@ Does the **Naga Marsh** on Namek: Elder Moru's five seals, the five seal bosses,
 Ascension Relic, Drakkorym on the altar, and then **Ultimate Omega Porunga** (the raid boss with the
 seals, not the plain Omega Porunga). Type `naga help`.
 
-Needs the **MSDP** package: every walk goes by room number.
+Needs **MSDP**, since every walk goes by room number. The CKMud clients have it built in; in Mudlet, use the MSDP package (or just MSDP turned on: it reads `msdp.ROOM_VNUM` itself).
 
 | Command | What it does |
 |---|---|
@@ -15,7 +15,7 @@ Needs the **MSDP** package: every walk goes by room number.
 | `naga altar` | Drakkorym on the altar, then raise and fight Ultimate Omega Porunga |
 | `naga porunga` | Hunt (`pursue porunga`) and fight Ultimate Omega Porunga |
 | `naga status` | Which guardians' seals are done, which seals you carry, Porunga kills |
-| `naga attack <cmd>` | The command that starts each fight, sent as `<cmd> <keyword>` (default `de`, saved) |
+| `naga attack <cmd>` | The command that starts each fight, sent as `<cmd> <keyword>` (default `kill`, saved) |
 | `naga area <cmd\|off>` | An area attack for the marshlings when two or more share a room (saved) |
 | `naga reset` | Forget this character's guardian seals |
 | `naga stop` | Stop |

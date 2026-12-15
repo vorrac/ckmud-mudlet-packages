@@ -8,7 +8,7 @@ boss, weakest first. Type `maj help`.
 | `maj go` | Travel to the Canopy and kill every boss |
 | `maj kill` | Already inside: read `where` and kill every boss |
 | `maj witch` | Summon Dark Witch Majerska with the Cursed Effigy and kill her |
-| `maj attack <cmd>` | Attack used on bosses and rivals (default `de`) |
+| `maj attack <cmd>` | Attack used on bosses and rivals (default `kill`) |
 | `maj stop` | Stop |
 
 ## How it works

@@ -1,6 +1,6 @@
 {
   "name": "FriezaQuest",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "title": "Frieza's Spaceship quest helper",
   "description": "Automates the Frieza's Spaceship quest from Appule to the Bridge, then Guldo, the Ginyu Force, Frieza and Cooler. Type `fq help` for commands.",
   "author": "Vorrac",

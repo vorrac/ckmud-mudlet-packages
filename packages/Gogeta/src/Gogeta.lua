@@ -8,7 +8,7 @@ gog = gog or {}
 local G = gog
 
 -- ---------------------------------------------------------------- settings
-G.attack     = G.attack or "de"   -- attack used on every boss and rival: "<attack> <target>" (de = death beam)
+G.attack     = G.attack or "kill"   -- attack used on every boss and rival: "<attack> <target>"
 G.kamiWait   = G.kamiWait or 15   -- seconds for Kami to take the items after `say yes`
 G.spawnWait  = G.spawnWait or 30  -- seconds for Goku and Vegeta to land
 G.fightWait  = G.fightWait or 180 -- seconds without a kill before giving up on a fight

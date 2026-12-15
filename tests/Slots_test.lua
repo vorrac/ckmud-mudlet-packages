@@ -124,4 +124,14 @@ ok(LOG:find("Unknown command", 1, true), "unknown commands are reported")
 fresh(); feed("You put 12,500,000 zenni in the slot machine."); feed("You won 2,500,000 zenni!")
 ok(sl.stats.pulls == 0 and deleted == 0, "pulls by hand with the bot off aren't counted or hidden")
 
+-- keep: zenni from raw msdp when there's no MSDP package (the CKMud clients)
+do
+  local pkg, raw = rawget(_G, "MSDP"), rawget(_G, "msdp")
+  MSDP = nil; msdp = { ZENNI = "1,000" }
+  fresh(); sl.command("keep", "5000"); sl.command("start"); wait(5)
+  ok(not sl.active and LOG:find("zenni below", 1, true), "keep stops on raw msdp ZENNI")
+  sl.command("keep", "0")
+  MSDP, msdp = pkg, raw
+end
+
 print("sl: ALL PASSED")

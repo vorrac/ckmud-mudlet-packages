@@ -69,6 +69,7 @@ end
 -- The shared MSDP package is installed alongside, as it must be
 dofile("packages/MSDP/src/MSDP.lua")
 dofile("packages/DataLords2/src/DataLords2.lua")
+assert(dl2.attack == "kill", "default attack is kill"); dl2.attack = "ss"   -- the model below answers `ss <target>`
 expect("")                                               -- subscribing is the MSDP package's job now
 
 -- Name unknown: someone else's request stays off and says how to fix it

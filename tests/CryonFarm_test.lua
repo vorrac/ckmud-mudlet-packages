@@ -167,7 +167,7 @@ respond = function(c)
     return showCell()
   end
   local key = W.x and (W.x .. "," .. W.y)
-  if c == "fg f" and W.fields[key] then
+  if (c == "fg f" or c == "kill f") and W.fields[key] then
     W.fields[key] = nil
     out({ "You point your finger towards Electromagnetic Field and unleash the Galick Gun.", "An Elite Icerian Mercenary comes charging in!" })
     out({ "The Electromagnetic Field blocking the path to the Kidnapped Icerian Citizen " .. (next(W.fields) and "weakens!" or "shatters!"),
@@ -244,11 +244,12 @@ BossTimer = nil
 
 -- A wrong attack stops at the first field, and resume carries on
 reset(); LOG = ""
-C.command("attack", "kick f")
+C.command("attack", "kick")
 C.start(true)
 for _ = 1, 200 do if not C.active then break end wait(5) end
 ok(not C.active and LOG:find("didn't go down", 1, true) and W.x == 3 and W.y == -2, "wrong attack: stops in the first field room")
-C.command("attack", "fg f")
+C.command("attack", "fg f")   -- an old-style setting with the keyword still works
+ok(C.attack == "fg", "cryon attack fg f is taken as fg")
 C.command("resume")
 for _ = 1, 200 do if not C.active then break end wait(5) end
 ok(W.confessions == 1 and W.walls == 0, "cryon resume picks up from there and finishes")
@@ -303,7 +304,7 @@ ok(count("say trust") == 0, "syringe carried: no say trust")
 -- A justice weapon from General Celcius skips the four samples (and the glass and the syringe)
 reset(); LOG = ""; W.justice = "Frostbane Whip of Justice (Tier 6) (Legendary)"; W.glass, W.syringe = false, false
 C.start(true); run()
-ok(W.confessions == 1 and W.walls == 0 and count("extract") == 0 and count("fg f") == 0 and count("buy glacier") == 0
+ok(W.confessions == 1 and W.walls == 0 and count("extract") == 0 and count("fg f") == 0 and count("kill f") == 0 and count("buy glacier") == 0
   and count("say trust") == 0 and W.fields["3,-2"], "justice weapon: straight to the Genetic chamber, no samples")
 ok(LOG:find("justice weapon", 1, true), "says the justice weapon skips the samples")
 W.justice, W.glass, W.syringe = nil, true, true

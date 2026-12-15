@@ -60,7 +60,13 @@ P.Stats.INT = nil; out = ""; sc.show()
 ok(out:find("Waiting on MSDP", 1, true) and not out:find("PHY DAM", 1, true), "waits for MSDP data")
 P.Stats.INT = 400
 local keep = MSDP; MSDP = nil; out = ""; sc.show()
-ok(out:find("needs the MSDP package", 1, true), "says when MSDP is missing")
+ok(out:find("No MSDP", 1, true) or out:find("needs MSDP", 1, true), "says when MSDP is missing: " .. out)
+-- the CKMud clients: no MSDP package, only the raw msdp values
+msdp = { POWERLEVEL_MAX = "1,000,000", KI = "800", KI_MAX = "1,000", STR = "300", INT = "400", WIS = "500", SPD = "200", CON = "250",
+         ROOM_GRAVITY = "5", BASE_PL = "600,000,000" }
+out = ""; sc.show()
+ok(out:find("PHY DAM", 1, true) and out:find("2,905,000", 1, true), "no MSDP package: damage worked out from the raw msdp values")
+msdp = nil
 MSDP = keep
 
 -- ---- on the score sheet

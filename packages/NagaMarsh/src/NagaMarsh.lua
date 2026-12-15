@@ -16,13 +16,14 @@
 -- five bosses, the relic, the altar and Porunga are left.
 --
 -- Everything here comes from Vorricer's own runs (July to November 2026 logs): the lines, the
--- commands and the walks. The room numbers come from MSDP (the MSDP package), so the walks always
--- know where you are.
+-- commands and the walks. The room numbers come from MSDP, so the walks always know where you are:
+-- the MSDP package when it's installed, otherwise the client's own `msdp` table and `msdp.ROOM_VNUM`
+-- events (Mudlet without the package, and the CKMud clients, which have no MSDP package).
 naga = naga or {}
 local N = naga
-N.VERSION = "1.1.5"
+N.VERSION = "1.2.0"
 
-N.attack = N.attack or "de"     -- starts each fight: `<attack> <keyword>`
+N.attack = N.attack or "kill"     -- starts each fight: `<attack> <keyword>`
 N.area   = N.area or nil        -- optional area attack for the marshlings (two or more in a room)
 local FILE = (type(getMudletHomeDir) == "function" and getMudletHomeDir() or ".") .. "/nagamarsh.lua"
 N.progress = N.progress or {}   -- [character] = { pell = true, ... } guardians whose seal is done
@@ -44,8 +45,28 @@ end
 
 local unpack = unpack or table.unpack
 local function has(l, s) return l:find(s, 1, true) ~= nil end
-local function me() return MSDP and MSDP.Player and MSDP.Player.name or nil end
-local function room() return MSDP and MSDP.Room and tonumber(MSDP.Room.vnum) or nil end
+-- MSDP package first, then the raw `msdp` table (Mudlet's, or the CKMud client's proxy)
+local function rawMsdp(k)
+  local m = rawget(_G, "msdp")
+  if type(m) ~= "table" then return nil end
+  local ok, v = pcall(function() return m[k] end)
+  if ok and v ~= nil and v ~= "" then return v end
+end
+local function pkg() local m = rawget(_G, "MSDP"); return type(m) == "table" and m or nil end
+local function me()
+  local m = pkg()
+  local n = m and m.Player and m.Player.name or rawMsdp("CHARACTER_NAME")
+  if n == nil and type(getProfileName) == "function" then
+    -- no name from the server (it stopped sending CHARACTER_NAME): Mudlet's "CKMUD Vorricer" profile
+    local ok, p = pcall(getProfileName)
+    n = ok and type(p) == "string" and p:match("(%S+)%s*$") or nil
+  end
+  return n
+end
+local function room()
+  local m = pkg()
+  return m and m.Room and tonumber(m.Room.vnum) or tonumber(rawMsdp("ROOM_VNUM"))
+end
 local function mine()
   local who = me() or "?"
   N.progress[who] = N.progress[who] or {}
@@ -382,7 +403,7 @@ local function walkTo(target, done)
     }, 15, function()
       run.onRoom = nil
       if room() == to then return step() end
-      fail("No room change from MSDP after " .. LONG[dir] .. " (is the MSDP package on?)")
+      fail("No room change from MSDP after " .. LONG[dir] .. " (is MSDP on in your client?)")
     end)
     send(LONG[dir])
   end
@@ -997,7 +1018,7 @@ local function begin(what)
   run.farm = what == "farm"
   if not room() then
     N.stop(true)
-    return info("red", "No room number from MSDP: install or turn on the MSDP package (msdp)")
+    return info("red", "No room number from MSDP: turn MSDP on in your client (in Mudlet, or install the MSDP package)")
   end
   inventory(function()
     if what == "porunga" then return porunga() end
@@ -1054,7 +1075,11 @@ function N.line(l)
 end
 
 -- MSDP: a new room number
+-- (from the MSDP package's MSDP.changed, or the raw msdp.ROOM_VNUM event: either can fire, or both)
+local lastRoom
 function N.onRoom(v)
+  if v == nil or v == lastRoom then return end
+  lastRoom = v
   if not run.active then return end
   if v == MIRE and run.stage ~= "kalo" then info("red", "In the Devouring Mire: recall") end
   if run.onRoom then run.onRoom(v) end
@@ -1063,6 +1088,10 @@ if type(registerAnonymousEventHandler) == "function" then
   if N.roomHandler and type(killAnonymousEventHandler) == "function" then killAnonymousEventHandler(N.roomHandler) end
   N.roomHandler = registerAnonymousEventHandler("MSDP.changed", function(_, kind, field, value)
     if kind == "Room" and field == "vnum" then N.onRoom(tonumber(value)) end
+  end)
+  if N.rawRoomHandler and type(killAnonymousEventHandler) == "function" then killAnonymousEventHandler(N.rawRoomHandler) end
+  N.rawRoomHandler = registerAnonymousEventHandler("msdp.ROOM_VNUM", function()
+    N.onRoom(room())
   end)
 end
 
@@ -1096,7 +1125,7 @@ N.HELP = {
   { "naga update",         "Update this package" },
 }
 function N.help()
-  info("cyan", "Naga Marsh and Ultimate Omega Porunga " .. N.VERSION .. " (needs the MSDP package):")
+  info("cyan", "Naga Marsh and Ultimate Omega Porunga " .. N.VERSION .. " (needs MSDP: on in the CKMud clients, or the MSDP package in Mudlet):")
   for _, h in ipairs(N.HELP) do cecho(string.format("<white>  %-22s<grey>%s\n", h[1], h[2])) end
 end
 

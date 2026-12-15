@@ -4,7 +4,7 @@ dl2 = dl2 or {}
 local DL = dl2
 
 -- ---------------------------------------------------------------- settings
-DL.attack      = DL.attack or "ss"          -- attack used on bosses and rivals
+DL.attack      = DL.attack or "kill"          -- attack used on bosses and rivals
 DL.rivalVolley = DL.rivalVolley or 4        -- attacks queued when a rival appears
 DL.loop        = DL.loop or false           -- re-request the event after Zenzeyh dies
 DL.requestCmd  = "request event 18"

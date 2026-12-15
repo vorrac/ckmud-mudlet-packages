@@ -6,7 +6,7 @@
 fus = fus or {}
 local F = fus
 
-F.attack    = F.attack or "k"      -- "<attack> <keyword>" on quest enemies
+F.attack    = F.attack or "kill"      -- "<attack> <keyword>" on quest enemies
 F.benchWait = F.benchWait or 185   -- seconds Bulma needs at her bench ("three minutes")
 F.otherworld = F.otherworld or "recall;fly;fly"  -- King Kai's planet, then up above it, for the survey
 F.stage     = F.stage or "case"

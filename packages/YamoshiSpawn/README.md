@@ -12,7 +12,7 @@ Runs the three trials in the Temple of the Ancient Saiyajins and the ritual that
 | `ys start [stage]` | Start from the Atrium (all trials, or from a stage) |
 | `ys go` | Restart the current stage; stand in the Atrium first |
 | `ys stage <name>` | Set the stage: memory, perception, power, ritual, done |
-| `ys attack <cmd>` | Attack used on the bosses (default `ss`) |
+| `ys attack <cmd>` | Attack used on the bosses (default `kill`) |
 | `ys status` / `ys stop` | Show the stage / turn the helper off |
 | `ys spirits` | Spirit Realm battlefields: `sense evil` and kill (with `ys attack`) until "No one is around by that name.", then the same for `righteous`. Then, with fragments on, search every room (below) |
 | `ys search` | Walk every battlefield, corridor and intersection room (by the exits each lists, never into other rooms), `search` in each, and `get fragment` at the first one found |

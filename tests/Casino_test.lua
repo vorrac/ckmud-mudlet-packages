@@ -64,4 +64,15 @@ ok(casino.stats.tails == 0 and next(casino.stats.xp) == nil, "casino reset clear
 LOG = ""; casino.command("nonsense")
 ok(LOG:find("Unknown command", 1, true), "unknown commands are reported")
 
+-- the CKMud clients: no MSDP package; the name from raw msdp, else the profile
+do
+  local pkg, raw, prof = rawget(_G, "MSDP"), rawget(_G, "msdp"), rawget(_G, "getProfileName")
+  MSDP = nil; msdp = {}
+  function getProfileName() return "CKMUD Vorricer" end
+  ok(casino.me() == "Vorricer", "no MSDP package: name from the profile")
+  msdp.CHARACTER_NAME = "Vorrac"
+  ok(casino.me() == "Vorrac", "raw msdp's CHARACTER_NAME first")
+  MSDP, msdp, getProfileName = pkg, raw, prof
+end
+
 print("casino: ALL PASSED")

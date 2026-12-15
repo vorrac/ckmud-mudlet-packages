@@ -5,7 +5,7 @@
 maj = maj or {}
 local J = maj
 
-J.attack    = J.attack or "de"   -- "<attack> <first name>" on every boss and rival
+J.attack    = J.attack or "kill"   -- "<attack> <first name>" on every boss and rival
 J.fightWait = J.fightWait or 300 -- seconds a boss may take to die before it's tried again
 J.loot      = J.loot or "get all"      -- after each boss
 J.done      = J.done or "pursue jean"  -- once every boss is dead

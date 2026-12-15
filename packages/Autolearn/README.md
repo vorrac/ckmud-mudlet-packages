@@ -104,7 +104,7 @@ The commands are the same. Underneath, Autolearn no longer carries CK's framewor
 moved from Mudlet's `Autolearn` database to `autolearn.lua`, and yours are brought over the first
 time 4.0 loads. One Lua line reader replaces its 16 triggers. It no longer changes Mudlet's protocol
 settings or reconnects by itself, and the "prompt not parsing" warning is gone. Since 4.1 it reads
-your stats straight from the MSDP package instead of keeping its own copy.
+your stats straight from the MSDP package instead of keeping its own copy. Without the package (the CKMud clients can't run it) it reads the client's own MSDP values instead.
 
 4.2 adds the Half-Breed skills Finish Buster (learned through Final Kamehameha once it and Masenko are
 mastered) and Soaring Dragon Strike (learned through Super Godfist once it and Uppercut are mastered).

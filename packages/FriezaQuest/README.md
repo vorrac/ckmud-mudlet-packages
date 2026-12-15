@@ -23,7 +23,7 @@ Starting at a later stage (`fq start power`) only checks what that stage still n
 | `fq go` (or `fq run`) | Re-run the current stage's step from where you're standing |
 | `fq stage <name>` | Jump to a stage: appule, cuicui, engine, steering, revenge, comms, power, comms2, zarbon, bridge, guldo, ginyu, frieza, cooler, done |
 | `fq code <number>` | Set Frieza's door code by hand |
-| `fq attack <cmd>` | Attack used on the bosses (default `ss`) |
+| `fq attack <cmd>` | Attack used on the bosses (default `kill`) |
 | `fq continue on\|off` | After the Bridge, go on to Guldo, the Ginyu Force, Frieza and Cooler (default on). Off stops at the Bridge |
 | `fq status` / `fq stop` | Show the stage / turn the helper off |
 

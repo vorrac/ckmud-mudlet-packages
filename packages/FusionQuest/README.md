@@ -8,7 +8,7 @@ Runs the **West Capital questline** that ends in the Metamoran fusion dance, sta
 | `fus start` | Run from the current stage |
 | `fus status` / `fus stages` | The current stage / all of them |
 | `fus stage <name>` | Jump to a stage |
-| `fus attack <cmd>` | Attack used on quest enemies (default `k`, saved) |
+| `fus attack <cmd>` | Attack used on quest enemies (default `kill`, saved) |
 | `fus otherworld <cmds>` | Gets you above King Kai's planet for the survey (default `recall;fly;fly`) |
 | `fus stop` | Stop |
 | `fus update` | Update FusionQuest to the latest release |

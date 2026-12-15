@@ -3,7 +3,7 @@ fq = fq or {}
 local FQ = fq
 
 -- ---------------------------------------------------------------- settings
-FQ.attack    = FQ.attack or "ss"                 -- attack used on the bosses
+FQ.attack    = FQ.attack or "kill"                 -- attack used on the bosses
 FQ.passwords = { "dief", "epikoin", "kinitiras", "exousia" }  -- all four, the fallback if a hatch refuses
 -- Each hatch has its own password (from AutoQuest's room data: Engine 9086/9151, Steering
 -- 9100/9142, Communications 9079/9137, Power 9093/9146)
@@ -884,7 +884,7 @@ FQ.HELP = {
   { "fq go",              "Re-run the current stage's step from where you're standing" },
   { "fq stage <name>",    "Jump to a stage: " .. table.concat(FQ.STAGES, ", ") },
   { "fq code <number>",   "Set Frieza's door code by hand" },
-  { "fq attack <cmd>",    "Attack used on the bosses (default ss)" },
+  { "fq attack <cmd>",    "Attack used on the bosses (default kill)" },
   { "fq continue on|off", "After the Bridge, go on to Guldo, the Ginyu Force, Frieza and Cooler (default on)" },
   { "fq update",          "Update FriezaQuest to the latest release" },
 }

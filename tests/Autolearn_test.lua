@@ -1204,6 +1204,36 @@ do
   check(not reconnected, "doesn't reconnect by itself")
 end
 
+realprint("=== PHASE: no MSDP package (the CKMud clients): raw msdp ===")
+do
+  local pkg = MSDP
+  MSDP = nil
+  msdp.POWERLEVEL_MAX = "1,234,567"; msdp.KI = "900"; msdp.ROOM_GRAVITY = "50"
+  msdp.OPPONENT_NAME = "a stone troll"; msdp.STR = "120"; msdp.CMD_STACK = "2"
+  rawset(AL.Player, "MaxPl", nil); rawset(AL.Player, "Ki", nil); rawset(AL.Player, "Stats", nil)
+  check(AL.Player.MaxPl == 1234567 and AL.Player.Ki == 900, "AL.Player reads raw msdp, commas stripped")
+  check(AL.Room.Gravity == 50 and AL.Target.name == "a stone troll", "AL.Room and AL.Target too")
+  check(type(AL.Player.Stats) == "table" and AL.Player.Stats.STR == 120, "stats from STR, INT, ...")
+  check(AL.API:cmd_stack() == 2 and not AL.API:cmd_stack_empty(), "cmd_stack from raw msdp")
+  local ticked = false
+  registerNamedEventHandler("test", "tick", "AL.tick", function() ticked = true end)
+  raiseEvent("msdp.UPDATE_EPOCH", "msdp.UPDATE_EPOCH")
+  check(ticked, "the server's UPDATE_EPOCH ticks AL.tick")
+  MSDP_SENT = {}
+  AL.ck:get_table("API.MSDP"):report_names()
+  local asked = MSDP_SENT[1] and MSDP_SENT[1][1] == "REPORT" and table.concat(MSDP_SENT[1], " ")
+  check(asked and asked:find("POWERLEVEL_MAX", 1, true) and asked:find("ROOM_GRAVITY", 1, true), "asks the server to report what it reads")
+  LOG = {}
+  run_script("src/MSDP.lua")
+  local warned = false
+  for _, l in ipairs(LOG) do if tostring(l):find("no MSDP stats", 1, true) then warned = true end end
+  check(not warned and AL.Player.MaxPl == 1234567, "no warning while raw msdp has values; still reads after a reload")
+  MSDP = pkg
+  run_script("src/MSDP.lua")
+  MSDP.Player.MaxPl = 42
+  check(AL.Player.MaxPl == 42, "with the package back, its values win")
+end
+
 ---------------------------------------------------------------------------
 -- Summary
 ---------------------------------------------------------------------------

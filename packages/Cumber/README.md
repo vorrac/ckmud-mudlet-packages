@@ -9,7 +9,7 @@ lets you into Cumber's Confinement. Type `cumber help`.
 | `cumber solve` | Standing at the workshop rig: just solve the load cards |
 | `cumber fight` | Fight Cumber's containment echo (needs 25 billion base PL) |
 | `cumber travel <cmds>` | Gets you to space before `pursue rusk`, `;`-separated (default `crecall;leave`, saved; `off` skips it) |
-| `cumber attack <cmd>` | Attack used on rivals (default `de`, saved) |
+| `cumber attack <cmd>` | Attack used on rivals (default `kill`, saved) |
 | `cumber stop` | Stop |
 | `cumber update` | Update Cumber to the latest release |
 

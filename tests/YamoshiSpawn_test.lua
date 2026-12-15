@@ -193,6 +193,8 @@ function tempTimer(d, f) id = id + 1; timers[id] = { at = now + d, f = f }; retu
 function killTimer(i) if i then timers[i] = nil end end
 
 dofile("packages/YamoshiSpawn/src/YamoshiSpawn.lua")
+assert(ys.attack == "kill", "default attack is kill"); ys.attack = "ss"   -- the model below answers `ss <target>`
+dofile("packages/YamoshiSpawn/src/YamoshiSpawn.lua")   -- the trial steps are built at load: again, with ss
 local PERM = {   -- the package's permanent triggers (same patterns as build.py)
   { "You must extinguish them in their proper sequence.", function() ys.guardianReady("memory") end },
   { "Remember them well, and seek them in the proper order.", function() ys.memoryGo() end },

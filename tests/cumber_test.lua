@@ -20,6 +20,7 @@ local function run(secs)
 end
 local function ok(c, what) assert(c, what); print("OK  " .. what) end
 dofile("packages/Cumber/src/Cumber.lua")
+assert(cumber.attack == "kill", "default attack is kill"); cumber.attack = "de"   -- the model below answers `de <target>`
 
 local n, w, e = cumber.parseCard("Card 3 calls for west 4 load units and east 15. The workshop rig has independent zero-to-five dials.")
 ok(n == 3 and w == 4 and e == 15, "reads a card")

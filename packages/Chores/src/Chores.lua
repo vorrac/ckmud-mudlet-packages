@@ -30,10 +30,10 @@ C.SETTINGS = {
   { "grave_plot_6",   "w;n;n;n;w;w;w;w;w;n",                     "From Billy to plot 6" },
   { "grave_plot_7",   "w;n;n;n;w;w;w;n",                         "From Billy to plot 7" },
   { "boss_before",    "",                                        "Commands before fighting a boss fish" },
-  { "boss_attack",    "",                                        "Attack repeated on a boss fish (empty: you fight it)" },
+  { "boss_attack",    "kill",                                    "Attack repeated on a boss fish (off: you fight it)" },
   { "boss_after",     "",                                        "Commands after the boss fish dies" },
   { "rival_before",   "",                                        "Commands before fighting a rival ($target is the rival)" },
-  { "rival_attack",   "",                                        "Attack repeated on a rival, the target is added (empty: you fight it)" },
+  { "rival_attack",   "kill",                                    "Attack repeated on a rival, the target is added (off: you fight it)" },
   { "rival_after",    "",                                        "Commands after a rival fight ($target is the rival)" },
 }
 local DEFAULT, NUMERIC = {}, {}
@@ -118,8 +118,44 @@ C.prompted = false
 
 local function trace(msg) if C.debug then cecho("\n<yellow>[chores debug] " .. msg .. "\n") end end
 
-local function player() local M = rawget(_G, "MSDP"); return M and M.Player or {} end
-local function target() local M = rawget(_G, "MSDP"); return M and M.Target or {} end
+-- Without the MSDP package (the CKMud clients can't run it; they have MSDP built in): the same
+-- tables, read from the raw `msdp` values (numbers without commas). Anything written to them stays.
+local RAWMSDP = {
+  Player = { Pl = "POWERLEVEL", MaxPl = "POWERLEVEL_MAX", BasePl = "BASE_PL", Ki = "KI", MaxKi = "KI_MAX",
+    GK = "GODKI", MaxGK = "GODKI_MAX", Fatigue = "FATIGUE", MaxFatigue = "FATIGUE_MAX", Zenni = "ZENNI",
+    Hitroll = "HITROLL", Damroll = "DAMROLL", Armor = "ARMOR", MaxGravity = "MAX_GRAVITY", Level = "LEVEL" },
+  Room = { Gravity = "ROOM_GRAVITY", vnum = "ROOM_VNUM" },
+  Target = { name = "OPPONENT_NAME", level = "OPPONENT_LEVEL" },
+}
+local rawViews = {}
+local function rawView(kind)
+  if rawViews[kind] then return rawViews[kind] end
+  local function raw(name)
+    local m = rawget(_G, "msdp")
+    if type(m) ~= "table" then return nil end
+    local ok, v = pcall(function() return m[name] end)
+    if ok then return v end
+  end
+  rawViews[kind] = setmetatable({}, { __index = function(_, k)
+    if kind == "Player" and (k == "Stats" or k == "BaseStats") then
+      local t, any = {}, false
+      for _, s in ipairs({ "STR", "INT", "WIS", "SPD", "CON" }) do
+        local v = tonumber((tostring(raw(s .. (k == "BaseStats" and "_BASE" or "")) or ""):gsub(",", "")))
+        if v then t[s] = v; any = true end
+      end
+      return any and t or nil
+    end
+    local name = RAWMSDP[kind] and RAWMSDP[kind][k]
+    local v = name and raw(name)
+    if v == nil then return nil end
+    if k == "name" then return v end
+    return tonumber((tostring(v):gsub(",", "")))
+  end })
+  return rawViews[kind]
+end
+local function hasRawMsdp() return type(rawget(_G, "msdp")) == "table" end
+local function player() local M = rawget(_G, "MSDP"); return M and M.Player or rawView("Player") end
+local function target() local M = rawget(_G, "MSDP"); return M and M.Target or rawView("Target") end
 
 local function connected()
   if type(getConnectionInfo) == "function" then
@@ -402,10 +438,10 @@ end
 -- Boss fish: fight until the kill line (or the MSDP opponent clears), then cast again.
 function C.bossAppeared()
   if C.mode == "off" or C.activity == "boss" then return end
-  if get("boss_attack") == "" then
+  if get("boss_attack") == "" then   -- `chores set boss_attack off`
     return info("red", "A boss fish attacked! chores set boss_attack <attack> fights back by itself.")
   end
-  C.boss = { engaged = false, deadline = now() + 20 }
+  C.boss = { engaged = false, deadline = now() + 20, keyword = true }
   C.activity = "boss"
   sendPath("boss_before")
 end
@@ -494,6 +530,9 @@ local function fightTick(f, done, attack)
   if fighting then f.engaged = true end
   if f.engaged and not fighting then done()                   -- opponent gone from MSDP
   elseif not f.engaged and now() > f.deadline then done()     -- never saw it start
+  elseif f.keyword and fighting then
+    -- the boss fish: "<attack> <its last word>" ("a Mire Leviathan" -> leviathan)
+    send(attack .. " " .. (name:match("([%a%-']+)%W*$") or name):lower())
   else send(attack) end
 end
 
@@ -567,7 +606,7 @@ end
 function C.start(mode)
   mode = mode or "both"
   if C.mode ~= "off" then C.stop(true) end
-  if not rawget(_G, "MSDP") then info("red", "Chores needs the MSDP package for your stats (fatigue, base PL).") end
+  if not rawget(_G, "MSDP") and not hasRawMsdp() then info("red", "Chores needs MSDP for your stats (fatigue, base PL): turn it on, or install the MSDP package.") end
   C.mode = mode
   C.warnedNoPath, C.warnedNoGrave, C.warnedLowPl, C.badSpots = nil, nil, nil, nil
   C.quest, C.nextQuest = {}, nil
@@ -734,7 +773,7 @@ function C.status()
   for _, name in ipairs({ "fishing_path", "rest_path" }) do
     if get(name) == "" then info("yellow", name .. " isn't set: chores set " .. name .. " <commands>") end
   end
-  if not rawget(_G, "MSDP") then info("red", "The MSDP package isn't installed: Chores needs it for your stats.") end
+  if not rawget(_G, "MSDP") and not hasRawMsdp() then info("red", "No MSDP: Chores needs it for your stats (turn it on, or install the MSDP package).") end
 end
 
 function C.listSettings()

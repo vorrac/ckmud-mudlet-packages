@@ -42,6 +42,7 @@ local function run(secs)
 end
 local function ok(c, what) assert(c, what); print("OK  " .. what) end
 dofile("packages/Majerska/src/Majerska.lua")
+assert(maj.attack == "kill", "default attack is kill"); maj.attack = "de"   -- the model below answers `de <target>`
 
 local b = maj.parseBoss("[B][1,450,000,000,001]Kragul          - Majerska's Cursed Canopy: Cracking Branches and Boughs")
 ok(b and b.name == "Kragul" and b.pl == 1450000000001 and b.room == "Cracking Branches and Boughs", "reads a padded boss line")

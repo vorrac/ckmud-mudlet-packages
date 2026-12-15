@@ -70,7 +70,48 @@ end
 load()
 
 -- ---------------------------------------------------------------- numbers
-local function M() return rawget(_G, "MSDP") end
+-- Without the MSDP package (the CKMud clients can't run it; they have MSDP built in): the same
+-- tables, read from the raw `msdp` values (numbers without commas). Anything written to them stays.
+local RAWMSDP = {
+  Player = { Pl = "POWERLEVEL", MaxPl = "POWERLEVEL_MAX", BasePl = "BASE_PL", Ki = "KI", MaxKi = "KI_MAX",
+    GK = "GODKI", MaxGK = "GODKI_MAX", Fatigue = "FATIGUE", MaxFatigue = "FATIGUE_MAX", Zenni = "ZENNI",
+    Hitroll = "HITROLL", Damroll = "DAMROLL", Armor = "ARMOR", MaxGravity = "MAX_GRAVITY", Level = "LEVEL" },
+  Room = { Gravity = "ROOM_GRAVITY", vnum = "ROOM_VNUM" },
+  Target = { name = "OPPONENT_NAME", level = "OPPONENT_LEVEL" },
+}
+local rawViews = {}
+local function rawView(kind)
+  if rawViews[kind] then return rawViews[kind] end
+  local function raw(name)
+    local m = rawget(_G, "msdp")
+    if type(m) ~= "table" then return nil end
+    local ok, v = pcall(function() return m[name] end)
+    if ok then return v end
+  end
+  rawViews[kind] = setmetatable({}, { __index = function(_, k)
+    if kind == "Player" and (k == "Stats" or k == "BaseStats") then
+      local t, any = {}, false
+      for _, s in ipairs({ "STR", "INT", "WIS", "SPD", "CON" }) do
+        local v = tonumber((tostring(raw(s .. (k == "BaseStats" and "_BASE" or "")) or ""):gsub(",", "")))
+        if v then t[s] = v; any = true end
+      end
+      return any and t or nil
+    end
+    local name = RAWMSDP[kind] and RAWMSDP[kind][k]
+    local v = name and raw(name)
+    if v == nil then return nil end
+    if k == "name" then return v end
+    return tonumber((tostring(v):gsub(",", "")))
+  end })
+  return rawViews[kind]
+end
+local function hasRawMsdp() return type(rawget(_G, "msdp")) == "table" end
+-- the MSDP package, or (the CKMud clients) the raw values in the same shape
+local function M()
+  local m = rawget(_G, "MSDP")
+  if m then return m end
+  if hasRawMsdp() then return { Player = rawView("Player"), Room = rawView("Room"), Target = rawView("Target") } end
+end
 local function player() local m = M(); return m and m.Player or {} end
 local function room() local m = M(); return m and m.Room or {} end
 
@@ -174,7 +215,7 @@ end
 function S.show()
   local P = player()
   if not P.Stats or P.Stats.INT == nil or P.MaxPl == nil then
-    if not M() then return info("red", "Score needs the MSDP package for your stats.") end
+    if not M() then return info("red", "Score needs MSDP for your stats: turn it on, or install the MSDP package.") end
     return info("yellow", "Waiting on MSDP data, try again in a moment.")
   end
   echo("\n")
@@ -287,7 +328,7 @@ function S.help()
   local parts = {}
   for _, sw in ipairs(S.SWITCHES) do parts[#parts + 1] = sw[1] .. " " .. (S.on[sw[1]] and "on" or "off") end
   cecho("  <grey>" .. table.concat(parts, "   ") .. "\n")
-  if not M() then cecho("  <red>The MSDP package isn't installed: Score needs it for your stats.\n") end
+  if not M() then cecho("  <red>No MSDP: Score needs it for your stats (turn it on, or install the MSDP package).\n") end
 end
 
 function S.command(c, arg)

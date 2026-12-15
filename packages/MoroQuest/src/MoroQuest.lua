@@ -28,7 +28,7 @@ if type(M.stop) == "function" then pcall(M.stop) end
 if type(M.cancelBrandAuto) == "function" then pcall(M.cancelBrandAuto) end
 
 M.auto   = (M.auto == nil) and true or M.auto    -- chain every step by itself (off: show the next command only)
-M.attack = M.attack or "de"                      -- used on rivals that jump you on the way
+M.attack = M.attack or "kill"                      -- used on rivals that jump you on the way
 M.ki     = M.ki or nil                           -- a ki attack for Shimorekka (physical blows don't land); nil = M.attack
 M.space  = M.space or "crecall"                  -- gets you somewhere you can `leave` into space (clan recall)
 M.otherworld = M.otherworld or "recall;fly;fly"  -- King Kai's planet, then up above it for the Otherworld survey
@@ -2586,7 +2586,7 @@ M.HELP = {
   { "moro decode a d <words>", "Decode words by hand with a key" },
   { "moro space <cmd>",        "Command that takes you somewhere you can leave into space (default crecall)" },
   { "moro otherworld <cmds>",  "Commands (;-separated, aliases work) to get above King Kai's planet (default recall;fly;fly)" },
-  { "moro attack <cmd>",       "Attack used on rivals and escapees (default de)" },
+  { "moro attack <cmd>",       "Attack used on rivals and escapees (default kill)" },
   { "moro ki <cmd>",           "A ki attack for Shimorekka, whom blows don't hurt (default: the attack above)" },
   { "moro brand",              "The optional Kai Brand (moro stage brand): status, and what it does" },
   { "moro status",             "What is running, what starts next, and the last thing that happened" },

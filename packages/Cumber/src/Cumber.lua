@@ -6,7 +6,7 @@
 cumber = cumber or {}
 local C = cumber
 
-C.attack = C.attack or "de"   -- used on rivals that jump you
+C.attack = C.attack or "kill"   -- used on rivals that jump you
 C.travel = C.travel or "crecall;leave"  -- gets you into space before `pursue rusk` (`cumber travel`)
 C.per    = C.per or { west = 2, east = 3 }  -- load units per notch; the plates say so, and are re-read
 local FILE = (type(getMudletHomeDir) == "function" and getMudletHomeDir() or ".") .. "/cumber.lua"
