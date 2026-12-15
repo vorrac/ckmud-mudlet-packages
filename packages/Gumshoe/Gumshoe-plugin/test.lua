@@ -63,9 +63,13 @@ local function env(mudlet)
     e.killAnonymousEventHandler = function() end
     e.lfs = { mkdir = function(d) effects[#effects + 1] = {'mkdir', d} end }
     e.downloadFile = function(path, url) effects[#effects + 1] = {'download', path, url} end
-    e.getPackages = function() return { 'gumshoe', 'Gumshoe', 'Autolearn' } end
-    e.uninstallPackage = function(n) effects[#effects + 1] = {'uninstall', n} end
-    e.installPackage = function(p) effects[#effects + 1] = {'install', p}; pkgVersion = '9.9.9' end
+    local listed = { 'gumshoe', 'Gumshoe', 'Autolearn' }
+    e.getPackages = function() local t = {} for i, n in ipairs(listed) do t[i] = n end return t end
+    e.uninstallPackage = function(n)
+      effects[#effects + 1] = {'uninstall', n}
+      for i, x in ipairs(listed) do if x == n then table.remove(listed, i); break end end
+    end
+    e.installPackage = function(p) effects[#effects + 1] = {'install', p}; pkgVersion = '9.9.9'; listed[#listed + 1] = 'gumshoe' end
     e.getPackageInfo = function(n, k) return (n == 'gumshoe' and k == 'version') and pkgVersion or '' end
     e.setPackageInfo = function(n, k, v) effects[#effects + 1] = {'info', n, k, v} end
   end

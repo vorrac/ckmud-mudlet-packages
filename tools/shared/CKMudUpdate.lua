@@ -83,11 +83,24 @@ function CKMudUpdate(pkg, asset, current)
       return say("yellow", "The latest " .. pkg .. " release is " .. got .. ", older than yours (" .. before .. "); keeping " .. before)
     end
     -- from a timer, so it doesn't run inside the package it is removing
-    tempTimer(0, function()
-      local installed = {}
-      for _, name in ipairs(getPackages()) do installed[name] = true end
+    local function stillInstalled()
+      local listed, left = {}, {}
+      for _, name in ipairs(getPackages()) do listed[name] = true end
       for _, name in ipairs(names) do
-        if installed[name] then installed[name] = nil; uninstallPackage(name) end
+        if listed[name] then listed[name] = nil; left[#left + 1] = name end   -- (a name can be listed twice)
+      end
+      return left
+    end
+    local function removeOld() for _, name in ipairs(stillInstalled()) do uninstallPackage(name) end end
+    local function install()
+      -- Mudlet doesn't always let a package go (seen with several updates at once): installing over
+      -- it then does nothing, so the old copy stays. Try once more, then say so rather than install.
+      local left = stillInstalled()
+      if #left > 0 then
+        os.remove(file)
+        return say("red", "Couldn't remove the old " .. pkg .. (before and (" (" .. before .. ")") or "")
+          .. ", so the update wasn't installed. Try the update again on its own, or remove " .. left[1]
+          .. " in the Package Manager and run it again.")
       end
       installPackage(file)
       -- a moment later: an .xml package sets its own version once it's installed
@@ -102,6 +115,11 @@ function CKMudUpdate(pkg, asset, current)
         end
       end)
       tempTimer(5, function() os.remove(file) end)
+    end
+    tempTimer(0, function()
+      removeOld()
+      if #stillInstalled() == 0 then return install() end
+      tempTimer(1, function() removeOld(); install() end)   -- once more, a moment later
     end)
   end)
   failed = registerAnonymousEventHandler("sysDownloadError", function(_, err, path)
