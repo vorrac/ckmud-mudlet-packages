@@ -228,6 +228,13 @@ respond = function(c)
   local key = c:match("^pursue (.+)$")
   if key then
     for _, h in ipairs(W.here) do if h.onMe then return say("You can not concentrate while fighting.") end end
+    if W.rivalOnPursue then
+      local r = W.rivalOnPursue; W.rivalOnPursue = nil
+      say("You begin tracking " .. key .. "'s ki...")
+      say("The sky splits open as " .. r .. " crashes down upon you, wreathed in a blazing aura!")
+      W.here[#W.here + 1] = mob(r, { r:match("^(%S+)"):lower() }, r .. " is here, fighting YOU!", { onMe = true, rival = true })
+      return
+    end
     local i, m = find(W.here, key)
     if m then return say("You're already in the same room!!") end
     i, m = find(W.away, key)
@@ -268,7 +275,19 @@ respond = function(c)
     local i, m = find(W.here, key)
     if not i then return say(key:sub(1, 1):upper() .. key:sub(2) .. " who?") end
     if m.onHit then local f = m.onHit; m.onHit = nil; return f() end
+    if m.rival then
+      -- rivals are tough: the first hit doesn't do it; one that moves off has to be sensed
+      m.hits = (m.hits or 0) + 1
+      if m.runs and m.hits == 1 then table.remove(W.here, i); W.rivalAway = m; return say(m.name .. " flies off!") end
+      if m.hits < 2 then return end
+    end
     return dies(i)
+  end
+  local skey = c:match("^sense (.+)$")
+  if skey then
+    W.sensed = (W.sensed or 0) + 1
+    if W.rivalAway then W.here[#W.here + 1] = W.rivalAway; W.rivalAway = nil; return say("You sense " .. skey .. " nearby and close in.") end
+    return
   end
   if c:match("^get ") then
     W.gets = W.gets or {}
@@ -356,6 +375,37 @@ B.command("spawn", "golden")
 run(300)
 ok(W.kills[2] == "Super 17" and LOG:find("Hell Fighter 17 isn't here any more", 1, true) and not B.sbRunning(),
    "merge with no death line: the look 45 s in notices, Super 17 killed")
+
+-- a rival jumps you on the way to the boss: fight it first, then pursue again
+reset()
+W.rivalOnPursue = "Xyran the Saiba"
+B.command("spawn", "golden")
+run(200)
+ok(W.kills[1] == "Xyran the Saiba" and W.kills[2] == "Golden Cell" and count("pursue golden") == 2 and count(B.sbAttack .. " xyran") >= 2,
+   "rival on the way: hit every 15 s until dead, then pursue the boss again: " .. table.concat(W.kills, ", "))
+ok(LOG:find("Rival Xyran the Saiba: fighting it first", 1, true) and not B.sbRunning(), "says so, and the run finishes")
+
+-- a rival mid-fight with the boss: rival first, then back to the boss in the room
+reset()
+local realG = SUMMON["Golden Cell"]
+SUMMON["Golden Cell"] = function()
+  W.away = { mob("Golden Cell", { "golden", "cell" }, "[RAID] Golden Cell is standing here.", {
+    onHit = function()
+      say("Zhilo the Konatsu flies out of nowhere and attacks you!")
+      W.here[#W.here + 1] = mob("Zhilo the Konatsu", { "zhilo" }, "Zhilo the Konatsu is here, fighting YOU!", { onMe = true, rival = true, runs = true })
+    end }) }
+end
+B.command("spawn", "golden")
+run(300)
+SUMMON["Golden Cell"] = realG
+ok(W.kills[1] == "Zhilo the Konatsu" and W.kills[2] == "Golden Cell" and (W.sensed or 0) >= 1,
+   "rival mid-fight: fought first (sensed when it flew off), then the boss: " .. table.concat(W.kills, ", "))
+
+-- a nemesis counts too; someone else's rival doesn't
+ok(B.sbRivalName("The air falls deathly still. A crushing killing intent washes over you as Vacuole the Bio-Android descends, eyes locked on you alone!") == "Vacuole the Bio-Android"
+   and B.sbRivalName("The sky splits open as Thebe the Namek crashes down upon Someone, wreathed in a blazing aura!") == nil
+   and B.sbRivalName("Gloop the Majin summons a column of divine fire that crashes down upon you from above!") == nil,
+   "nemesis line counts; a rival on someone else and a boss's fire attack don't")
 
 -- Tapion: Hirudegarn after him, somewhere else
 reset()

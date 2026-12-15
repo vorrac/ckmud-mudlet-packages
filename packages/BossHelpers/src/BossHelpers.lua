@@ -573,6 +573,8 @@ end
 BT.sbAttack = BT.sbAttack or "kill"        -- starts each fight: `<attack> <keyword>`
 BT.sbLoot   = BT.sbLoot or { "all" }       -- `get <keyword>` each in the room after every kill (default: get all)
 BT.sbSpace  = BT.sbSpace or "crecall;leave" -- gets you into space, where summoned bosses appear (`boss space`)
+BT.sbRivalHit  = 15                        -- seconds between attacks on a rival (a nemesis takes a while)
+BT.sbRivalWait = 600                       -- a rival not dead by then is left alone
 BT.sbQuiet  = 8                            -- seconds with nothing new after a kill: the chain is done
 BT.sbWaitSpawned = 60                      -- "Already Spawned": look at the list again this often
 BT.sbWaitTries = 15                        -- ... this many times
@@ -815,12 +817,13 @@ end
 -- pursue: "You have successfully tracked down X!" / "You're already in the same room!!"
 sbHunt = function(key, label, done, missing)
   local tries = 0
+  sb.hunting = { name = label, key = key }
   local function try()
     tries = tries + 1
     if tries > 4 then return missing() end
     sbOn("pursue", {
-      { "You have successfully tracked down", function() sbOff("pursue"); sbAfter("there", 1, done) end },
-      { "You're already in the same room!!", function() sbOff("pursue"); sbAfter("there", 0.5, done) end },
+      { "You have successfully tracked down", function() sbOff("pursue"); sb.hunting = nil; sbAfter("there", 1, done) end },
+      { "You're already in the same room!!", function() sbOff("pursue"); sb.hunting = nil; sbAfter("there", 0.5, done) end },
       { "^You lose .*trail", function() sbAfter("pursue", 3, try) end },
       { "You sense no ki.", function() sbOff("pursue"); missing() end },
       { "^You can't seem to sense", function() sbOff("pursue"); missing() end },
@@ -972,6 +975,53 @@ function BT.sbSummon(row)
   send("request boss " .. row.n)
 end
 
+-- Rivals jump you anywhere (the lines Gogeta and MoroQuest know):
+--   "The sky splits open as Xyran the Saiba crashes down upon you, wreathed in a blazing aura!"
+--   "Zhilo the Konatsu flies out of nowhere and attacks you!"
+--   "The air falls deathly still. A crushing killing intent washes over you as X descends, eyes locked on you alone!"
+-- Drop everything, hit it every 15 s until "<rival> is dead!" (sense it on "<attack> who?"), then
+-- look around (the boss is usually still there) and pursue again whatever was being pursued.
+function BT.sbRivalName(l)
+  return l:match("^The sky splits open as (.-) crashes down upon you, wreathed in a blazing aura!")
+    or l:match("^(.-) flies out of nowhere and attacks you!$")
+    or l:match("^The air falls deathly still%. A crushing killing intent washes over you as (.-) descends")
+end
+function BT.sbRival(name)
+  if not sb or sb.rival then return end
+  local key = (name:match("^(%S+)") or name):lower()
+  -- what was going on: a pursuit to redo (the boss in the room is found by the look afterwards)
+  if sb.hunting and not sb.dead[sb.hunting.name] then
+    local h = sb.hunting
+    local queued = false
+    for _, p in ipairs(sb.pending) do if p.name == h.name then queued = true end end
+    if not queued then table.insert(sb.pending, 1, { name = h.name, key = h.key }) end
+  end
+  sb.hunting, sb.fighting = nil, nil
+  local keep = {}
+  for k in pairs(sb.watch) do keep[k] = true end
+  for k in pairs(keep) do sbOff(k) end
+  for k, id in pairs(sb.timers) do killTimer(id); sb.timers[k] = nil end
+  if BT.hunt and BT.hunt.sb == sb then BT.hunt.onEnd = nil; BT.stopHunt() end
+  sb.rival = name
+  info("red", "Rival " .. name .. ": fighting it first")
+  local function hit()
+    if not sb or sb.rival ~= name then return end
+    send(BT.sbAttack .. " " .. key)
+    sbAfter("rivalhit", BT.sbRivalHit, hit)
+  end
+  local function over(msg)
+    sb.rival = nil
+    sbOff("rival"); sbOff("rivalhit")
+    info(msg and "yellow" or "green", msg or ("Rival " .. name .. " is dead: back to the bosses"))
+    sbAfter("rescan", 2, sbScan)
+  end
+  sbOn("rival", {
+    { "^(.-) is dead!  R%.I%.P%.", function(_, who) if who == name then over() end end },
+    { "^[%u][%w' %-]* who%?$", function() send("sense " .. key) end },
+  }, BT.sbRivalWait, function() over("Rival " .. name .. " not dead in " .. BT.sbRivalWait / 60 .. " min: back to the bosses") end)
+  hit()
+end
+
 -- Pursue can't sense it (Lavos the Dream Devourer): walk the map to the 👹 like `boss find`
 function BT.sbMap(name)
   local run = sb
@@ -988,6 +1038,8 @@ end
 function BT.sbLine(l)
   if not sb then return end
   -- channel names: "[Quest: Hirudegarn] RaaaarRrGGggGg!", "[RAID: Gamma-2] Gamma-2 ready for action!"
+  local rival = BT.sbRivalName(l)
+  if rival and sb.started then return BT.sbRival(rival) end
   local who = l:match("^%[Quest: (.-)%s*%]") or l:match("^%[RAID: (.-)%]")
   if who then announced(who) end
   local dead = sb.started and l:match("^(.-) is dead!  R%.I%.P%.")

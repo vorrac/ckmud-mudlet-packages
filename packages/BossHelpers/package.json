@@ -1,6 +1,6 @@
 {
   "name": "BossHelpers",
-  "version": "2.3.2",
+  "version": "2.3.3",
   "title": "Boss helpers: respawn timer, boss finder, space boss farming and auto vitamin",
   "description": "Counts down to CKMud's boss respawn (from MSDP when the MSDP package is installed, else from `uptime`), warns before it, and re-checks after each respawn. `boss find` walks to the nearest boss on the world map, sweeping the map when none is in sight. `boss vitamin on` swallows a vitamin in a fight when your powerlevel drops low. `boss spawn <name>` summons a space boss (request boss) and kills it and everything it brings; `boss farm` repeats it. Type `boss help` for commands.",
   "author": "Vorrac",
