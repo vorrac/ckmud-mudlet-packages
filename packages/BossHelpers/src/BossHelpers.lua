@@ -338,7 +338,7 @@ BT.SAVE_FILE = getMudletHomeDir() .. "/BossHelpers.lua"
 
 function BT.save()
   pcall(table.save, BT.SAVE_FILE, { window = BT.windowOn or false, warnings = BT.warnings, flash = BT.flash,
-    vitAuto = BT.vitAuto, vitAt = BT.vitAt, vitItems = BT.vitItems })
+    vitAuto = BT.vitAuto, vitAt = BT.vitAt, vitItems = BT.vitItems, sbAttack = BT.sbAttack, sbLoot = BT.sbLoot })
 end
 
 function BT.load()
@@ -350,6 +350,8 @@ function BT.load()
   if saved.vitAuto ~= nil then BT.vitAuto = saved.vitAuto end
   if tonumber(saved.vitAt) then BT.vitAt = tonumber(saved.vitAt) end
   if type(saved.vitItems) == "table" and #saved.vitItems > 0 then BT.vitItems = saved.vitItems end
+  if type(saved.sbAttack) == "string" and saved.sbAttack ~= "" then BT.sbAttack = saved.sbAttack end
+  if type(saved.sbLoot) == "table" then BT.sbLoot = saved.sbLoot end
   if saved.window then BT.showWindow(true) end
 end
 
@@ -412,6 +414,7 @@ end
 local mapRows
 function BT.line(l)
   BT.vitLine(l)
+  BT.sbLine(l)
   if l:match("^%s*o%-%-%-%-%-%-%-%-%-%-+o%s*$") then
     if mapRows and #mapRows > 0 then
       local bosses = BT.readMap(mapRows)
@@ -446,6 +449,8 @@ function BT.stopHunt(color, msg)
   if h and h.timer then killTimer(h.timer) end
   BT.hunt = nil
   if msg then info(color, msg) end
+  -- `boss spawn` waiting on the map: found it (green) or not
+  if h and h.onEnd then h.onEnd(color == "green") end
 end
 
 local function huntTimeout()
@@ -534,14 +539,471 @@ function BT.onMap(bosses)
   huntTimeout()
 end
 
-function BT.find()
+function BT.find(onEnd)
   BT.stopHunt()
-  BT.hunt = { mode = "approach", moves = 0, steps = 0 }
+  BT.hunt = { mode = "approach", moves = 0, steps = 0, onEnd = onEnd }
   send("look")
   huntTimeout()
 end
 
 -- ---------------------------------------------------------------- `boss` alias
+-- ---------------------------------------------------------------- space bosses
+-- `boss spawn <name>`: `request boss` lists the space bosses (the numbers move as bosses are
+-- added, so the boss is found by name), `request boss <n>` summons it ("You successfully summon
+-- Golden Cell in Space for 5,000 tokens!"), then: pursue it, kill it, and kill whatever it
+-- brings, in the room or by pursuit, until nothing new turns up. `boss farm` does it again and
+-- again. From the logs (July-December 2026):
+--   Tapion           Tapion, then Hirudegarn ("[Quest: Hirudegarn] RaaaarRrGGggGg!", pursue him), or
+--                    Fused Zamasu right there ("[Quest: Fused Zamasu] You thought you could seal me
+--                    forever!"), now and then Goku Black after him
+--   Bio-Marquis      Bio-Oozaru Marquis Glacius, now and then the Ginyu Force after it (they drop into
+--                    the room: "[RAID] Guldo stands at the back of the formation ...")
+--   The Gamma Brothers  Gamma-2 and Gamma-1, now and then Cell Max's Exposed Cranium, Cell Max (with
+--                    Cell Max Juniors, and Orange Piccolo joins in)
+--   Dabura           Demon King Dabura, now and then Innocent Buu ("[Quest: Innocent Buu] ..."), Ultimate Buu,
+--                    or Majin Vegeta ("[Quest: Majin Vegeta] Come face me if you dare!")
+--   Vegito           Vegito, then SSJ, SSJ2, SSJ3, SSJG and SSJB Vegito, one after the other in place
+--   Dark Prince Magus  Magus the Dark Prince, then Shadow Lord Draza (pursue draza) and (Super) Shadow
+--                    Lord Draza (pursue 2.draza)
+--   Beerus           Beerus, now and then Awakened Beerus with Whis, Hit, Frost and Cabba
+-- `[RAID: <name>]` and `[Quest: <name>]` are channels: they show other players' raids too, so only
+-- names known for this boss, or bosses really in the room, are chased.
+BT.sbAttack = BT.sbAttack or "kill"        -- starts each fight: `<attack> <keyword>`
+BT.sbLoot   = BT.sbLoot or { "all" }       -- `get <keyword>` each in the room after every kill (default: get all)
+BT.sbQuiet  = 8                            -- seconds with nothing new after a kill: the chain is done
+BT.sbWaitSpawned = 60                      -- "Already Spawned": look at the list again this often
+BT.sbWaitTries = 15                        -- ... this many times
+
+-- list name -> pursue keyword, the names it goes by in the game, and what may come after it
+-- (key: pursue/kill keyword; seek: pursue it after the room is clear even unannounced)
+BT.SPACE = {
+  ["Hercule the Champion"] = { key = "hercule" },
+  ["Dabura"]  = { key = "dabura", names = { "Demon King Dabura" },
+                  after = { { "Innocent Buu", key = "buu" }, { "Ultimate Buu", key = "buu" },
+                            -- "[Quest: Majin Vegeta] Come face me if you dare!" (`p majin`, `p vegeta` both found him)
+                            { "Majin Vegeta", key = "majin" } } },
+  ["Broly"]   = { key = "broly" },
+  ["Tapion"]  = { key = "tapion",
+                  after = { { "Hirudegarn", key = "hirud" }, { "Fused Zamasu", key = "zamasu" },
+                            { "Goku Black", key = "black" } } },
+  ["Bio-Marquis"] = { key = "bio", names = { "Bio-Oozaru Marquis Glacius" },
+                  after = { { "Guldo", key = "guldo" }, { "Jeice", key = "jeice" }, { "Burter", key = "burter" },
+                            { "Recoome", key = "recoome" }, { "Captain Ginyu", key = "ginyu" } } },
+  ["Raifujin"] = { key = "raif", names = { "Raifujin, the Skybreaker" } },
+  ["Super Saiyan Fasha"] = { key = "fasha" },
+  ["Dark Prince Magus"] = { key = "magus", names = { "Magus the Dark Prince" },
+                  after = { { "Shadow Lord Draza", key = "draza", seek = true },
+                            { "(Super) Shadow Lord Draza", key = "draza", seekKey = "2.draza", seek = true } } },
+  ["Myu'jin"] = { key = "myu" },
+  ["Golden Cell"] = { key = "golden" },
+  ["SSJ Gogeta"] = { key = "gogeta", names = { "SSJ4 Gogeta" } },
+  ["UI Temporalis"] = { key = "temporalis" },
+  ["UE Exarion"] = { key = "exarion" },
+  ["Yamoshi"] = { key = "yamoshi" },
+  ["Gojira"] = { key = "gojira" },
+  ["Sir Hareington"] = { key = "hareington" },
+  ["Cornacopia"] = { key = "cornacopia" },
+  ["Nutcracker Titan"] = { key = "nutcracker" },
+  ["Metal King Slime"] = { key = "slime" },
+  ["Beerus"]  = { key = "beerus", names = { "Beerus the God of Destruction" },
+                  after = { { "Awakened Beerus", key = "beerus" }, { "Attendant Whis", key = "whis" },
+                            { "Hit", key = "hit" }, { "Frost", key = "frost" }, { "Cabba", key = "cabba" } } },
+  ["Whis"] = { key = "whis" },
+  -- "Lavos the Dream Devourer - The dark expanse of space" on `where`, but `p lavos`: "You sense
+  -- no ki." (2026-12-15): found on the space map instead, like boss find
+  ["Dream Devourer"] = { key = "lavos", names = { "Lavos the Dream Devourer" }, map = true },
+  ["Hit"] = { key = "hit" },
+  ["AE Paragus"] = { key = "paragus" },
+  ["Blaze Ukolo"] = { key = "ukolo" },
+  ["The Gamma Brothers"] = { key = "gamma", names = { "Gamma-1", "Gamma-2" },
+                  after = { { "Cell Max's Exposed Cranium", key = "cranium" }, { "Cell Max", key = "cell" },
+                            { "Cell Max Junior", key = "junior" }, { "Orange Piccolo", key = "piccolo" } } },
+  ["King and Queen Cold"] = { key = "cold" },
+  ["Ascendant Bayse"] = { key = "bayse" },
+  ["Enraged Garmyr"] = { key = "garmyr" },
+  ["The Great Pumpkin"] = { key = "pumpkin" },
+  ["The Wicker Lord"] = { key = "wicker" },
+  ["Vegito"]  = { key = "vegito",
+                  after = { { "SSJ Vegito", key = "vegito" }, { "SSJ2 Vegito", key = "vegito" }, { "SSJ3 Vegito", key = "vegito" },
+                            { "SSJG Vegito", key = "vegito" }, { "SSJB Vegito", key = "vegito" } } },
+}
+
+local sb                                   -- the run: nil when idle
+local function lower(s) return (s or ""):lower() end
+local function has(l, s) return l:find(s, 1, true) ~= nil end
+
+local function sbClear()
+  if not sb then return end
+  for _, id in pairs(sb.timers) do killTimer(id) end
+  sb.timers, sb.watch = {}, {}
+end
+-- watch lines: { { plain text or ^pattern, fn(line, caps...) }, ... }; secs: give up -> onTimeout
+local function sbOn(key, list, secs, onTimeout)
+  if not sb then return end
+  sb.watch[key] = list
+  if sb.timers[key] then killTimer(sb.timers[key]); sb.timers[key] = nil end
+  if secs then
+    sb.timers[key] = tempTimer(secs, function()
+      if not sb then return end
+      sb.timers[key], sb.watch[key] = nil, nil
+      if onTimeout then onTimeout() end
+    end)
+  end
+end
+local function sbOff(key)
+  if not sb then return end
+  sb.watch[key] = nil
+  if sb.timers[key] then killTimer(sb.timers[key]); sb.timers[key] = nil end
+end
+local function sbAfter(key, secs, fn)
+  if not sb then return end
+  if sb.timers[key] then killTimer(sb.timers[key]) end
+  sb.timers[key] = tempTimer(secs, function() if sb then sb.timers[key] = nil; fn() end end)
+end
+
+function BT.sbStop(color, msg)
+  if not sb then return end
+  sbClear()
+  local run = sb
+  sb = nil
+  if BT.hunt and BT.hunt.sb == run then BT.hunt.onEnd = nil; BT.stopHunt() end
+  if msg then info(color or "yellow", msg) end
+end
+local function fail(msg) BT.sbStop("red", msg .. " - stopped") end
+
+-- The `request boss` list: { { n = 3, name = "Broly", cost = 1500, status = "Available" }, ... }, tokens
+function BT.sbParseRow(l)
+  -- (a 20-letter name touches the cost: " [ 1] Hercule the Champion 750      Available")
+  local n, name, cost, status = l:match("^%s*%[%s*(%d+)%]%s+(.-)%s+([%d,]+)%s%s+(%S.-)%s*$")
+  if not n then return nil end
+  return { n = tonumber(n), name = name, cost = tonumber((cost:gsub(",", ""))), status = status }
+end
+-- `boss spawn 3`, `boss spawn golden cell`, `boss spawn gamma`: number, whole name, start, or part
+function BT.sbPick(rows, want)
+  local n = tonumber(want)
+  if n then for _, r in ipairs(rows) do if r.n == n then return r end end return nil end
+  local w = lower(want)
+  for _, r in ipairs(rows) do if lower(r.name) == w then return r end end
+  local found
+  for _, r in ipairs(rows) do
+    if lower(r.name):sub(1, #w) == w then if found then return nil, "more than one" end found = r end
+  end
+  if found then return found end
+  for _, r in ipairs(rows) do
+    if lower(r.name):find(w, 1, true) then if found then return nil, "more than one" end found = r end
+  end
+  return found
+end
+
+-- Everyone the run kills: the boss under all its names, then what comes after it
+local function chainNames(spec, listName)
+  local list, keys, seek = {}, {}, {}
+  local function add(name, key, s)
+    list[#list + 1] = name; keys[name] = key
+    if s then seek[#seek + 1] = s end
+  end
+  local main = spec.key or lower(listName:match("(%S+)$"))
+  add(listName, main)
+  for _, n in ipairs(spec.names or {}) do add(n, main) end
+  for _, a in ipairs(spec.after or {}) do add(a[1], a.key, a.seek and { name = a[1], key = a.seekKey or a.key }) end
+  return list, keys, seek
+end
+
+-- A boss in the room, from `look`: "[RAID] Guldo stands at the back ...", "[BOSS] Tapion is playing ...",
+-- "[RAID] [3] a Cell Max Junior is here, fighting YOU!". Known names first (longest), else the
+-- capitalised words before the first lower-case one.
+function BT.sbRoomBoss(l, known)
+  local rest = l:match("^%[RAID%] (.*)$") or l:match("^%[BOSS%] (.*)$")
+  if not rest then return nil end
+  rest = rest:gsub("^%[%d+%]%s*", ""):gsub("^[Aa]n? ", "")
+  local best
+  for _, n in ipairs(known or {}) do
+    if rest:sub(1, #n) == n and (not best or #n > #best) then best = n end
+  end
+  if best then return best, rest:find("fighting YOU", 1, true) ~= nil end
+  local words = {}
+  for w in rest:gmatch("%S+") do
+    if w:match("^[%u%d%(]") then words[#words + 1] = w else break end
+  end
+  if #words == 0 then return nil end
+  return (table.concat(words, " "):gsub(",$", "")), rest:find("fighting YOU", 1, true) ~= nil
+end
+local function keyFor(name)
+  if sb and sb.keys[name] then return sb.keys[name] end
+  return lower((name:gsub("[%(%)]", "")):match("([%w%-']+)$") or name)
+end
+
+local sbChain, sbScan, sbFight, sbHunt, sbNext
+
+-- look, and fight what's in the room (whoever is fighting you first, then the chain's order)
+sbScan = function()
+  -- a boss died here: pick up what it dropped before anything moves us on (Tapion's garden,
+  -- then off after Hirudegarn)
+  if sb.lootHere then
+    sb.lootHere = false
+    for _, kw in ipairs(BT.sbLoot) do send("get " .. kw, false) end
+  end
+  local seen = {}
+  sbOn("look", { { "^%[RAID%] ", function(l) seen[#seen + 1] = l end }, { "^%[BOSS%] ", function(l) seen[#seen + 1] = l end } })
+  sbAfter("looked", 2, function()
+    sbOff("look")
+    local pick, rank
+    for _, l in ipairs(seen) do
+      local name, onMe = BT.sbRoomBoss(l, sb.names)
+      if name and (sb.misses[name] or 0) < 3 then
+        local r = onMe and 0 or (sb.order[name] or 100)
+        if not pick or r < rank then pick, rank = name, r end
+      end
+    end
+    if pick then return sbFight(pick) end
+    sbNext()
+  end)
+  send("look", false)
+end
+
+-- One fight: `<attack> <key>` until "<name> is dead!"
+sbFight = function(name)
+  sb.fighting = name
+  local key = keyFor(name)
+  -- the keyword didn't find it ("<key> who?"): three times and it's left alone
+  local function gone()
+    sb.misses[name] = (sb.misses[name] or 0) + 1
+    sb.fighting = nil; sbOff("fight"); sbAfter("rescan", 1, sbScan)
+  end
+  sbOn("fight", {
+    -- the Gamma Brothers share a keyword: whichever of the chain dies ends this fight
+    { "^(.-) is dead!  R%.I%.P%.", function(_, who)
+        who = who:gsub("^[Aa]n? ", "")
+        if who ~= name and not sb.keys[who] then return end
+        sb.fighting = nil
+        sbOff("fight")
+        sbAfter("rescan", 2, sbScan)
+      end },
+    { "They aren't here.", gone }, { "They don't seem to be here.", gone },
+    { "^[%u][%w' %-]* who%?$", gone }, { "Cannot find the target of your technique!", gone },
+  }, 900, function() fail("The fight with " .. name .. " didn't end in 15 minutes") end)
+  send(BT.sbAttack .. " " .. key)
+end
+
+-- pursue: "You have successfully tracked down X!" / "You're already in the same room!!"
+sbHunt = function(key, label, done, missing)
+  local tries = 0
+  local function try()
+    tries = tries + 1
+    if tries > 4 then return missing() end
+    sbOn("pursue", {
+      { "You have successfully tracked down", function() sbOff("pursue"); sbAfter("there", 1, done) end },
+      { "You're already in the same room!!", function() sbOff("pursue"); sbAfter("there", 0.5, done) end },
+      { "^You lose .*trail", function() sbAfter("pursue", 3, try) end },
+      { "You sense no ki.", function() sbOff("pursue"); missing() end },
+      { "^You can't seem to sense", function() sbOff("pursue"); missing() end },
+      -- something is fighting us: deal with it, then pursue again
+      { "You can not concentrate while fighting.", function() sbOff("pursue"); table.insert(sb.pending, 1, { name = label, key = key }); sbScan() end },
+      { "You are attacked and lose the trail!", function() sbOff("pursue"); table.insert(sb.pending, 1, { name = label, key = key }); sbScan() end },
+    }, 180, try)
+    send("pursue " .. key)
+  end
+  info("cyan", "After " .. label)
+  try()
+end
+
+-- The room is clear: anyone announced (or known to wait elsewhere) left to pursue? else wait a
+-- little for the next one to show up, then the chain is done
+sbNext = function()
+  for i, p in ipairs(sb.pending) do
+    if not sb.dead[p.name] then
+      table.remove(sb.pending, i)
+      return sbHunt(p.key, p.name, sbScan, function() sbNext() end)
+    end
+  end
+  if sb.quietSince == nil then
+    sb.quietSince = true
+    return sbAfter("quiet", BT.sbQuiet, function() sbScan() end)
+  end
+  sb.quietSince = nil
+  -- before calling it done, look for the ones that wait elsewhere unannounced (Draza)
+  for _, s in ipairs(sb.seek) do
+    if not sb.dead[s.name] and not sb.sought[s.name] then
+      sb.sought[s.name] = true
+      -- (Super) Shadow Lord Draza: `pursue 2.draza` while the first Draza still stands, else `draza`
+      return sbHunt(s.key, s.name, sbScan, function()
+        if s.key:find("^%d+%.") then return sbHunt(s.key:gsub("^%d+%.", ""), s.name, sbScan, function() sbNext() end) end
+        sbNext()
+      end)
+    end
+  end
+  sbChain()
+end
+
+-- The chain is over: loot, then again (farm) or stop
+sbChain = function()
+  sb.done = sb.done + 1
+  info("green", sb.row.name .. " and its followers done: " .. sb.kills .. " kills (" .. sb.done
+    .. (sb.times and ("/" .. sb.times) or "") .. ")")
+  if not sb.farm or (sb.times and sb.done >= sb.times) then
+    return BT.sbStop("green", "Done")
+  end
+  sbAfter("again", 2, function() BT.sbRequest() end)
+end
+
+-- A name said on a channel: chase it if it belongs to this boss
+local function announced(name)
+  if not sb or not sb.started or sb.dead[name] then return end
+  if not sb.keys[name] then return end
+  for _, p in ipairs(sb.pending) do if p.name == name then return end end
+  if sb.fighting == name then return end
+  sb.pending[#sb.pending + 1] = { name = name, key = sb.keys[name] }
+  sb.quietSince = nil
+end
+
+-- `request boss`, pick the row, summon it
+function BT.sbRequest()
+  local rows, tokens = {}, nil
+  sb.started, sb.dead, sb.misses, sb.pending, sb.sought, sb.kills, sb.quietSince = false, {}, {}, {}, {}, 0, nil
+  sbOn("list", {
+    { "^%s*%[%s*%d+%]", function(l) local r = BT.sbParseRow(l); if r then rows[#rows + 1] = r end end },
+    { "^You have (%d+) tokens available", function(_, t) tokens = tonumber(t) end },
+    -- the list ends "Syntax: request boss <number>" / "Request failed. Your tokens are not consumed.":
+    -- let that last line go by before asking for the boss
+    { "Syntax: request boss", function() sbAfter("pick", 1, function()
+        sbOff("list")
+        local row, why = BT.sbPick(rows, sb.want)
+        if not row then
+          return fail(why and ("'" .. sb.want .. "' matches more than one boss: be more exact")
+            or ("No space boss called '" .. sb.want .. "' (boss spawn list shows them)"))
+        end
+        sb.row = row
+        if row.status:find("Required") then return fail(row.name .. ": " .. row.status) end
+        if tokens and tokens < row.cost then return fail(("Not enough tokens for %s (%s, you have %s)"):format(row.name, row.cost, tokens)) end
+        if row.status:find("Already Spawned") then
+          sb.waits = (sb.waits or 0) + 1
+          if sb.waits > BT.sbWaitTries then return fail(row.name .. " stayed spawned (someone else's?)") end
+          info("yellow", row.name .. " is already spawned: looking again in " .. BT.sbWaitSpawned .. " s (boss stop to stop)")
+          return sbAfter("again", BT.sbWaitSpawned, function() BT.sbRequest() end)
+        end
+        sb.waits = 0
+        BT.sbSummon(row)
+      end) end },
+  }, 15, function() fail("No boss list from request boss") end)
+  send("request boss", false)
+end
+
+function BT.sbSummon(row)
+  local spec = BT.SPACE[row.name] or {}
+  sb.names, sb.keys, sb.seek = chainNames(spec, row.name)
+  sb.mainCount = 1 + #(spec.names or {})
+  sb.order = {}
+  for i, n in ipairs(sb.names) do sb.order[n] = i end
+  sbOn("summon", {
+    { "^You successfully summon (.-) in Space", function()
+        sbOff("summon")
+        sb.started = true
+        info("green", "Summoned " .. row.name .. " (" .. row.cost .. " tokens): after it")
+        sbAfter("go", 2, function()
+          if spec.map then return BT.sbMap(row.name) end
+          sbHunt(sb.keys[row.name], row.name, sbScan, function()
+            -- the list name isn't what pursue knows: try its other names, then the map
+            local tried = { [sb.keys[row.name]] = true }
+            for _, n in ipairs(spec.names or {}) do
+              local k = lower(n:match("(%S+)$"))
+              if not tried[k] then return sbHunt(k, n, sbScan, function() BT.sbMap(row.name) end) end
+            end
+            BT.sbMap(row.name)
+          end)
+        end)
+      end },
+    { "is already spawned in the game", function()
+        sbOff("summon")
+        info("yellow", row.name .. " is already spawned: looking again in " .. BT.sbWaitSpawned .. " s")
+        sbAfter("again", BT.sbWaitSpawned, function() BT.sbRequest() end)
+      end },
+    { "Request failed.", function() sbOff("summon"); fail("Request failed for " .. row.name) end },
+  }, 15, function() fail("No answer to request boss " .. row.n) end)
+  send("request boss " .. row.n)
+end
+
+-- Pursue can't sense it (Lavos the Dream Devourer): walk the map to the 👹 like `boss find`
+function BT.sbMap(name)
+  local run = sb
+  info("white", name .. ": pursue can't sense it, looking for it on the map (boss find)")
+  BT.find(function(found)
+    if sb ~= run then return end
+    if found then return sbScan() end
+    fail("Couldn't find " .. name .. " on the map")
+  end)
+  BT.hunt.sb = run
+end
+
+-- every line (from BT.line)
+function BT.sbLine(l)
+  if not sb then return end
+  -- channel names: "[Quest: Hirudegarn] RaaaarRrGGggGg!", "[RAID: Gamma-2] Gamma-2 ready for action!"
+  local who = l:match("^%[Quest: (.-)%s*%]") or l:match("^%[RAID: (.-)%]")
+  if who then announced(who) end
+  local dead = sb.started and l:match("^(.-) is dead!  R%.I%.P%.")
+  if dead then
+    dead = dead:gsub("^[Aa]n? ", "")
+    if sb.keys[dead] then
+      sb.dead[dead] = true
+      sb.lootHere = true
+      if sb.keys[dead] == sb.keys[sb.row.name] and sb.order[dead] and sb.order[dead] <= sb.mainCount then sb.dead[sb.row.name] = true end
+      sb.kills = sb.kills + 1
+      info("green", dead .. " is dead (" .. sb.kills .. " this run)")
+    end
+  end
+  local lists = {}
+  for _, list in pairs(sb.watch) do lists[#lists + 1] = list end
+  for _, list in ipairs(lists) do
+    for _, w in ipairs(list) do
+      local p = w[1]
+      if p:sub(1, 1) == "^" then
+        local caps = { l:match(p) }
+        if caps[1] then w[2](l, (table.unpack or unpack)(caps)) end
+      elseif has(l, p) then
+        w[2](l)
+      end
+      if not sb then return end
+    end
+  end
+end
+
+function BT.sbCommand(cmd, arg)
+  if cmd == "attack" then
+    if arg then BT.sbAttack = arg; BT.save() end
+    return info("white", "Fights start with: " .. BT.sbAttack .. " <boss>")
+  end
+  if cmd == "loot" then
+    if arg == "off" or arg == "none" then BT.sbLoot = {}; BT.save()
+    elseif arg then
+      local list = {}
+      for piece in arg:gmatch("[^,]+") do local kw = piece:match("^%s*(.-)%s*$"); if kw ~= "" then list[#list + 1] = kw end end
+      BT.sbLoot = list; BT.save()
+    end
+    return info("white", "After each kill: " .. (#BT.sbLoot > 0 and ("get " .. table.concat(BT.sbLoot, ", get ")) or "no looting"))
+  end
+  if cmd == "stop" then
+    local was = sb ~= nil
+    BT.sbStop("white", was and "Stopped" or nil)
+    if BT.hunt then BT.stopHunt("white", "Stopped looking") end
+    if not was and not BT.hunt then info("white", "Nothing running") end
+    return
+  end
+  -- spawn / farm
+  if not arg or arg == "list" then return send("request boss") end
+  -- a number at the end is how many runs: `boss spawn golden cell 5`, `boss spawn 10 5` (boss #10,
+  -- five times), `boss farm golden cell 5`; `boss spawn 10` alone is boss #10 once
+  local times
+  local name, n = arg:match("^(.-)%s+(%d+)$")
+  if name and name ~= "" then arg, times = name, tonumber(n) end
+  local farm = cmd == "farm" or (times and times > 1)
+  BT.sbStop()
+  sb = { timers = {}, watch = {}, want = arg, farm = farm, times = times, done = 0 }
+  info("cyan", (farm and "Farming " or "Spawning ") .. arg .. (times and (" " .. times .. " times") or "")
+    .. " (boss stop to stop)")
+  BT.sbRequest()
+end
+function BT.sbRunning() return sb end
+
 BT.HELP = {
   { "boss",                 "Time left until the bosses respawn" },
   { "boss check",           "Ask `uptime` now (shown on screen)" },
@@ -553,6 +1015,12 @@ BT.HELP = {
   { "boss vitamin on|off",  "In a fight, swallow a vitamin when your powerlevel drops low" },
   { "boss vitamin at <%>",  "How low, in percent of your max powerlevel (default 40)" },
   { "boss vitamin use <kw,...>", "What to swallow, best first (default: vitamin); ones you're out of are skipped" },
+  { "boss spawn <name|#> [runs]", "Summon a space boss (request boss), kill it and everything it brings; runs: that many times" },
+  { "boss farm <name> [runs]", "The same again and again: that many runs, or until your tokens run out" },
+  { "boss spawn list",      "The space boss list (request boss)" },
+  { "boss attack <cmd>",    "How fights start: <cmd> <boss> (default kill)" },
+  { "boss loot <kw,...>|off", "What to pick up after every kill (default all: get all)" },
+  { "boss stop",            "Stop spawning, farming or walking" },
   { "boss help",            "Show this list" },
   { "boss update",          "Update BossHelpers to the latest release" },
 }
@@ -587,6 +1055,8 @@ function BT.command(cmd, arg)
   elseif cmd == "help" then
     cecho("\n<cyan>Boss respawn timer (boss) commands:\n")
     for _, row in ipairs(BT.HELP) do cecho(string.format("  <yellow>%-27s<white>%s\n", row[1], row[2])) end
+  elseif cmd == "spawn" or cmd == "farm" or cmd == "attack" or cmd == "loot" or cmd == "stop" then
+    BT.sbCommand(cmd, arg)
   elseif cmd == "find" then
     if arg == "stop" then
       return BT.stopHunt("white", "Stopped looking")

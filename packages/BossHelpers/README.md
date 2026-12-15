@@ -1,4 +1,4 @@
-# BossHelpers — boss respawn timer, boss finder and auto vitamin
+# BossHelpers — boss respawn timer, boss finder, space boss farming and auto vitamin
 
 Command: `boss`
 
@@ -29,9 +29,37 @@ Counts down to CKMud's boss respawn so you can be there first. With the **MSDP**
 | `boss vitamin on\|off` | Swallow a vitamin in a fight when your powerlevel drops low. See below |
 | `boss vitamin at <percent>` | How low (default 40%) |
 | `boss vitamin use <keyword, ...>` | What to swallow, best first (default `vitamin`) |
+| `boss spawn <name or #> [runs]` | Summon a space boss and kill it and everything it brings; with a number of runs, that many times (`boss spawn golden cell 5`, `boss spawn 10 5`). See below |
+| `boss farm <name> [runs]` | Again and again: that many runs, or until your tokens run out or you `boss stop` |
+| `boss spawn list` | Show the space boss list (`request boss`) |
+| `boss attack <cmd>` | How each fight starts: `<cmd> <boss>` (default `kill`) |
+| `boss loot <keyword, ...>` | What to pick up after every kill: `get all` by default, `boss loot gemstone` for just that, `boss loot off` for nothing |
+| `boss stop` | Stop spawning, farming or `boss find` |
 | `boss help` | List the commands |
 
-`boss window`, `boss warn`, `boss flash` and the `boss vitamin` settings are saved (in `BossHelpers.lua` in your profile folder) and come back when Mudlet restarts; the window reopens where you left it.
+`boss window`, `boss warn`, `boss flash`, `boss attack`, `boss loot` and the `boss vitamin` settings are saved (in `BossHelpers.lua` in your profile folder) and come back when Mudlet restarts; the window reopens where you left it.
+
+## Space bosses
+
+`boss spawn golden cell` (or `boss spawn gamma`, `boss spawn 10`) sends `request boss` and finds the boss in the list **by name**: the numbers move whenever a boss is added. It checks the row first. **Already Spawned**: it looks again every minute (15 times) rather than chase it, since it may be someone else's raid. **R1 Required**, or not enough tokens: it says so and stops. Then `request boss <n>`, and on *You successfully summon Golden Cell in Space* it pursues the boss and fights it with `boss attack` (`de golden`).
+
+After every kill it picks up the loot right there (`get all`, see `boss loot`), looks around and fights the next boss in the room (whoever is fighting you first). When the room is clear it pursues any follower that announced itself, and after 8 quiet seconds the chain is done and, if farming, the next summon goes out.
+
+**Bosses pursue can't sense** (Dream Devourer: `where` shows *Lavos the Dream Devourer - The dark expanse of space*, but `p lavos` says *You sense no ki.*): it walks the space map to the 👹 the way `boss find` does, sweeping the map when none is in sight, and fights it once it's there. Dream Devourer goes straight to the map; any other boss falls back to it when every pursue keyword fails. Be in space when you start (the map that gets swept is the one you're on). What follows each boss, from the logs:
+
+| Boss | What comes after it |
+|---|---|
+| Tapion | Hirudegarn ("[Quest: Hirudegarn] RaaaarRrGGggGg!", pursued), or Fused Zamasu right there, now and then Goku Black |
+| Bio-Marquis | Bio-Oozaru Marquis Glacius, now and then the whole Ginyu Force dropping into the room |
+| The Gamma Brothers | Gamma-2 and Gamma-1, now and then Cell Max's Exposed Cranium, Cell Max, its Juniors and Orange Piccolo |
+| Dabura | Demon King Dabura, now and then Innocent Buu and Ultimate Buu, or Majin Vegeta (pursued) |
+| Vegito | Vegito, SSJ, SSJ2, SSJ3, SSJG and SSJB Vegito in turn |
+| Dark Prince Magus | Magus the Dark Prince, then Shadow Lord Draza and (Super) Shadow Lord Draza, pursued (`draza`, `2.draza`) |
+| Beerus | Beerus, now and then Awakened Beerus with Whis, Hit, Frost and Cabba |
+
+`[RAID: …]` and `[Quest: …]` lines are channels that show every player's raids, so only followers known for the boss you summoned are chased from them; bosses standing in your room are always fought. If something attacks you on the way (*You can not concentrate while fighting.*), it fights that first and then pursues again.
+
+The other bosses in the list are pursued by a keyword guessed from their name (`boss spawn` says *Can't find* if it's wrong): Golden Cell, Tapion, Bio-Marquis, Dabura, Gamma, Magus, Raifujin, SSJ Gogeta, UI Temporalis and Beerus are the ones seen in the logs.
 
 ## Finding a boss on the map
 
