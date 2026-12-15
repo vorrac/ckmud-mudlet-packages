@@ -57,8 +57,9 @@ After every kill it picks up the loot right there (`get all`, see `boss loot`), 
 | Vegito | Vegito, SSJ, SSJ2, SSJ3, SSJG and SSJB Vegito in turn |
 | Dark Prince Magus | Magus the Dark Prince, then Shadow Lord Draza and (Super) Shadow Lord Draza, pursued (`draza`, `2.draza`) |
 | Beerus | Beerus, now and then Awakened Beerus with Whis, Hit, Frost and Cabba |
+| Golden Cell | now and then Hell Fighter 17 and Android 17, who merge into Super 17 (Dr. Gero and Dr. Myuu too) |
 
-`[RAID: …]` and `[Quest: …]` lines are channels that show every player's raids, so only followers known for the boss you summoned are chased from them; bosses standing in your room are always fought. If something attacks you on the way (*You can not concentrate while fighting.*), it fights that first and then pursues again.
+`[RAID: …]` and `[Quest: …]` lines are channels that show every player's raids, so only followers known for the boss you summoned are chased from them; bosses standing in your room are always fought. In a long fight it looks every 45 seconds: if the boss isn't there any more (Hell Fighter 17 merges into Super 17 and never dies), it fights whoever is. If something attacks you on the way (*You can not concentrate while fighting.*), it fights that first and then pursues again.
 
 The other bosses in the list are pursued by a keyword guessed from their name (`boss spawn` says *Can't find* if it's wrong): Golden Cell, Tapion, Bio-Marquis, Dabura, Gamma, Magus, Raifujin, SSJ Gogeta, UI Temporalis and Beerus are the ones seen in the logs.
 

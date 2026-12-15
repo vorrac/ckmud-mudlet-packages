@@ -104,7 +104,24 @@ end
 local SUMMON = {
   ["Golden Cell"] = function()
     say("[RAID: Golden Cell] At last...all that I have ever imagined is now mine.")
-    W.away = { mob("Golden Cell", { "golden", "cell" }, "[RAID] Golden Cell is standing here.") }
+    W.away = { mob("Golden Cell", { "golden", "cell" }, "[RAID] Golden Cell is standing here.", {
+      onDeath = function()
+        if not W.chain.seventeen then return end
+        -- (2026-12-15) the two 17s; hitting Hell Fighter 17 merges them into Super 17: no death line
+        W.here[#W.here + 1] = mob("Hell Fighter 17", { "17", "hell", "fighter" },
+          "[RAID] Hell Fighter 17 stands here, smiling the same smile as 17, a faint red glow behind his eyes.", {
+          onHit = function()
+            say("Hell Fighter 17 asks, 'Two of us. Did you count on that?'")
+            W.here = {}
+            say("Something rattles loose onto the ground as the merge takes him.")
+            if W.chain.seventeen ~= "quiet" then
+              say("Dr. Gero exclaims, 'If I go, I am taking this whole room with me!'")
+              say("Dr. Gero is dead!  R.I.P.")
+            end
+            W.here[1] = mob("Super 17", { "17", "super" }, "[RAID] Super 17 is here, fighting YOU!")
+          end })
+        W.here[#W.here + 1] = mob("Android 17", { "17", "android" }, "[RAID] Android 17 stands here with his hands in his pockets.")
+      end }) }
   end,
   ["Tapion"] = function()
     W.away = { mob("Tapion", { "tapion" }, "[BOSS] Tapion is playing his ocarina in the garden here.", {
@@ -248,8 +265,9 @@ respond = function(c)
   key = c:match("^kill (.+)$") or c:match("^de (.+)$")
   if key then
     W.attacks = (W.attacks or 0) + 1
-    local i = find(W.here, key)
+    local i, m = find(W.here, key)
     if not i then return say(key:sub(1, 1):upper() .. key:sub(2) .. " who?") end
+    if m.onHit then local f = m.onHit; m.onHit = nil; return f() end
     return dies(i)
   end
   if c:match("^get ") then
@@ -325,6 +343,19 @@ B.command("spawn", "golden")
 run(60)
 ok(W.summons == 0 and LOG:find("Couldn't get to space (nowhere", 1, true) and not B.sbRunning(), "can't get to space: stops and says how to change it")
 B.command("space", "crecall;leave")
+
+-- Golden Cell: Hell Fighter 17 merges with Android 17 into Super 17 (no death line): moves on
+reset({ chain = { seventeen = true } })
+B.command("spawn", "golden")
+run(300)
+ok(W.kills[1] == "Golden Cell" and W.kills[2] == "Super 17" and #W.here == 0 and not B.sbRunning(),
+   "Golden Cell, then the 17s merge into Super 17 (Dr. Gero dies): Super 17 killed: " .. table.concat(W.kills, ", "))
+-- the same merge with nothing dying: the 45 s look notices Hell Fighter 17 is gone
+reset({ chain = { seventeen = "quiet" } })
+B.command("spawn", "golden")
+run(300)
+ok(W.kills[2] == "Super 17" and LOG:find("Hell Fighter 17 isn't here any more", 1, true) and not B.sbRunning(),
+   "merge with no death line: the look 45 s in notices, Super 17 killed")
 
 -- Tapion: Hirudegarn after him, somewhere else
 reset()

@@ -567,6 +567,7 @@ end
 --   Dark Prince Magus  Magus the Dark Prince, then Shadow Lord Draza (pursue draza) and (Super) Shadow
 --                    Lord Draza (pursue 2.draza)
 --   Beerus           Beerus, now and then Awakened Beerus with Whis, Hit, Frost and Cabba
+--   Golden Cell      now and then Hell Fighter 17 and Android 17, who merge into Super 17 (Dr. Gero, Dr. Myuu)
 -- `[RAID: <name>]` and `[Quest: <name>]` are channels: they show other players' raids too, so only
 -- names known for this boss, or bosses really in the room, are chased.
 BT.sbAttack = BT.sbAttack or "kill"        -- starts each fight: `<attack> <keyword>`
@@ -597,7 +598,12 @@ BT.SPACE = {
                   after = { { "Shadow Lord Draza", key = "draza", seek = true },
                             { "(Super) Shadow Lord Draza", key = "draza", seekKey = "2.draza", seek = true } } },
   ["Myu'jin"] = { key = "myu" },
-  ["Golden Cell"] = { key = "golden" },
+  -- 2026-12-15: after Golden Cell, "[RAID] Hell Fighter 17 stands here ..." and "[RAID] Android 17 stands
+  -- here ...": "Something rattles loose onto the ground as the merge takes him." and they're Super 17
+  -- (Dr. Gero and Dr. Myuu in it too: "If I go, I am taking this whole room with me!")
+  ["Golden Cell"] = { key = "golden",
+                  after = { { "Hell Fighter 17", key = "17" }, { "Android 17", key = "17" }, { "Super 17", key = "17" },
+                            { "Dr. Gero", key = "gero" }, { "Dr. Myuu", key = "myuu" } } },
   ["SSJ Gogeta"] = { key = "gogeta", names = { "SSJ4 Gogeta" } },
   ["UI Temporalis"] = { key = "temporalis" },
   ["UE Exarion"] = { key = "exarion" },
@@ -770,15 +776,34 @@ sbFight = function(name)
   -- the keyword didn't find it ("<key> who?"): three times and it's left alone
   local function gone()
     sb.misses[name] = (sb.misses[name] or 0) + 1
-    sb.fighting = nil; sbOff("fight"); sbAfter("rescan", 1, sbScan)
+    sb.fighting = nil; sbOff("fight"); sbOff("fightcheck"); sbOff("fightlooked"); sbAfter("rescan", 1, sbScan)
   end
+  -- every 45 s: still here? (Hell Fighter 17 merges into Super 17 and never "dies")
+  local function check()
+    local here = false
+    sbOn("fightlook", {
+      { "^%[RAID%] ", function(l) if BT.sbRoomBoss(l, sb.names) == name then here = true end end },
+      { "^%[BOSS%] ", function(l) if BT.sbRoomBoss(l, sb.names) == name then here = true end end },
+    })
+    sbAfter("fightlooked", 2, function()
+      sbOff("fightlook")
+      if sb.fighting ~= name then return end
+      if here then return sbAfter("fightcheck", 45, check) end
+      info("white", name .. " isn't here any more: on to whoever is")
+      sb.fighting = nil
+      sbOff("fight"); sbOff("fightcheck")
+      sbScan()
+    end)
+    send("look", false)
+  end
+  sbAfter("fightcheck", 45, check)
   sbOn("fight", {
     -- the Gamma Brothers share a keyword: whichever of the chain dies ends this fight
     { "^(.-) is dead!  R%.I%.P%.", function(_, who)
         who = who:gsub("^[Aa]n? ", "")
         if who ~= name and not sb.keys[who] then return end
         sb.fighting = nil
-        sbOff("fight")
+        sbOff("fight"); sbOff("fightcheck"); sbOff("fightlooked")
         sbAfter("rescan", 2, sbScan)
       end },
     { "They aren't here.", gone }, { "They don't seem to be here.", gone },
