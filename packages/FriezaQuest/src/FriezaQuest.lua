@@ -4,6 +4,20 @@ local FQ = fq
 
 -- ---------------------------------------------------------------- settings
 FQ.attack    = FQ.attack or "kill"                 -- attack used on the bosses
+
+-- `attack` is kept in friezaquest.lua in the profile, so it survives a restart
+local ATTACK_FILE = (type(getMudletHomeDir) == "function" and getMudletHomeDir() or ".") .. "/friezaquest.lua"
+local function saveAttack()
+  if type(table.save) == "function" then pcall(table.save, ATTACK_FILE, { attack = FQ.attack }) end
+end
+do
+  local t = {}
+  if type(table.load) == "function" and type(io) == "table" and io.open then
+    local h = io.open(ATTACK_FILE)
+    if h then h:close(); pcall(table.load, ATTACK_FILE, t) end
+  end
+  if type(t.attack) == "string" and t.attack ~= "" then FQ.attack = t.attack end
+end
 FQ.passwords = { "dief", "epikoin", "kinitiras", "exousia" }  -- all four, the fallback if a hatch refuses
 -- Each hatch has its own password (from AutoQuest's room data: Engine 9086/9151, Steering
 -- 9100/9142, Communications 9079/9137, Power 9093/9146)
@@ -989,8 +1003,8 @@ function FQ.command(cmd, arg)
     FQ.continueAfterBridge = arg == "on"
     info("white", "After the Bridge: " .. (FQ.continueAfterBridge and "go on to Guldo, the Ginyu Force, Frieza and Cooler" or "stop there"))
   elseif cmd == "attack" and arg then
-    FQ.attack = arg
-    info("white", "Attack set to '" .. arg .. "'")
+    FQ.attack = arg; saveAttack()
+    info("white", "Attack set to '" .. arg .. "' (saved)")
   else
     info("yellow", "Unknown command. Type fq help")
   end

@@ -9,6 +9,20 @@ local G = gog
 
 -- ---------------------------------------------------------------- settings
 G.attack     = G.attack or "kill"   -- attack used on every boss and rival: "<attack> <target>"
+
+-- `attack` is kept in gogeta.lua in the profile, so it survives a restart
+local ATTACK_FILE = (type(getMudletHomeDir) == "function" and getMudletHomeDir() or ".") .. "/gogeta.lua"
+local function saveAttack()
+  if type(table.save) == "function" then pcall(table.save, ATTACK_FILE, { attack = G.attack }) end
+end
+do
+  local t = {}
+  if type(table.load) == "function" and type(io) == "table" and io.open then
+    local h = io.open(ATTACK_FILE)
+    if h then h:close(); pcall(table.load, ATTACK_FILE, t) end
+  end
+  if type(t.attack) == "string" and t.attack ~= "" then G.attack = t.attack end
+end
 G.kamiWait   = G.kamiWait or 15   -- seconds for Kami to take the items after `say yes`
 G.spawnWait  = G.spawnWait or 30  -- seconds for Goku and Vegeta to land
 G.fightWait  = G.fightWait or 180 -- seconds without a kill before giving up on a fight
@@ -594,7 +608,7 @@ function G.command(c, arg)
     if arg ~= "ui" and arg ~= "tui" and arg ~= "off" then return info("yellow", "gog ui ui|tui|off (now: " .. G.uiMode .. ")") end
     G.uiMode = arg
     info("white", arg == "off" and "Not keeping Ultra Instinct up" or ("Keeping " .. (arg == "tui" and "True Ultra Instinct" or "Ultra Instinct") .. " up while looping"))
-  elseif c == "attack" and arg then G.attack = arg; info("white", "Attack set to '" .. arg .. "'")
+  elseif c == "attack" and arg then G.attack = arg; saveAttack(); info("white", "Attack set to '" .. arg .. "' (saved)")
   elseif c == "status" then
     info("white", (G.active and ("Running, phase " .. tostring(G.phase) .. (fighting() and " (fighting a rival)" or "")) or "Off") .. ", " .. G.rounds .. " rounds"
       .. (G.limit and (" of " .. G.limit) or "") .. ", attack '" .. G.attack .. "'")

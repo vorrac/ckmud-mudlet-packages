@@ -44,13 +44,14 @@ local function now() return type(getEpoch) == "function" and getEpoch() or os.ti
 -- The Kai Brand's progress survives restarts: the world the archivist named, and the brand in hand
 local SAVE = (type(getMudletHomeDir) == "function" and getMudletHomeDir() or ".") .. "/MoroQuest.lua"
 function M.save()
-  if type(table.save) == "function" then pcall(table.save, SAVE, { brandWorld = M.brandWorld, brandHeld = M.brandHeld, ki = M.ki }) end
+  if type(table.save) == "function" then pcall(table.save, SAVE, { brandWorld = M.brandWorld, brandHeld = M.brandHeld, ki = M.ki, attack = M.attack }) end
 end
 function M.load()
   local t = {}
   if type(table.load) == "function" and type(io) == "table" and io.exists and io.exists(SAVE) and pcall(table.load, SAVE, t) then
     M.brandWorld, M.brandHeld = t.brandWorld or M.brandWorld, t.brandHeld or M.brandHeld
     M.ki = t.ki or M.ki
+    if type(t.attack) == "string" and t.attack ~= "" then M.attack = t.attack end
   end
 end
 
@@ -2641,7 +2642,7 @@ function M.command(c, arg)
   elseif c == "interrogate" or c == "crew" then M.interrogate()
   elseif c == "space" and arg then M.space = arg; info("white", "To space: " .. arg .. ", then leave")
   elseif c == "otherworld" and arg then M.otherworld = arg; info("white", "Above King Kai's planet: " .. arg)
-  elseif c == "attack" and arg then M.attack = arg; info("white", "Rival attack: " .. arg)
+  elseif c == "attack" and arg then M.attack = arg; M.save(); info("white", "Rival attack: " .. arg .. " (saved)")
   elseif c == "ki" and arg then M.ki = arg; M.save(); info("white", "Ki attack for Shimorekka: " .. arg)
   elseif c == "brand" and not arg then
     info("white", "Kai Brand: " .. (M.brandHeld and "in hand, goes on Moro in the raid" or "not in hand")

@@ -6,6 +6,20 @@ maj = maj or {}
 local J = maj
 
 J.attack    = J.attack or "kill"   -- "<attack> <first name>" on every boss and rival
+
+-- `attack` is kept in majerska.lua in the profile, so it survives a restart
+local ATTACK_FILE = (type(getMudletHomeDir) == "function" and getMudletHomeDir() or ".") .. "/majerska.lua"
+local function saveAttack()
+  if type(table.save) == "function" then pcall(table.save, ATTACK_FILE, { attack = J.attack }) end
+end
+do
+  local t = {}
+  if type(table.load) == "function" and type(io) == "table" and io.open then
+    local h = io.open(ATTACK_FILE)
+    if h then h:close(); pcall(table.load, ATTACK_FILE, t) end
+  end
+  if type(t.attack) == "string" and t.attack ~= "" then J.attack = t.attack end
+end
 J.fightWait = J.fightWait or 300 -- seconds a boss may take to die before it's tried again
 J.loot      = J.loot or "get all"      -- after each boss
 J.done      = J.done or "pursue jean"  -- once every boss is dead
@@ -419,7 +433,7 @@ function J.command(c, arg)
   if c == "go" or c == "start" then J.start(false)
   elseif c == "kill" then J.start(true)
   elseif c == "witch" then J.witch()
-  elseif c == "attack" and arg then J.attack = arg; info("white", "Attack: " .. arg)
+  elseif c == "attack" and arg then J.attack = arg; saveAttack(); info("white", "Attack: " .. arg .. " (saved)")
   elseif c == "stop" then J.stop()
   else J.help() end
 end

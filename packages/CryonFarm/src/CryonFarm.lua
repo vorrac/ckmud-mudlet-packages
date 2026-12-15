@@ -16,6 +16,20 @@ local C = cryon
 
 -- ---------------------------------------------------------------- settings
 C.attack = C.attack or "kill"        -- `<attack> f` kills an Electromagnetic Field (the Elite that charges in dies to auto-combat)
+
+-- `attack` is kept in cryonfarm.lua in the profile, so it survives a restart
+local ATTACK_FILE = (type(getMudletHomeDir) == "function" and getMudletHomeDir() or ".") .. "/cryonfarm.lua"
+local function saveAttack()
+  if type(table.save) == "function" then pcall(table.save, ATTACK_FILE, { attack = C.attack }) end
+end
+do
+  local t = {}
+  if type(table.load) == "function" and type(io) == "table" and io.open then
+    local h = io.open(ATTACK_FILE)
+    if h then h:close(); pcall(table.load, ATTACK_FILE, t) end
+  end
+  if type(t.attack) == "string" and t.attack ~= "" then C.attack = t.attack end
+end
 C.attack = C.attack:gsub("%s+f$", "")  -- an older setting carried the keyword: "fg f" -> "fg"
 C.stepTimeout = C.stepTimeout or 8   -- seconds to wait for each room
 C.fightTimeout = C.fightTimeout or 90
@@ -360,7 +374,7 @@ function C.command(c, arg)
   elseif c == "resume" then
     if C.active then return info("yellow", "Already running") end
     C.start(true, math.max(C.step, 1))
-  elseif c == "attack" and arg then C.attack = arg:gsub("%s+f$", ""); info("white", "Fields are attacked with: " .. C.attack .. " f")
+  elseif c == "attack" and arg then C.attack = arg:gsub("%s+f$", ""); saveAttack(); info("white", "Fields are attacked with: " .. C.attack .. " f (saved)")
   elseif c == "status" then
     local s = C.ROUTE[C.step]
     info("white", (C.active and "Running" or "Stopped") .. ", step " .. C.step .. "/" .. #C.ROUTE ..

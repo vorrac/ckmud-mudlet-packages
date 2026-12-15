@@ -297,7 +297,8 @@ end
 
 -- Name, limit, current session and history all live in one file in your profile
 function DL.save()
-  pcall(table.save, DL.SAVE_FILE, { name = DL.name, limit = DL.tokenLimit, session = DL.session, history = DL.history })
+  pcall(table.save, DL.SAVE_FILE, { name = DL.name, limit = DL.tokenLimit, session = DL.session, history = DL.history,
+    attack = DL.attack })
 end
 
 function DL.load()
@@ -306,6 +307,7 @@ function DL.load()
     DL.name = nonEmpty(saved.name)
     DL.tokenLimit = saved.limit
     DL.session, DL.history = saved.session, saved.history
+    if type(saved.attack) == "string" and saved.attack ~= "" then DL.attack = saved.attack end
   end
   if DL.tokenLimit == nil then DL.tokenLimit = DL.DEFAULT_LIMIT end
   DL.session = DL.session or newSession()
@@ -635,8 +637,8 @@ function DL.command(cmd, arg)
     info("white", DL.tokenLimit and ("Session token limit: " .. DL.fmtTokens(DL.tokenLimit) .. " (" ..
                   math.floor(DL.tokenLimit / DL.EVENT_COST) .. " events)") or "No session token limit")
   elseif cmd == "attack" and arg then
-    DL.attack = arg
-    info("white", "Attack set to '" .. arg .. "'")
+    DL.attack = arg; DL.save()
+    info("white", "Attack set to '" .. arg .. "' (saved)")
   elseif cmd == "resume" then
     DL.forceResume()
   elseif cmd == "name" then

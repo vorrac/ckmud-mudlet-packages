@@ -16,6 +16,7 @@ if YS.fragments == nil then
   local f, saved = settingsFile(), {}
   if f and table.load and io.open(f) then pcall(table.load, f, saved) end
   if saved.fragments ~= nil then YS.fragments = saved.fragments end
+  if type(saved.attack) == "string" and saved.attack ~= "" then YS.attack = saved.attack end
 end
 
 YS.STAGES = { "memory", "perception", "power", "ritual", "done" }
@@ -682,11 +683,13 @@ function YS.command(cmd, arg)
     elseif arg == nil then YS.fragments = not YS.fragments
     else return info("yellow", "ys fragments on or off") end
     local f = settingsFile()
-    if f and table.save then pcall(table.save, f, { fragments = YS.fragments }) end
+    if f and table.save then pcall(table.save, f, { fragments = YS.fragments, attack = YS.attack }) end
     info("white", "Fragments: " .. (YS.fragments and "on - ys portal and the quiz search first" or "off - no searching"))
   elseif cmd == "attack" and arg then
     YS.attack = arg
-    info("white", "Attack set to '" .. arg .. "'")
+    local f = settingsFile()
+    if f and table.save then pcall(table.save, f, { fragments = YS.fragments, attack = YS.attack }) end
+    info("white", "Attack set to '" .. arg .. "' (saved)")
   else
     info("yellow", "Unknown command. Type ys help")
   end
