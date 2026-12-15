@@ -338,7 +338,7 @@ BT.SAVE_FILE = getMudletHomeDir() .. "/BossHelpers.lua"
 
 function BT.save()
   pcall(table.save, BT.SAVE_FILE, { window = BT.windowOn or false, warnings = BT.warnings, flash = BT.flash,
-    vitAuto = BT.vitAuto, vitAt = BT.vitAt, vitItems = BT.vitItems, sbAttack = BT.sbAttack, sbLoot = BT.sbLoot })
+    vitAuto = BT.vitAuto, vitAt = BT.vitAt, vitItems = BT.vitItems, sbAttack = BT.sbAttack, sbLoot = BT.sbLoot, sbSpace = BT.sbSpace })
 end
 
 function BT.load()
@@ -352,6 +352,7 @@ function BT.load()
   if type(saved.vitItems) == "table" and #saved.vitItems > 0 then BT.vitItems = saved.vitItems end
   if type(saved.sbAttack) == "string" and saved.sbAttack ~= "" then BT.sbAttack = saved.sbAttack end
   if type(saved.sbLoot) == "table" then BT.sbLoot = saved.sbLoot end
+  if type(saved.sbSpace) == "string" and saved.sbSpace ~= "" then BT.sbSpace = saved.sbSpace end
   if saved.window then BT.showWindow(true) end
 end
 
@@ -570,6 +571,7 @@ end
 -- names known for this boss, or bosses really in the room, are chased.
 BT.sbAttack = BT.sbAttack or "kill"        -- starts each fight: `<attack> <keyword>`
 BT.sbLoot   = BT.sbLoot or { "all" }       -- `get <keyword>` each in the room after every kill (default: get all)
+BT.sbSpace  = BT.sbSpace or "crecall;leave" -- gets you into space, where summoned bosses appear (`boss space`)
 BT.sbQuiet  = 8                            -- seconds with nothing new after a kill: the chain is done
 BT.sbWaitSpawned = 60                      -- "Already Spawned": look at the list again this often
 BT.sbWaitTries = 15                        -- ... this many times
@@ -856,6 +858,29 @@ local function announced(name)
   sb.quietSince = nil
 end
 
+-- Summoned bosses appear in space: be there first. `look`: space rooms (Galactic Federation
+-- HeadQuarters too) say "Gravity: Vacuum"; anywhere else, `crecall;leave` until "You can 'land' here."
+-- / "You fly up into the air." (the lines MoroQuest and Cumber wait for)
+function BT.sbToSpace(done)
+  local vacuum = false
+  sbOn("space", { { "^Gravity:%s+Vacuum", function() vacuum = true end } })
+  sbAfter("spacelook", 2, function()
+    sbOff("space")
+    if vacuum then return done() end
+    info("white", "Off to space first: " .. BT.sbSpace)
+    sbOn("space", {
+      { "You can 'land' here.", function() sbOff("space"); sbAfter("inspace", 1, done) end },
+      { "You fly up into the air.", function() sbOff("space"); sbAfter("inspace", 1, done) end },
+      { "^Gravity:%s+Vacuum", function() sbOff("space"); sbAfter("inspace", 1, done) end },
+    }, 30, function() fail("Couldn't get to space (" .. BT.sbSpace .. "; change it with boss space <commands>)") end)
+    for piece in BT.sbSpace:gmatch("[^;]+") do
+      local c = piece:match("^%s*(.-)%s*$")
+      if c ~= "" then send(c) end
+    end
+  end)
+  send("look", false)
+end
+
 -- `request boss`, pick the row, summon it
 function BT.sbRequest()
   local rows, tokens = {}, nil
@@ -882,7 +907,7 @@ function BT.sbRequest()
           return sbAfter("again", BT.sbWaitSpawned, function() BT.sbRequest() end)
         end
         sb.waits = 0
-        BT.sbSummon(row)
+        BT.sbToSpace(function() BT.sbSummon(row) end)
       end) end },
   }, 15, function() fail("No boss list from request boss") end)
   send("request boss", false)
@@ -972,6 +997,10 @@ function BT.sbCommand(cmd, arg)
     if arg then BT.sbAttack = arg; BT.save() end
     return info("white", "Fights start with: " .. BT.sbAttack .. " <boss>")
   end
+  if cmd == "space" then
+    if arg then BT.sbSpace = arg; BT.save() end
+    return info("white", "To space before each summon (when not there already): " .. BT.sbSpace)
+  end
   if cmd == "loot" then
     if arg == "off" or arg == "none" then BT.sbLoot = {}; BT.save()
     elseif arg then
@@ -1019,6 +1048,7 @@ BT.HELP = {
   { "boss farm <name> [runs]", "The same again and again: that many runs, or until your tokens run out" },
   { "boss spawn list",      "The space boss list (request boss)" },
   { "boss attack <cmd>",    "How fights start: <cmd> <boss> (default kill)" },
+  { "boss space <cmds>",    "How to get to space before a summon, ;-separated (default crecall;leave)" },
   { "boss loot <kw,...>|off", "What to pick up after every kill (default all: get all)" },
   { "boss stop",            "Stop spawning, farming or walking" },
   { "boss help",            "Show this list" },
@@ -1055,7 +1085,7 @@ function BT.command(cmd, arg)
   elseif cmd == "help" then
     cecho("\n<cyan>Boss respawn timer (boss) commands:\n")
     for _, row in ipairs(BT.HELP) do cecho(string.format("  <yellow>%-27s<white>%s\n", row[1], row[2])) end
-  elseif cmd == "spawn" or cmd == "farm" or cmd == "attack" or cmd == "loot" or cmd == "stop" then
+  elseif cmd == "spawn" or cmd == "farm" or cmd == "attack" or cmd == "loot" or cmd == "space" or cmd == "stop" then
     BT.sbCommand(cmd, arg)
   elseif cmd == "find" then
     if arg == "stop" then

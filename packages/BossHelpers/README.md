@@ -33,6 +33,7 @@ Counts down to CKMud's boss respawn so you can be there first. With the **MSDP**
 | `boss farm <name> [runs]` | Again and again: that many runs, or until your tokens run out or you `boss stop` |
 | `boss spawn list` | Show the space boss list (`request boss`) |
 | `boss attack <cmd>` | How each fight starts: `<cmd> <boss>` (default `kill`) |
+| `boss space <commands>` | How to get to space before each summon, `;`-separated (default `crecall;leave`) |
 | `boss loot <keyword, ...>` | What to pick up after every kill: `get all` by default, `boss loot gemstone` for just that, `boss loot off` for nothing |
 | `boss stop` | Stop spawning, farming or `boss find` |
 | `boss help` | List the commands |
@@ -41,7 +42,7 @@ Counts down to CKMud's boss respawn so you can be there first. With the **MSDP**
 
 ## Space bosses
 
-`boss spawn golden cell` (or `boss spawn gamma`, `boss spawn 10`) sends `request boss` and finds the boss in the list **by name**: the numbers move whenever a boss is added. It checks the row first. **Already Spawned**: it looks again every minute (15 times) rather than chase it, since it may be someone else's raid. **R1 Required**, or not enough tokens: it says so and stops. Then `request boss <n>`, and on *You successfully summon Golden Cell in Space* it pursues the boss and fights it with `boss attack` (`de golden`).
+`boss spawn golden cell` (or `boss spawn gamma`, `boss spawn 10`) sends `request boss` and finds the boss in the list **by name**: the numbers move whenever a boss is added. It checks the row first. **Already Spawned**: it looks again every minute (15 times) rather than chase it, since it may be someone else's raid. **R1 Required**, or not enough tokens: it says so and stops. Summoned bosses appear in space, so before each summon it sends `look`: in space ("Gravity: Vacuum", Galactic Federation HeadQuarters too) it carries on, anywhere else it sends `boss space` (`crecall;leave`) and waits for "You can 'land' here.". Then `request boss <n>`, and on *You successfully summon Golden Cell in Space* it pursues the boss and fights it with `boss attack` (`de golden`).
 
 After every kill it picks up the loot right there (`get all`, see `boss loot`), looks around and fights the next boss in the room (whoever is fighting you first). When the room is clear it pursues any follower that announced itself, and after 8 quiet seconds the chain is done and, if farming, the next summon goes out.
 

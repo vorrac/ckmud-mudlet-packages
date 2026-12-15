@@ -71,7 +71,7 @@ local W
 local function reset(opts)
   opts = opts or {}
   W = { tokens = opts.tokens or 5612723, status = opts.status or {}, here = {}, away = {}, spawned = nil,
-        summons = 0, kills = {}, chain = opts.chain or {} }
+        summons = 0, kills = {}, chain = opts.chain or {}, inSpace = opts.planet == nil }
   sent, LOG, queue = {}, "", {}
 end
 local function mob(name, keys, desc, extra)
@@ -170,6 +170,7 @@ local SUMMON = {
   ["Dark Prince Magus"] = function()
     W.away = { mob("Magus the Dark Prince", { "magus" }, "[BOSS] Magus the Dark Prince stands here with scythe in hand.", {
       onDeath = function()
+        W.inSpace = false   -- the crags are on a planet
         W.away[#W.away + 1] = mob("Shadow Lord Draza", { "draza" }, "[BOSS] Shadow Lord Draza cracks their knuckles here.", {
           onDeath = function()
             W.away[#W.away + 1] = mob("(Super) Shadow Lord Draza", { "draza" }, "[BOSS] (Super) Shadow Lord Draza is standing here.")
@@ -221,6 +222,13 @@ respond = function(c)
     for _, h in ipairs(W.here) do say(h.desc) end
     return say("You have successfully tracked down " .. m.name .. "!")
   end
+  if c == "crecall" then W.inSpace = false; say("Galactic Patrol Clan Hall"); return say("Gravity: Normal    Regen: Normal") end
+  if c == "leave" then
+    W.inSpace = true
+    say("You fly up into the air.")
+    say("The dark expanse of space"); say("Gravity: Vacuum    Regen: Normal")
+    return say("You can 'land' here.")
+  end
   if c == "look" and W.mapBoss then
     for _, l in ipairs(MAPS.south) do say(l) end
     return
@@ -231,8 +239,9 @@ respond = function(c)
     return say("[RAID] Lavos the Dream Devourer is absorbing ki here.")
   end
   if c == "look" then
-    say("The dark expanse of space")
+    say(W.inSpace and "The dark expanse of space" or "Kadan Castle: Inner Grounds")
     say("Status:  Normal")
+    say(W.inSpace and "Gravity: Vacuum    Regen: Normal" or "Gravity: Normal    Regen: Normal")
     for _, h in ipairs(W.here) do say(h.desc) end
     return
   end
@@ -291,6 +300,31 @@ reset()
 B.command("spawn", "10")
 run(200)
 ok(W.summons == 1, "boss spawn 10: boss #10 once")
+
+-- on a planet: off to space first (crecall;leave), then the summon
+reset({ planet = true })
+B.command("spawn", "golden")
+run(120)
+local ci, ri
+for i, c in ipairs(sent) do if c == "leave" then ci = i end; if c == "request boss 10" then ri = i end end
+ok(count("crecall") == 1 and ci and ri and ci < ri and #W.kills == 1, "on a planet: crecall, leave, then request boss 10: " .. table.concat(sent, "|"))
+-- in space already: no crecall
+reset()
+B.command("spawn", "golden")
+run(120)
+ok(count("crecall") == 0 and #W.kills == 1, "already in space: straight to the summon")
+-- a farm run that ends on a planet (Magus's crags): back to space before the next summon
+reset()
+B.command("farm", "magus 2")
+run(600)
+ok(W.summons == 2 and count("crecall") == 1 and count("leave") == 1, "farm magus 2: back to space after the crags, before the second summon")
+-- can't get to space: stops
+reset({ planet = true })
+B.command("space", "nowhere")
+B.command("spawn", "golden")
+run(60)
+ok(W.summons == 0 and LOG:find("Couldn't get to space (nowhere", 1, true) and not B.sbRunning(), "can't get to space: stops and says how to change it")
+B.command("space", "crecall;leave")
 
 -- Tapion: Hirudegarn after him, somewhere else
 reset()
@@ -422,6 +456,7 @@ run(60)
 ok(not B.sbRunning() and #sent == before, "boss stop: nothing more is sent")
 
 -- settings are saved
-ok(files["/home/BossHelpers.lua"].sbAttack == "de" and files["/home/BossHelpers.lua"].sbLoot[1] == "gemstone", "boss attack and boss loot are saved")
+ok(files["/home/BossHelpers.lua"].sbAttack == "de" and files["/home/BossHelpers.lua"].sbLoot[1] == "gemstone"
+   and files["/home/BossHelpers.lua"].sbSpace == "crecall;leave", "boss attack, boss loot and boss space are saved")
 
 print("BossHelpers space bosses: ALL PASSED")
