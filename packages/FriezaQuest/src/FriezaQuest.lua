@@ -1,4 +1,18 @@
 -- Frieza's Spaceship quest helper. Type `fq help` for commands.
+-- Is there a saved file? Mudlet has io.open and io.exists; the CKMud clients only io.exists
+local function fileExists(path)
+  if type(io) ~= "table" or type(path) ~= "string" then return false end
+  if type(io.exists) == "function" then
+    local ok, there = pcall(io.exists, path)
+    if ok and there then return true end
+  end
+  if type(io.open) == "function" then
+    local ok, h = pcall(io.open, path)
+    if ok and h then if type(h) == "userdata" or type(h) == "table" then pcall(function() h:close() end) end; return true end
+  end
+  return false
+end
+
 fq = fq or {}
 local FQ = fq
 
@@ -12,10 +26,7 @@ local function saveAttack()
 end
 do
   local t = {}
-  if type(table.load) == "function" and type(io) == "table" and io.open then
-    local h = io.open(ATTACK_FILE)
-    if h then h:close(); pcall(table.load, ATTACK_FILE, t) end
-  end
+  if type(table.load) == "function" and fileExists(ATTACK_FILE) then pcall(table.load, ATTACK_FILE, t) end
   if type(t.attack) == "string" and t.attack ~= "" then FQ.attack = t.attack end
 end
 FQ.passwords = { "dief", "epikoin", "kinitiras", "exousia" }  -- all four, the fallback if a hatch refuses

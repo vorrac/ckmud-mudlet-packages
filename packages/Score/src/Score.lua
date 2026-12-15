@@ -6,6 +6,20 @@
 -- The old CK Score package forced GMCP off on every connect ("Reconnecting to fix Mudlet Protocol
 -- Settings": GMCP, MSP and MSSP off, MNES on, then a reconnect). Its handlers can outlive an
 -- upgrade in Mudlet's memory, so drop them by name (nothing happens if they aren't there).
+-- Is there a saved file? Mudlet has io.open and io.exists; the CKMud clients only io.exists
+local function fileExists(path)
+  if type(io) ~= "table" or type(path) ~= "string" then return false end
+  if type(io.exists) == "function" then
+    local ok, there = pcall(io.exists, path)
+    if ok and there then return true end
+  end
+  if type(io.open) == "function" then
+    local ok, h = pcall(io.open, path)
+    if ok and h then if type(h) == "userdata" or type(h) == "table" then pcall(function() h:close() end) end; return true end
+  end
+  return false
+end
+
 if type(deleteNamedEventHandler) == "function" then
   pcall(deleteNamedEventHandler, "Score", "Enforce Protocols")
   pcall(deleteNamedEventHandler, "Score", "Enforce Protocols on Install")
@@ -41,7 +55,7 @@ local function migrate()
   if type(db) ~= "table" or type(db.create) ~= "function" then return end
   local dbFile = (type(getMudletHomeDir) == "function" and getMudletHomeDir() or ".") .. "/Database_score.db"
   local exists = type(io.exists) == "function" and io.exists(dbFile)
-  if not exists then local f = io.open(dbFile); if f then f:close(); exists = true end end
+  if not exists then exists = fileExists(dbFile) end
   if not exists then return end
   local ok, schema = pcall(db.create, db, "Score", {
     Toggles = { name = "", value = 0, _unique = { "name" }, _violations = "REPLACE" },
@@ -59,7 +73,7 @@ local function migrate()
 end
 
 local function load()
-  if type(table.load) == "function" and io.open(FILE) then
+  if type(table.load) == "function" and fileExists(FILE) then
     local t = {}
     pcall(table.load, FILE, t)
     if type(t.on) == "table" then take(t.on) end

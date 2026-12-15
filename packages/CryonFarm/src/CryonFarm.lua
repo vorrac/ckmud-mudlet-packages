@@ -11,6 +11,20 @@
 -- (`uptime`), so it's one run per respawn; with the BossHelpers package it says when the next one is.
 -- First it reads what you carry: no glacier glass, it buys one at SubZero Supplies; no syringe, it
 -- asks the Mad Scientist (`say trust`); one of General Celcius's justice weapons skips the samples.
+-- Is there a saved file? Mudlet has io.open and io.exists; the CKMud clients only io.exists
+local function fileExists(path)
+  if type(io) ~= "table" or type(path) ~= "string" then return false end
+  if type(io.exists) == "function" then
+    local ok, there = pcall(io.exists, path)
+    if ok and there then return true end
+  end
+  if type(io.open) == "function" then
+    local ok, h = pcall(io.open, path)
+    if ok and h then if type(h) == "userdata" or type(h) == "table" then pcall(function() h:close() end) end; return true end
+  end
+  return false
+end
+
 cryon = cryon or {}
 local C = cryon
 
@@ -24,10 +38,7 @@ local function saveAttack()
 end
 do
   local t = {}
-  if type(table.load) == "function" and type(io) == "table" and io.open then
-    local h = io.open(ATTACK_FILE)
-    if h then h:close(); pcall(table.load, ATTACK_FILE, t) end
-  end
+  if type(table.load) == "function" and fileExists(ATTACK_FILE) then pcall(table.load, ATTACK_FILE, t) end
   if type(t.attack) == "string" and t.attack ~= "" then C.attack = t.attack end
 end
 C.attack = C.attack:gsub("%s+f$", "")  -- an older setting carried the keyword: "fg f" -> "fg"

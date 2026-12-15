@@ -4,6 +4,20 @@
 -- wait for SSJ4 Goku and SSJ4 Vegeta to land, pursue and kill both, then kill Gogeta (SSJ to SSJ4)
 -- and go back to Kami. Bosses seen walking off are sensed; a rival that jumps
 -- you is fought first, then the round picks up where it was.
+-- Is there a saved file? Mudlet has io.open and io.exists; the CKMud clients only io.exists
+local function fileExists(path)
+  if type(io) ~= "table" or type(path) ~= "string" then return false end
+  if type(io.exists) == "function" then
+    local ok, there = pcall(io.exists, path)
+    if ok and there then return true end
+  end
+  if type(io.open) == "function" then
+    local ok, h = pcall(io.open, path)
+    if ok and h then if type(h) == "userdata" or type(h) == "table" then pcall(function() h:close() end) end; return true end
+  end
+  return false
+end
+
 gog = gog or {}
 local G = gog
 
@@ -17,10 +31,7 @@ local function saveAttack()
 end
 do
   local t = {}
-  if type(table.load) == "function" and type(io) == "table" and io.open then
-    local h = io.open(ATTACK_FILE)
-    if h then h:close(); pcall(table.load, ATTACK_FILE, t) end
-  end
+  if type(table.load) == "function" and fileExists(ATTACK_FILE) then pcall(table.load, ATTACK_FILE, t) end
   if type(t.attack) == "string" and t.attack ~= "" then G.attack = t.attack end
 end
 G.kamiWait   = G.kamiWait or 15   -- seconds for Kami to take the items after `say yes`

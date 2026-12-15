@@ -1,5 +1,19 @@
 -- Yamoshi spawn quest helper (Temple of the Ancient Saiyajins). Type `ys help` for commands.
 -- Every stage starts and ends at The Echoing Atrium (the Temple Guardian's altar).
+-- Is there a saved file? Mudlet has io.open and io.exists; the CKMud clients only io.exists
+local function fileExists(path)
+  if type(io) ~= "table" or type(path) ~= "string" then return false end
+  if type(io.exists) == "function" then
+    local ok, there = pcall(io.exists, path)
+    if ok and there then return true end
+  end
+  if type(io.open) == "function" then
+    local ok, h = pcall(io.open, path)
+    if ok and h then if type(h) == "userdata" or type(h) == "table" then pcall(function() h:close() end) end; return true end
+  end
+  return false
+end
+
 ys = ys or {}
 local YS = ys
 
@@ -14,7 +28,7 @@ local function settingsFile() return getMudletHomeDir and (getMudletHomeDir() ..
 if YS.fragments == nil then
   YS.fragments = true
   local f, saved = settingsFile(), {}
-  if f and table.load and io.open(f) then pcall(table.load, f, saved) end
+  if f and table.load and fileExists(f) then pcall(table.load, f, saved) end
   if saved.fragments ~= nil then YS.fragments = saved.fragments end
   if type(saved.attack) == "string" and saved.attack ~= "" then YS.attack = saved.attack end
 end

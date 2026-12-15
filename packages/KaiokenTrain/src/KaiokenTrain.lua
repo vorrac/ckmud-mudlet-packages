@@ -1,6 +1,20 @@
 -- kt: trains kaioken mastery to the top. Raises kaioken just above your mastery, sleeps when
 -- fatigued, wakes when rested and stops once kaioken is mastered. It never drinks.
 -- Stats (fatigue, ki, ...) come from the MSDP package; kaioken and mastery from the prompt.
+-- Is there a saved file? Mudlet has io.open and io.exists; the CKMud clients only io.exists
+local function fileExists(path)
+  if type(io) ~= "table" or type(path) ~= "string" then return false end
+  if type(io.exists) == "function" then
+    local ok, there = pcall(io.exists, path)
+    if ok and there then return true end
+  end
+  if type(io.open) == "function" then
+    local ok, h = pcall(io.open, path)
+    if ok and h then if type(h) == "userdata" or type(h) == "table" then pcall(function() h:close() end) end; return true end
+  end
+  return false
+end
+
 kt = kt or {}
 local K = kt
 
@@ -19,7 +33,7 @@ end
 
 local function load()
   local t = {}
-  if type(table.load) == "function" and io.open(FILE) then pcall(table.load, FILE, t) end
+  if type(table.load) == "function" and fileExists(FILE) then pcall(table.load, FILE, t) end
   if tonumber(t.room) then K.room = math.max(0, math.floor(tonumber(t.room))) end
   if type(t.back) == "string" and t.back ~= "" then K.back = t.back end
   if type(t.gumshoe) == "boolean" then K.gumshoe = t.gumshoe end

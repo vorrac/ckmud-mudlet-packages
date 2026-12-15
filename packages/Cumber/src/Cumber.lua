@@ -3,6 +3,20 @@
 -- inspects the cooling loop and vents the coupler, then solves the three load cards at the
 -- restraint workshop rig and hands the coupler back to Rusk (500,000 zenni and 40 tokens).
 -- `cumber fight` then fights Cumber's containment echo in Cumber's Confinement (25 billion base PL).
+-- Is there a saved file? Mudlet has io.open and io.exists; the CKMud clients only io.exists
+local function fileExists(path)
+  if type(io) ~= "table" or type(path) ~= "string" then return false end
+  if type(io.exists) == "function" then
+    local ok, there = pcall(io.exists, path)
+    if ok and there then return true end
+  end
+  if type(io.open) == "function" then
+    local ok, h = pcall(io.open, path)
+    if ok and h then if type(h) == "userdata" or type(h) == "table" then pcall(function() h:close() end) end; return true end
+  end
+  return false
+end
+
 cumber = cumber or {}
 local C = cumber
 
@@ -17,7 +31,7 @@ local function save()
 end
 do
   local t = {}
-  if type(table.load) == "function" and io.open(FILE) then pcall(table.load, FILE, t) end
+  if type(table.load) == "function" and fileExists(FILE) then pcall(table.load, FILE, t) end
   if t.attack then C.attack = t.attack end
   if t.travel then C.travel = t.travel end
 end

@@ -2,6 +2,20 @@
 -- Modes: fish | quest | both. In quest/both the deliveries (cook first, then Billy) preempt fishing
 -- and resting when their cooldown is up, and fishing resumes afterwards.
 -- Stats (fatigue, base PL, opponent) come from the MSDP package.
+-- Is there a saved file? Mudlet has io.open and io.exists; the CKMud clients only io.exists
+local function fileExists(path)
+  if type(io) ~= "table" or type(path) ~= "string" then return false end
+  if type(io.exists) == "function" then
+    local ok, there = pcall(io.exists, path)
+    if ok and there then return true end
+  end
+  if type(io.open) == "function" then
+    local ok, h = pcall(io.open, path)
+    if ok and h then if type(h) == "userdata" or type(h) == "table" then pcall(function() h:close() end) end; return true end
+  end
+  return false
+end
+
 chores = chores or {}
 local C = chores
 
@@ -73,7 +87,7 @@ local function migrate()
   -- only if 2.x left a database (Mudlet keeps it as Database_chores.db): don't create an empty one
   local dbFile = (type(getMudletHomeDir) == "function" and getMudletHomeDir() or ".") .. "/Database_chores.db"
   local exists = type(io.exists) == "function" and io.exists(dbFile)
-  if not exists then local f = io.open(dbFile); if f then f:close(); exists = true end end
+  if not exists then exists = fileExists(dbFile) end
   if not exists then return end
   local ok, schema = pcall(db.create, db, "Chores", {
     Toggles = { name = "", value = 0, _unique = { "name" }, _violations = "REPLACE" },
@@ -98,7 +112,7 @@ end
 
 local function load()
   local t = {}
-  if type(table.load) == "function" and io.open(FILE) then
+  if type(table.load) == "function" and fileExists(FILE) then
     pcall(table.load, FILE, t)
     take(t)
   else

@@ -1,6 +1,6 @@
 {
   "name": "NagaMarsh",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "title": "Naga Marsh seals and Ultimate Omega Porunga",
   "description": "Does the Naga Marsh on Namek: Elder Moru's five seals (Caretaker Pell's 100 marshlings, Watcher Kalo's escort through the maze, Archivist Torin's Ritual Tablet, sitting with Seer Naava, Hunter Rek's crest), the five seal bosses, the Dragon Ascension Relic, Drakkorym on the altar, then hunts and fights Ultimate Omega Porunga (or `naga farm`: stop at the relic). Next time only the bosses, the relic, the altar and Porunga are left. Needs MSDP (the CKMud clients have it; in Mudlet, the MSDP package or MSDP on). Type `naga help`.",
   "author": "Vorrac",

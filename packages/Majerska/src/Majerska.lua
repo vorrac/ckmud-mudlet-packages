@@ -2,6 +2,20 @@
 -- recall, Zeno Button, s, s, the Earth vortex; fly to the Canopy (number read from `survey`), enter,
 -- `where` for the boss list, then pursue and kill each boss, weakest first. Rivals are fought off.
 -- `maj witch` instead summons Dark Witch Majerska with the Cursed Effigy and kills her.
+-- Is there a saved file? Mudlet has io.open and io.exists; the CKMud clients only io.exists
+local function fileExists(path)
+  if type(io) ~= "table" or type(path) ~= "string" then return false end
+  if type(io.exists) == "function" then
+    local ok, there = pcall(io.exists, path)
+    if ok and there then return true end
+  end
+  if type(io.open) == "function" then
+    local ok, h = pcall(io.open, path)
+    if ok and h then if type(h) == "userdata" or type(h) == "table" then pcall(function() h:close() end) end; return true end
+  end
+  return false
+end
+
 maj = maj or {}
 local J = maj
 
@@ -14,10 +28,7 @@ local function saveAttack()
 end
 do
   local t = {}
-  if type(table.load) == "function" and type(io) == "table" and io.open then
-    local h = io.open(ATTACK_FILE)
-    if h then h:close(); pcall(table.load, ATTACK_FILE, t) end
-  end
+  if type(table.load) == "function" and fileExists(ATTACK_FILE) then pcall(table.load, ATTACK_FILE, t) end
   if type(t.attack) == "string" and t.attack ~= "" then J.attack = t.attack end
 end
 J.fightWait = J.fightWait or 300 -- seconds a boss may take to die before it's tried again

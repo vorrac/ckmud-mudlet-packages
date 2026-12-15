@@ -19,9 +19,23 @@
 -- commands and the walks. The room numbers come from MSDP, so the walks always know where you are:
 -- the MSDP package when it's installed, otherwise the client's own `msdp` table and `msdp.ROOM_VNUM`
 -- events (Mudlet without the package, and the CKMud clients, which have no MSDP package).
+-- Is there a saved file? Mudlet has io.open and io.exists; the CKMud clients only io.exists
+local function fileExists(path)
+  if type(io) ~= "table" or type(path) ~= "string" then return false end
+  if type(io.exists) == "function" then
+    local ok, there = pcall(io.exists, path)
+    if ok and there then return true end
+  end
+  if type(io.open) == "function" then
+    local ok, h = pcall(io.open, path)
+    if ok and h then if type(h) == "userdata" or type(h) == "table" then pcall(function() h:close() end) end; return true end
+  end
+  return false
+end
+
 naga = naga or {}
 local N = naga
-N.VERSION = "1.2.0"
+N.VERSION = "1.2.1"
 
 N.attack = N.attack or "kill"     -- starts each fight: `<attack> <keyword>`
 N.area   = N.area or nil        -- optional area attack for the marshlings (two or more in a room)
@@ -37,7 +51,7 @@ local function save()
 end
 do
   local t = {}
-  if type(table.load) == "function" and io.open(FILE) then pcall(table.load, FILE, t) end
+  if type(table.load) == "function" and fileExists(FILE) then pcall(table.load, FILE, t) end
   if t.attack then N.attack = t.attack end
   if t.area then N.area = t.area end
   if type(t.progress) == "table" then N.progress = t.progress end
