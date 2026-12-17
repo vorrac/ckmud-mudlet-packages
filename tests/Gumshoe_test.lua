@@ -749,6 +749,24 @@ G.statements[11]["Gohan"].with = { "Yajirobe" }
 r = G.solve()
 ok(not r.sure, "only one backs Tien and his misses may be planted: not sure")
 
+-- Hard murder from a real run (Christmas, 10 December): the robot DJ smashed in the Conservatory with the
+-- Hoi Poi Hornets, kept there. At eleven Mr. Satan says the Kitchen "with Oolong and Launch", who don't name
+-- him (unbacked, rank 2.5, not a proven lie), and he's the only suspect who was in the Conservatory before
+-- (at ten, with Krillin and Dende, both witnesses): sure, as the sabotage rule already had it.
+G.newCase(); G.room = nil
+RUN = {}
+for l in io.lines("tests/fixtures/gumshoe-hard-nobody-saw.log") do RUN[#RUN + 1] = l end
+feed(RUN)
+r = G.solve()
+ok(r.line == "accuse satan with hornets at eleven", "real Hard murder: " .. tostring(r.line))
+ok(r.sure, "the one nobody saw, and the only one in the weapon's room before: sure")
+G.statements[10]["Gohan"] = { room = "Conservatory", with = {} }
+r = G.solve()
+ok(r.sure, "Gohan in the Conservatory too, but Oolong and Launch both put him in the Kitchen at eleven: still sure")
+G.statements[11]["Launch"].with = { "Oolong" }
+r = G.solve()
+ok(not r.sure, "Gohan in the Conservatory before, and only Oolong backs him at eleven: not sure")
+
 -- Hard case from a real run (Vorricer, 12 December): Trunks' stand-in smashed in the Study at midnight with
 -- the Capsule Taser. At midnight Yamcha and Mai both lied (the door log is one short in the rooms they
 -- claimed and nobody there names them), but Android 18, a witness, was in the Grand Hall "with Mai and

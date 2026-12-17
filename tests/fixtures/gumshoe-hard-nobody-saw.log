@@ -1,0 +1,226 @@
+Tonight is the Christmas party.
+Difficulty: Hard. One more guest lies, the lab analyzer is off, and Garter's door log has a second 
+broken sensor. Half again the pay, and a Good or Perfect solve earns a stronger boost.
+The case: the lights went out, and the robot DJ was found in pieces in the Conservatory.
+Inspect the remains in the Conservatory for the damage. The power failed when it happened: inspect 
+breaker in the Robot Charging Bay. The house is still dark for you; reset breaker there brings the 
+lights back.
+You have one hour before the case closes itself. Leaving the house or quitting closes it too.
+Twelve people were at the party: Oolong, Launch, Yajirobe, Emperor Pilaf, Mai, Mr. Satan, Tien, 
+Gohan, Krillin, Android 18, Dende and Mr. Popo.
+The house clock chimed four times that night, at nine, ten, eleven and midnight. Every story is told
+by those times.
+Six presents sit under the tree in the Grand Hall. One of them is not a present. Unwrap them one at 
+a time.
+Where to start:
+ 1. Read your tablet: notebook. It lists every lead and where to go next.
+ 2. inspect remains at the scene for the injury; inspect breaker in the Robot Charging Bay for the 
+time.
+ 3. Walk the house: question <guest> wherever they stand, search every room. You see only the guests
+at your own party; what they tell you is about your case only.
+ 4. At four findings (your notebook counts them), name who did it, with which weapon, at what time: 
+accuse <suspect> with <weapon> at <time>, anywhere in the house, then accuse yes. accuse alone shows
+the words.
+Lost? notebook brief shows this again and notebook commands lists every command. say abandon to Jaco
+drops the case: no reward, and a twenty minute wait.
+Old Garden Gate
+
+========================================
+THE GUESTS, AS ANYONE CAN SEE THEM
+========================================
+  Guest          Ki      Tread Hair
+  Oolong         quiet   light not dark
+  Launch         quiet   heavy not dark
+  Yajirobe       flaring heavy dark
+  Emperor Pilaf  quiet   light not dark
+  Mai            quiet   light dark
+  Mr. Satan      quiet   heavy dark
+  Tien           flaring heavy not dark
+  Gohan          flaring heavy dark
+Cake: only Mrs. Briefs' stand-in knows. plate <suspect> in the Kitchen, once per case.
+Witnesses: Krillin, Android 18, Dende and Mr. Popo. Never the culprit, never liars.
+Match these against your evidence: notebook lists what you found.
+========================================
+
+========================================
+GALACTIC PATROL, PARTY INCIDENT REPORT
+Case: the robot DJ smashed, Conservatory
+Difficulty: Hard, one more liar, no lab analyzer, a second broken sensor
+Wrong accusations: 0 of 3. notebook commands lists every command.
+========================================
+Season: Christmas.
+Leads:
+ [x] 1. When: between eleven and midnight; the party log says the alarm was up by midnight.
+ [x] 2. Weapon: the Hoi Poi Hornets, kept in the Conservatory. notebook <time> shows who claimed the
+Conservatory before the attack.
+ [x] 3. Physical evidence: 6 of 6 found. search the rooms; the lab analyzer is off on a Hard case. 
+notebook guests shows who looks like what.
+      #1 [unverified] a tuft of something that is not dark hair
+      #2 [unverified] a fork with a smear of birthday frosting
+      #3 [unverified] a patch of air so still your ki sense slides off it
+      #4 [unverified] deep footprints pressed into the carpet pile
+      #5 [unverified] a single dark hair caught on a splinter
+      #6 [unverified] fresh scorch marks, the wallpaper still smoking
+      The gift tag: from someone with dark hair.
+      Searched: every open room.
+ [x] 4. Statements: 12 of 12. question <guest> where they stand; notebook <time> compares them, and 
+read log <time> in the Inner Hall counts heads. Find the one nobody saw.
+ [x] 5. Secrets: Oolong (confronted), a phrase on the back; Yajirobe (confronted); Mr. Satan 
+(confronted); Gohan (confronted)
+      Scribbled on the back: "chop chop".
+ [x] 6. Sealed rooms: the lab open; the Gravity Chamber open; Bulma's Suite open.
+ [ ] 7. Accuse: 14 of 4 findings. Anywhere in the house: accuse <suspect> with <weapon> at <time>, 
+then accuse yes. accuse alone shows the words.
+Weapons: Gravity Gauntlet, Battle Jacket Mk.0, Lights Out Capsule, Dream Ray, Hoi Poi Hornets, 
+Capsule Taser.
+Times: nine, ten, eleven, midnight (or 9 to 12).
+========================================
+
+========================================
+GALACTIC PATROL, PARTY INCIDENT REPORT
+Case: the robot DJ smashed, Conservatory
+Difficulty: Hard, one more liar, no lab analyzer, a second broken sensor
+Wrong accusations: 0 of 3. notebook commands lists every command.
+========================================
+Season: Christmas.
+Leads:
+ [x] 1. When: between eleven and midnight; the party log says the alarm was up by midnight.
+ [x] 2. Weapon: the Hoi Poi Hornets, kept in the Conservatory. notebook <time> shows who claimed the
+Conservatory before the attack.
+ [x] 3. Physical evidence: 6 of 6 found. search the rooms; the lab analyzer is off on a Hard case. 
+notebook guests shows who looks like what.
+      #1 [unverified] a tuft of something that is not dark hair
+      #2 [unverified] a fork with a smear of birthday frosting
+      #3 [unverified] a patch of air so still your ki sense slides off it
+      #4 [unverified] deep footprints pressed into the carpet pile
+      #5 [unverified] a single dark hair caught on a splinter
+      #6 [unverified] fresh scorch marks, the wallpaper still smoking
+      The gift tag: from someone with dark hair.
+      Searched: every open room.
+ [x] 4. Statements: 12 of 12. question <guest> where they stand; notebook <time> compares them, and 
+read log <time> in the Inner Hall counts heads. Find the one nobody saw.
+ [x] 5. Secrets: Oolong (confronted), a phrase on the back; Yajirobe (confronted); Mr. Satan 
+(confronted); Gohan (confronted)
+      Scribbled on the back: "chop chop".
+ [x] 6. Sealed rooms: the lab open; the Gravity Chamber open; Bulma's Suite open.
+ [ ] 7. Accuse: 14 of 4 findings. Anywhere in the house: accuse <suspect> with <weapon> at <time>, 
+then accuse yes. accuse alone shows the words.
+Weapons: Gravity Gauntlet, Battle Jacket Mk.0, Lights Out Capsule, Dream Ray, Hoi Poi Hornets, 
+Capsule Taser.
+Times: nine, ten, eleven, midnight (or 9 to 12).
+========================================
+
+========================================
+STATEMENTS ABOUT NINE
+========================================
+Grand Hall, 3 say so:
+   Mr. Satan, with Android 18 and Dende.
+   Android 18, with Mr. Satan and Dende.
+   Dende, with Mr. Satan and Android 18.
+Family Lounge, 3 say so:
+   Mai, with Krillin and Mr. Popo.
+   Krillin, with Mai and Mr. Popo.
+   Mr. Popo, with Mai and Krillin.
+Robot Workshop, 3 say so:
+   Oolong, with Emperor Pilaf and Gohan (first said the Family Lounge).
+   Emperor Pilaf, with Oolong and Gohan.
+   Gohan, with Oolong and Emperor Pilaf.
+Menagerie Yard, 3 say so:
+   Launch, with Yajirobe and Tien.
+   Yajirobe, with Launch and Tien.
+   Tien, with Launch and Yajirobe.
+========================================
+
+========================================
+STATEMENTS ABOUT TEN
+========================================
+Dining Room, 3 say so:
+   Mai, with Android 18 and Mr. Popo.
+   Android 18, with Mai and Mr. Popo.
+   Mr. Popo, with Mai and Android 18.
+Study, 3 say so:
+   Oolong, with Yajirobe and Tien.
+   Yajirobe, with Oolong and Tien.
+   Tien, with Oolong and Yajirobe.
+Robot Workshop, 3 say so:
+   Launch, with Emperor Pilaf and Gohan.
+   Emperor Pilaf, with Launch and Gohan.
+   Gohan, with Launch and Emperor Pilaf.
+Conservatory, 3 say so:
+   Mr. Satan, with Krillin and Dende.
+   Krillin, with Mr. Satan and Dende.
+   Dende, with Mr. Satan and Krillin.
+========================================
+
+========================================
+STATEMENTS ABOUT ELEVEN (in the window)
+========================================
+Family Lounge, 3 say so:
+   Tien, with Krillin and Android 18.
+   Krillin, with Tien and Android 18.
+   Android 18, with Tien and Krillin.
+Kitchen, 4 say so:
+   Oolong, with Launch and Gohan.
+   Launch, with Oolong and Gohan.
+   Mr. Satan, with Oolong and Launch (first said the Study).
+   Gohan, with Oolong and Launch (first said the Family Lounge).
+Study, 3 say so:
+   Yajirobe, with Emperor Pilaf and Mai (first said the Kitchen).
+   Emperor Pilaf, with Yajirobe and Mai.
+   Mai, with Yajirobe and Emperor Pilaf.
+Robot Workshop, 2 say so:
+   Dende, with Mr. Popo.
+   Mr. Popo, with Dende.
+========================================
+
+========================================
+STATEMENTS ABOUT MIDNIGHT (in the window)
+========================================
+Grand Hall, 2 say so:
+   Launch, with Krillin.
+   Krillin, with Launch.
+Dining Room, 2 say so:
+   Yajirobe, with Mr. Satan.
+   Mr. Satan, with Yajirobe.
+Kitchen, 2 say so:
+   Gohan, with Android 18.
+   Android 18, with Gohan.
+Robot Workshop, 2 say so:
+   Emperor Pilaf, with Tien.
+   Tien, with Emperor Pilaf.
+Menagerie Yard, 2 say so:
+   Oolong, with Mr. Popo.
+   Mr. Popo, with Oolong.
+Conservatory, 2 say so:
+   Mai, with Dende.
+   Dende, with Mai.
+========================================
+
+========================================
+THE GUESTS, AS ANYONE CAN SEE THEM
+========================================
+  Guest          Ki      Tread Hair
+  Oolong         quiet   light not dark
+  Launch         quiet   heavy not dark
+  Yajirobe       flaring heavy dark
+  Emperor Pilaf  quiet   light not dark
+  Mai            quiet   light dark
+  Mr. Satan      quiet   heavy dark
+  Tien           flaring heavy not dark
+  Gohan          flaring heavy dark
+Cake: only Mrs. Briefs' stand-in knows. plate <suspect> in the Kitchen, once per case.
+Witnesses: Krillin, Android 18, Dende and Mr. Popo. Never the culprit, never liars.
+Match these against your evidence: notebook lists what you found.
+========================================
+
+Accuse in one line, anywhere in the house:
+  accuse <suspect> with <weapon> at <time>
+Suspects: oolong launch yajirobe pilaf
+          mai satan tien gohan
+Weapons:  gauntlet jacket lights
+          dream hornets taser
+Times:    nine ten eleven midnight (or 9 to 12)
+Example:  accuse launch with dream at ten
+Short:    accuse launch dream 10
+Then accuse yes makes the arrest.
+Findings: 14 of 4. Three wrong and the case goes cold.

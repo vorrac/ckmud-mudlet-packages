@@ -1259,8 +1259,9 @@ function G.solve()
       row.stash = n
       row.score = row.score + (n == 1 and 5 or (n == 0 and -5 or 0))
     end
-    -- sabotage: whoever rigged it took the weapon from its room earlier in the night
-    local wroom = G.case.kind == "sabotage" and #G.weaponCands == 1 and G.weaponCands[1].room
+    -- sabotage: whoever rigged it took the weapon from its room earlier in the night. A murder too:
+    -- the weapon lead says "notebook <time> shows who claimed the <room> before the attack"
+    local wroom = (G.case.kind == "sabotage" or G.case.kind == "murder") and #G.weaponCands == 1 and G.weaponCands[1].room
     if wroom and row.time then
       row.tookWeapon = G.tookWeapon(s, row.time, wroom)
       row.score = row.score + (row.tookWeapon and 30 or 0)
@@ -1273,7 +1274,8 @@ function G.solve()
   if not top then return r end
   r.suspect, r.time = top.name, top.time
   r.sure = #top.misses == 0 and top.rank == 3 and (not rows[2] or rows[2].rank < 3)
-  -- sabotage: only someone who was in the weapon's room earlier could have rigged it. When the top
+  -- sabotage (or a murder with the weapon's room known): only someone who was in the weapon's room
+  -- earlier could have rigged or taken it. When the top
   -- one took it, fits every clue and nobody backs their story, and everyone else who took it was
   -- seen elsewhere or doesn't fit a verified clue, that's the answer
   if not r.sure and top.tookWeapon and #top.misses == 0 and top.rank >= 2.5 then
