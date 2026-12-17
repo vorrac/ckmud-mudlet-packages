@@ -35,7 +35,7 @@ end
 
 naga = naga or {}
 local N = naga
-N.VERSION = "1.2.1"
+N.VERSION = "1.2.2"
 
 N.attack = N.attack or "kill"     -- starts each fight: `<attack> <keyword>`
 N.area   = N.area or nil        -- optional area attack for the marshlings (two or more in a room)

@@ -48,7 +48,7 @@ After every kill it picks up the loot right there (`get all`, see `boss loot`), 
 
 While a run is going, Gumshoe's repeat (`gum set repeat on`) waits: when its next case is due it holds until the run ends, then goes to Jaco (Gumshoe 1.19.6 or later keeps repeat on however long that takes).
 
-When the run ends (done, `boss stop`, or something went wrong) it lists everything it picked up over all the runs, one line per item with how many: the Legendary and Celestial versions of an item are their own lines.
+When the run ends (done, `boss stop`, or something went wrong) it lists everything it picked up over all the runs, under the boss that dropped it, one line per item with how many: the Legendary and Celestial versions of an item are their own lines. In Mudlet each item keeps the game's colours; on the CKMud clients the names are plain (the clients can't read a line's colours).
 
 **Bosses pursue can't sense** (Dream Devourer: `where` shows *Lavos the Dream Devourer - The dark expanse of space*, but `p lavos` says *You sense no ki.*): it walks the space map to the 👹 the way `boss find` does, sweeping the map when none is in sight, and fights it once it's there. Dream Devourer goes straight to the map; any other boss falls back to it when every pursue keyword fails. Be in space when you start (the map that gets swept is the one you're on). What follows each boss, from the logs:
 

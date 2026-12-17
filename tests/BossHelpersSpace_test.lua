@@ -6,6 +6,7 @@ local sent = {}
 local respond
 function getEpoch() return now end
 function cecho(s) LOG = (LOG or "") .. s end
+function decho(s) LOG = (LOG or "") .. s end
 function send(c) sent[#sent + 1] = c; if respond then respond(c) end end
 function alert() end
 function deleteLine() end
@@ -97,6 +98,10 @@ local function dies(i)
   W.kills[#W.kills + 1] = m.name
   if m.last then say(m.last) end
   say(m.name .. " is dead!  R.I.P.")
+  for _, item in ipairs(W.drops and W.drops[m.name] or {}) do
+    say(m.name .. " drops " .. item .. ".")
+    W.floor = W.floor or {}; W.floor[#W.floor + 1] = item
+  end
   if m.onDeath then m.onDeath() end
 end
 
@@ -302,7 +307,11 @@ respond = function(c)
   if c:match("^get ") then
     W.gets = W.gets or {}
     W.gets[#W.gets + 1] = (W.where or "here") .. ":" .. c
-    if W.getLines then for _, l in ipairs(W.getLines) do say(l) end return end
+    if W.drops then
+      for _, item in ipairs(W.floor or {}) do say("You get " .. item .. ".") end
+      W.floor = {}
+      return
+    end
     return say("You get a Celestial Diamond Gemstone.")
   end
 end
@@ -400,19 +409,42 @@ for i, c in ipairs(sent) do if c == "de 17" or c == "kill 17" then lastKill = i 
 for i, c in ipairs(sent) do if i > lastKill and c:match("^get ") then gotAfter = true end end
 ok(gotAfter and not B.sbRunning(), "and his drops picked up after")
 
--- the end of a run lists what was picked up; Legendary and Celestial versions are their own lines
-reset()
-W.getLines = { "You get Perfect Energy Core.", "You get Perfect Energy Core (Legendary).", "You get a Celestial Diamond Gemstone.",
-  "You get Black and Gold Reinforced Talons (Celestial).", "You get Black and Gold Reinforced Talons." }
+-- the end of a run lists what was picked up, by the boss that dropped it; Legendary and Celestial
+-- versions are their own lines; "Super 17 drops his weight onto his back foot" is a move, not loot
+reset({ chain = { seventeen = true } })
+W.drops = {
+  ["Golden Cell"] = { "Perfect Energy Core", "Perfect Energy Core (Legendary)", "a Celestial Diamond Gemstone",
+    "Black and Gold Reinforced Talons (Celestial)", "Black and Gold Reinforced Talons" },
+  ["Super 17"] = { "Super 17's Combat Gauntlets [Set]", "a red Z orb", "a Celestial Diamond Gemstone" },
+}
+say("Super 17 drops his weight onto his back foot and lifts one knee.")
 B.command("farm", "golden 2")
-run(600)
-local tail = (LOG:match("Loot from.*$") or ""):gsub("<%w+>", "")
-ok(not B.sbRunning() and tail:find("Loot from 2 runs (10 items):", 1, true)
+run(900)
+local tail = (LOG:match("Loot from.*$") or ""):gsub("<[%d,:]*>", ""):gsub("<r>", "")
+local gc, s17 = tail:find("  Golden Cell:\n", 1, true), tail:find("  Super 17:\n", 1, true)
+ok(not B.sbRunning() and tail:find("Loot from 2 runs (16 items):", 1, true) and gc and s17 and gc < s17
    and tail:find("2x Perfect Energy Core\n", 1, true) and tail:find("2x Perfect Energy Core (Legendary)", 1, true)
-   and tail:find("2x Celestial Diamond Gemstone", 1, true)
-   and tail:find("2x Black and Gold Reinforced Talons\n", 1, true) and tail:find("2x Black and Gold Reinforced Talons (Celestial)", 1, true),
-   "loot summary after 2 runs, Legendary/Celestial apart:\n" .. tail:gsub("<%w+>", ""))
+   and tail:find("2x Black and Gold Reinforced Talons\n", 1, true) and tail:find("2x Black and Gold Reinforced Talons (Celestial)", 1, true)
+   and tail:find("2x Super 17's Combat Gauntlets [Set]", 1, true) and tail:find("2x red Z orb", 1, true)
+   and not tail:find("Other", 1, true) and not tail:find("weight", 1, true),
+   "loot summary by boss, Legendary/Celestial apart:\n" .. tail)
+local _, gems = tail:gsub("2x Celestial Diamond Gemstone", "")
+ok(gems == 2, "the gemstone under each boss that dropped it")
 ok(LOG:find("Done", 1, true) < LOG:find("Loot from", 1, true), "the summary comes after Done")
+-- in Mudlet the item keeps the game's colours (copy2decho of the "You get" line), "a" dropped
+do
+  local runL = { loot = {} }
+  color_table = { white = { 255, 255, 255 } }
+  copy2decho = function(s) return s == "a Celestial Diamond Gemstone" and "<255,215,0:0,0,0>a Celestial Diamond Gemstone<r>" or "" end
+  deselect = function() end
+  B.sbLootLine(runL, "Golden Cell is dead!  R.I.P.")
+  B.sbLootLine(runL, "Golden Cell drops a Celestial Diamond Gemstone.")
+  B.sbLootLine(runL, "You get a Celestial Diamond Gemstone.")
+  LOG = ""
+  B.sbLootSummary(runL.loot, 1)
+  ok(LOG:find("1x <r><255,215,0:0,0,0>Celestial Diamond Gemstone<r>", 1, true), "Mudlet: the item in the game's colour: " .. LOG)
+  color_table, copy2decho, deselect = nil, nil, nil
+end
 
 -- Gumshoe's repeat waits for a boss run: held when it's about to start a case, released at the end
 reset()

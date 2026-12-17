@@ -673,20 +673,59 @@ end
 
 -- What the run picked up: "You get Perfect Energy Core (Legendary)." Each name as the game says it,
 -- so the Legendary and Celestial versions are their own lines; "a"/"an" in front doesn't count.
+-- Who dropped it: "Golden Cell drops Perfect Energy Core (Legendary)." right after "Golden Cell is
+-- dead!" (only then: "Super 17 drops his weight onto his back foot" is a move, not loot).
 function BT.sbLootItem(l)
   local item = l:match("^You get (.-)%.$")
   if not item or item == "" then return nil end
-  return (item:gsub("^[Aa]n? ", ""))
+  return (item:gsub("^[Aa]n? ", "")), item
 end
+local function noArticle(s) return (s:gsub("^[Aa]n? ", "")) end
+-- the item with the game's colours, as decho tags (Mudlet only: copy2decho reads the current line)
+local function itemColors(raw)
+  if type(copy2decho) ~= "function" or type(rawget(_G, "color_table")) ~= "table" then return nil end
+  local okc, d = pcall(copy2decho, raw)
+  if type(deselect) == "function" then pcall(deselect) end
+  if okc and type(d) == "string" and d ~= "" then return (d:gsub("^(<[^<>]*>)[Aa]n? ", "%1"):gsub("^[Aa]n? ", "")) end
+end
+function BT.sbLootLine(run, l)
+  local loot = run.loot
+  if not loot then return end
+  local who = l:match("^(.-) is dead!  R%.I%.P%.")
+  if who then run.lastDead = noArticle(who); return end
+  local boss, dropped = l:match("^(.-) drops (.-)%.$")
+  if boss and run.lastDead and noArticle(boss) == run.lastDead then
+    local item = noArticle(dropped)
+    run.drops = run.drops or {}
+    run.drops[item] = run.drops[item] or {}
+    table.insert(run.drops[item], run.lastDead)
+    return
+  end
+  local item, raw = BT.sbLootItem(l)
+  if not item then return end
+  local from = run.drops and run.drops[item] and table.remove(run.drops[item], 1) or "Other"
+  if not loot[from] then loot[from] = {}; loot.order = loot.order or {}; table.insert(loot.order, from) end
+  local e = loot[from][item]
+  if not e then e = { n = 0 }; loot[from][item] = e end
+  e.n = e.n + 1
+  e.color = e.color or itemColors(raw)
+end
+local function decho_(s) if type(decho) == "function" then decho(s) else cecho((s:gsub("<[%d,:]*>", ""):gsub("<r>", ""))) end end
 function BT.sbLootSummary(loot, runs)
-  local names = {}
-  for name in pairs(loot or {}) do names[#names + 1] = name end
-  if #names == 0 then return end
-  table.sort(names, function(a, b) local la, lb = lower(a), lower(b); if la ~= lb then return la < lb end return a < b end)
+  if not loot or not loot.order or #loot.order == 0 then return end
   local total = 0
-  for _, n in ipairs(names) do total = total + loot[n] end
+  for _, from in ipairs(loot.order) do for _, e in pairs(loot[from]) do total = total + e.n end end
   info("cyan", "Loot from " .. ((runs or 0) > 1 and (runs .. " runs") or "this run") .. " (" .. total .. " item" .. (total == 1 and "" or "s") .. "):")
-  for _, n in ipairs(names) do cecho(("  <white>%3dx <grey>%s\n"):format(loot[n], n)) end
+  for _, from in ipairs(loot.order) do
+    decho_("<0,255,255>  " .. from .. ":<r>\n")
+    local names = {}
+    for name in pairs(loot[from]) do names[#names + 1] = name end
+    table.sort(names, function(a, b) local la, lb = lower(a), lower(b); if la ~= lb then return la < lb end return a < b end)
+    for _, n in ipairs(names) do
+      local e = loot[from][n]
+      decho_(("<255,255,255>    %3dx <r>%s<r>\n"):format(e.n, e.color or ("<190,190,190>" .. n)))
+    end
+  end
 end
 -- Gumshoe's repeat waits while a boss run is going: when it's about to open a case it raises
 -- gumshoe.repeat.starting, and gum.hold keeps it waiting until gum.release (when the run ends)
@@ -1106,8 +1145,7 @@ function BT.sbLine(l)
       info("green", dead .. " is dead (" .. sb.kills .. " this run)")
     end
   end
-  local item = sb.loot and BT.sbLootItem(l)
-  if item then sb.loot[item] = (sb.loot[item] or 0) + 1 end
+  BT.sbLootLine(sb, l)
   -- who is fighting us right now, from the prompt ("[Target: Super 17] [Rage: 48%]") and the round
   -- summary (" Super 17 -> You: 9 hits"): a look in a busy fight can come back too late to count
   if sb.started then

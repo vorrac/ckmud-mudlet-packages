@@ -53,6 +53,7 @@ local function env(mudlet)
   e.killTrigger = function(i) local had = triggers[i] ~= nil; triggers[i] = nil; return had end
   e.killAlias = function(i) local had = aliases[i] ~= nil; aliases[i] = nil; return had end
   if mudlet then   -- Mudlet: real os and io, regex aliases, no mud table
+    e.color_table = { white = { 255, 255, 255 } }   -- Mudlet always has it (the clients don't)
     e.mud = nil
     e.getMudletVersion = function() return 4, 19, 1 end
     e.os = { time = function() return now end, date = function() return '12:00' end, remove = function() end }
@@ -142,7 +143,7 @@ check('gum set auto off moves the dashboard switch too', E.gum.auto == false and
 input('gum set auto on'); output()
 input('gum set nonsense'); local ns = output()
 check('gum set with an unknown setting says so', ns:find('No setting') ~= nil, ns)
-check('no colour names the client lacks', not h:find('<cyan>') and not h:find('<grey>') and h:find('<sky_blue>') ~= nil, h)
+check('no Mudlet colour tags on the client: ANSI colours (CKMud colours script)', not h:find('<cyan>') and not h:find('<grey>') and not h:find('<white>') and h:find('\27[38;2;', 1, true) ~= nil, h)
 input('gum status'); check('gum status works', output():find('gum status') ~= nil)
 input('gum bogus'); check('unknown command message', output():find("Unknown command 'bogus'") ~= nil)
 input('gumshoe'); check('other words starting with gum go to the game', sent[#sent] == 'gumshoe')

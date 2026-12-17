@@ -1,6 +1,6 @@
 {
   "name": "Majerska",
-  "version": "1.3.2",
+  "version": "1.3.3",
   "title": "Majerska's Cursed Canopy boss clearer",
   "description": "Travels to Majerska's Cursed Canopy on Earth (recall, Zeno Button, vortex, survey), reads `where` and kills every boss, weakest first, fighting off rivals. `maj witch` summons and kills Dark Witch Majerska. Type `maj help`.",
   "author": "Vorrac",
