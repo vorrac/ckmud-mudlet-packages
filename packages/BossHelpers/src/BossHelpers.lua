@@ -671,13 +671,50 @@ local function sbAfter(key, secs, fn)
   sb.timers[key] = tempTimer(secs, function() if sb then sb.timers[key] = nil; fn() end end)
 end
 
+-- What the run picked up: "You get Perfect Energy Core (Legendary)." Each name as the game says it,
+-- so the Legendary and Celestial versions are their own lines; "a"/"an" in front doesn't count.
+function BT.sbLootItem(l)
+  local item = l:match("^You get (.-)%.$")
+  if not item or item == "" then return nil end
+  return (item:gsub("^[Aa]n? ", ""))
+end
+function BT.sbLootSummary(loot, runs)
+  local names = {}
+  for name in pairs(loot or {}) do names[#names + 1] = name end
+  if #names == 0 then return end
+  table.sort(names, function(a, b) local la, lb = lower(a), lower(b); if la ~= lb then return la < lb end return a < b end)
+  local total = 0
+  for _, n in ipairs(names) do total = total + loot[n] end
+  info("cyan", "Loot from " .. ((runs or 0) > 1 and (runs .. " runs") or "this run") .. " (" .. total .. " item" .. (total == 1 and "" or "s") .. "):")
+  for _, n in ipairs(names) do cecho(("  <white>%3dx <grey>%s\n"):format(loot[n], n)) end
+end
+-- Gumshoe's repeat waits while a boss run is going: when it's about to open a case it raises
+-- gumshoe.repeat.starting, and gum.hold keeps it waiting until gum.release (when the run ends)
+BT.GUM_HOLD = 6 * 3600
+function BT.onGumshoeStarting()
+  local g = rawget(_G, "gum")
+  if not (sb and type(g) == "table" and type(g.hold) == "function") then return end
+  pcall(g.hold, "BossHelpers", BT.GUM_HOLD)
+  BT.gumHeld = true
+end
+local function releaseGum()
+  if not BT.gumHeld then return end
+  BT.gumHeld = false
+  local g = rawget(_G, "gum")
+  if type(g) == "table" and type(g.release) == "function" then pcall(g.release, "BossHelpers") end
+end
+if type(registerNamedEventHandler) == "function" then
+  registerNamedEventHandler("BossHelpers", "BH:GumshoeStarting", "gumshoe.repeat.starting", function() BT.onGumshoeStarting() end)
+end
 function BT.sbStop(color, msg)
   if not sb then return end
   sbClear()
   local run = sb
   sb = nil
+  releaseGum()
   if BT.hunt and BT.hunt.sb == run then BT.hunt.onEnd = nil; BT.stopHunt() end
   if msg then info(color or "yellow", msg) end
+  BT.sbLootSummary(run.loot, run.done)
 end
 local function fail(msg) BT.sbStop("red", msg .. " - stopped") end
 
@@ -745,6 +782,19 @@ end
 
 local sbChain, sbScan, sbFight, sbHunt, sbNext
 
+-- Something fought us in the last few seconds (prompt or round summary) though the look missed it
+-- (2026-12-16: the look came back after its 2 s in a crowded fight, "done" with Super 17 still
+-- hitting us and his drops left behind): fight it. True when it did.
+BT.sbFoeFresh = 8
+function BT.sbStillFighting()
+  local foe = sb and sb.foe
+  if not foe or getEpoch() - (sb.foeAt or 0) > BT.sbFoeFresh or (sb.misses[foe] or 0) >= 3 then return false end
+  sb.quietSince = nil
+  info("white", foe .. " is still fighting you: on it")
+  sbFight(foe)
+  return true
+end
+
 -- look, and fight what's in the room (whoever is fighting you first, then the chain's order)
 sbScan = function()
   -- a boss died here: pick up what it dropped before anything moves us on (Tapion's garden,
@@ -766,6 +816,7 @@ sbScan = function()
       end
     end
     if pick then return sbFight(pick) end
+    if BT.sbStillFighting() then return end
     sbNext()
   end)
   send("look", false)
@@ -862,6 +913,7 @@ sbNext = function()
       end)
     end
   end
+  if BT.sbStillFighting() then return end
   sbChain()
 end
 
@@ -913,6 +965,7 @@ end
 function BT.sbRequest()
   local rows, tokens = {}, nil
   sb.started, sb.dead, sb.misses, sb.pending, sb.sought, sb.kills, sb.quietSince = false, {}, {}, {}, {}, 0, nil
+  sb.foe, sb.foeAt = nil, nil
   sbOn("list", {
     { "^%s*%[%s*%d+%]", function(l) local r = BT.sbParseRow(l); if r then rows[#rows + 1] = r end end },
     { "^You have (%d+) tokens available", function(_, t) tokens = tonumber(t) end },
@@ -1053,6 +1106,18 @@ function BT.sbLine(l)
       info("green", dead .. " is dead (" .. sb.kills .. " this run)")
     end
   end
+  local item = sb.loot and BT.sbLootItem(l)
+  if item then sb.loot[item] = (sb.loot[item] or 0) + 1 end
+  -- who is fighting us right now, from the prompt ("[Target: Super 17] [Rage: 48%]") and the round
+  -- summary (" Super 17 -> You: 9 hits"): a look in a busy fight can come back too late to count
+  if sb.started then
+    local foe = l:match("^%[Target: (.-)%]") or l:match("^ (.-) %-> You: ")
+    if foe then
+      foe = foe:gsub("^[Aa]n? ", "")
+      if not sb.dead[foe] then sb.foe, sb.foeAt = foe, getEpoch() end
+    end
+    if dead and sb.foe == dead then sb.foe = nil end
+  end
   local lists = {}
   for _, list in pairs(sb.watch) do lists[#lists + 1] = list end
   for _, list in ipairs(lists) do
@@ -1103,7 +1168,7 @@ function BT.sbCommand(cmd, arg)
   if name and name ~= "" then arg, times = name, tonumber(n) end
   local farm = cmd == "farm" or (times and times > 1)
   BT.sbStop()
-  sb = { timers = {}, watch = {}, want = arg, farm = farm, times = times, done = 0 }
+  sb = { timers = {}, watch = {}, want = arg, farm = farm, times = times, done = 0, loot = {} }
   info("cyan", (farm and "Farming " or "Spawning ") .. arg .. (times and (" " .. times .. " times") or "")
     .. " (boss stop to stop)")
   BT.sbRequest()

@@ -150,7 +150,8 @@ local function cancel(name) if rep[name] then killTimer(rep[name]); rep[name] = 
 -- Other Mudlet packages (Autolearn) can step aside for a repeat case. Mudlet events:
 --   gumshoe.repeat.starting  a case is about to start: call gum.hold(name) to make it wait until
 --                            gum.release(name) (finish a fight, wake up; at most 3 minutes), or
---                            gum.hold(name, seconds) for longer (IcerTrain: a training session)
+--                            gum.hold(name, seconds) for longer (IcerTrain: a training session,
+--                            BossHelpers: a boss run); the watchdog doesn't count time spent held
 --   gumshoe.repeat.done      back at Jaco after a case (or repeat turned off): set
 --                            gum.rep.claimed = name to carry on instead of the repeat wait commands
 local HOLD_MAX = 180
@@ -179,6 +180,8 @@ startCase = function()
     rep.watchdog = nil
     if not rep.on then return end
     if G.running then rep.watchdog = tempTimer(300, watch); return end   -- still on it: check again later
+    -- still waiting on a hold (a boss farm): not a failed case, check again later
+    if rep.go then rep.watchdog = tempTimer(300, watch); return end
     -- three in a row with no case (busy elsewhere, a NoPortal room, no way to Jaco): give up
     rep.fails = (rep.fails or 0) + 1
     if rep.fails >= 3 then
@@ -308,7 +311,7 @@ G.stop = function(...)
 end
 
 -- The version, also written out in mud.plugin.register below (test.lua checks they match)
-G.VERSION = '1.19.5'
+G.VERSION = '1.19.6'
 
 if not CLIENT then
   -- Mudlet: show it in Package Manager. An .xml package has no config.lua, so its name, version,
@@ -359,7 +362,7 @@ for _, h in ipairs(G.HELP) do help[#help + 1] = { command = h[1], description = 
 P = mud.plugin.register{
   -- Written out (not variables) so the catalog tools can read them. Raise the version on every
   -- change, so the client offers the update (1.15.5: a normal case when hard is above your rank).
-  api = 1, id = 'gumshoe', name = 'Gumshoe', version = '1.19.5',
+  api = 1, id = 'gumshoe', name = 'Gumshoe', version = '1.19.6',
   description = "Jaco's party mysteries at the Briefs house (help mansion): walks the house, searches every room, questions every guest, opens the sealed rooms, confronts the secrets and works out who did it.",
   settings = {
     { key = 'auto', label = 'After Open case: run it and accuse when sure', type = 'boolean', default = true },

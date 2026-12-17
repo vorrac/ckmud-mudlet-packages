@@ -333,6 +333,13 @@ do
   E.gum.running = false; E.gum.caseOver(); advance(20 * 60 + 6); output(); advance(181)
   check('Mudlet: a 10-minute hold still waits after 3 minutes', jacoTrips(output()) == 0)
   advance(420); check('Mudlet: and goes once its 10 minutes are up', jacoTrips(output()) == 1)
+  -- a boss farm (BossHelpers): held for hours; the 30-minute watchdog doesn't count that as a failed case
+  handlers['gumshoe.repeat.starting'] = { function() E.gum.hold('BossHelpers', 6 * 3600) end }
+  E.gum.running = false; E.gum.caseOver(); advance(20 * 60 + 6); output(); advance(100 * 60)
+  local farm = output()
+  check('Mudlet: a 100-minute boss farm hold: no trips, no "trying again", repeat stays on',
+    jacoTrips(farm) == 0 and not farm:find('trying again') and not farm:find('Repeat off') and E.gum.rep.on, farm)
+  E.gum.release('BossHelpers'); check('Mudlet: farm over, released: off to Jaco', jacoTrips(output()) == 1)
   handlers['gumshoe.repeat.starting'] = { function() heard[#heard + 1] = 'starting'; E.gum.hold('Autolearn') end }
   E.gum.running = false; heard = {}
   input('gum repeat off'); local offd = output()

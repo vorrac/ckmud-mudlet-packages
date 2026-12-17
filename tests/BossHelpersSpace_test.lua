@@ -262,6 +262,16 @@ respond = function(c)
     for _, l in ipairs(MAPS.on) do say(l) end
     return say("[RAID] Lavos the Dream Devourer is absorbing ki here.")
   end
+  -- a crowded fight: whoever fights you shows in the prompt at once, the room only 3 s later
+  if c == "look" and W.lagLook then
+    -- (in the log everything in the room was on us)
+    local h = W.here[1]
+    if h then say("[Target: " .. h.name .. "] [Rage: 48%]"); say(" " .. h.name .. " -> You: 9 hits [6.071m]") end
+    local lines = { W.inSpace and "The dark expanse of space" or "Kadan Castle: Inner Grounds", "Status:  Normal" }
+    for _, h in ipairs(W.here) do lines[#lines + 1] = h.desc end
+    tempTimer(3, function() for _, l in ipairs(lines) do say(l) end end)
+    return
+  end
   if c == "look" then
     say(W.inSpace and "The dark expanse of space" or "Kadan Castle: Inner Grounds")
     say("Status:  Normal")
@@ -292,6 +302,7 @@ respond = function(c)
   if c:match("^get ") then
     W.gets = W.gets or {}
     W.gets[#W.gets + 1] = (W.where or "here") .. ":" .. c
+    if W.getLines then for _, l in ipairs(W.getLines) do say(l) end return end
     return say("You get a Celestial Diamond Gemstone.")
   end
 end
@@ -375,6 +386,52 @@ B.command("spawn", "golden")
 run(300)
 ok(W.kills[2] == "Super 17" and LOG:find("Hell Fighter 17 isn't here any more", 1, true) and not B.sbRunning(),
    "merge with no death line: the look 45 s in notices, Super 17 killed")
+
+-- (Vorricer, 16 December) in a crowded fight the look came back after its 2 s: "done" with Super 17
+-- still fighting, and his drops never picked up. The prompt says who is on us: fight them, then loot.
+reset({ chain = { seventeen = true } })
+W.lagLook = true
+B.command("spawn", "golden")
+run(300)
+ok(W.kills[#W.kills] == "Super 17" and not LOG:find("followers done: 1 kills", 1, true) and LOG:find("Super 17 is still fighting you", 1, true),
+   "late look, Super 17 on us: fought to the end: " .. table.concat(W.kills, ", "))
+local lastKill, gotAfter = 0, false
+for i, c in ipairs(sent) do if c == "de 17" or c == "kill 17" then lastKill = i end end
+for i, c in ipairs(sent) do if i > lastKill and c:match("^get ") then gotAfter = true end end
+ok(gotAfter and not B.sbRunning(), "and his drops picked up after")
+
+-- the end of a run lists what was picked up; Legendary and Celestial versions are their own lines
+reset()
+W.getLines = { "You get Perfect Energy Core.", "You get Perfect Energy Core (Legendary).", "You get a Celestial Diamond Gemstone.",
+  "You get Black and Gold Reinforced Talons (Celestial).", "You get Black and Gold Reinforced Talons." }
+B.command("farm", "golden 2")
+run(600)
+local tail = (LOG:match("Loot from.*$") or ""):gsub("<%w+>", "")
+ok(not B.sbRunning() and tail:find("Loot from 2 runs (10 items):", 1, true)
+   and tail:find("2x Perfect Energy Core\n", 1, true) and tail:find("2x Perfect Energy Core (Legendary)", 1, true)
+   and tail:find("2x Celestial Diamond Gemstone", 1, true)
+   and tail:find("2x Black and Gold Reinforced Talons\n", 1, true) and tail:find("2x Black and Gold Reinforced Talons (Celestial)", 1, true),
+   "loot summary after 2 runs, Legendary/Celestial apart:\n" .. tail:gsub("<%w+>", ""))
+ok(LOG:find("Done", 1, true) < LOG:find("Loot from", 1, true), "the summary comes after Done")
+
+-- Gumshoe's repeat waits for a boss run: held when it's about to start a case, released at the end
+reset()
+local held, released = {}, {}
+gum = { hold = function(who, secs) held[#held + 1] = who .. ":" .. tostring(secs) end, release = function(who) released[#released + 1] = who end }
+B.onGumshoeStarting()
+ok(#held == 0, "no boss run: Gumshoe isn't held")
+B.command("farm", "golden 2")
+run(5)
+B.onGumshoeStarting()
+ok(held[1] == "BossHelpers:21600" and #released == 0, "farm going: Gumshoe held (" .. tostring(held[1]) .. ")")
+run(600)
+ok(not B.sbRunning() and released[1] == "BossHelpers", "farm done: Gumshoe released")
+B.command("farm", "golden 2")
+run(5)
+B.onGumshoeStarting()
+B.command("stop")
+ok(released[2] == "BossHelpers", "boss stop releases it too")
+gum = nil
 
 -- a rival jumps you on the way to the boss: fight it first, then pursue again
 reset()
