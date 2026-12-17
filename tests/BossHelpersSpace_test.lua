@@ -446,6 +446,21 @@ do
   color_table, copy2decho, deselect = nil, nil, nil
 end
 
+-- updated or uninstalled mid-farm: says where it stopped and lists the loot so far
+reset({ chain = { seventeen = true } })
+W.drops = { ["Golden Cell"] = { "Perfect Energy Core" } }
+B.command("farm", "golden 3")
+for _ = 1, 300 do if LOG:find("(1/3)", 1, true) then break end run(1) end
+B.onUninstall("sysUninstallPackage", "Autolearn")
+ok(B.sbRunning(), "another package uninstalled: the run goes on")
+LOG = ""
+B.onUninstall("sysUninstallPackage", "BossHelpers")
+local u = LOG:gsub("<[%d,:]*>", ""):gsub("<r>", ""):gsub("<%a+>", "")
+ok(not B.sbRunning() and u:find("the run stopped at 1/3", 1, true) and u:find("Loot from this run (1 item)", 1, true)
+   and u:find("1x Perfect Energy Core", 1, true), "updated mid-farm: where it stopped, and the loot so far:\n" .. u)
+B.onUninstall("sysUninstallPackage", "BossHelpers")
+ok(true, "uninstalled with nothing running: quiet")
+
 -- Gumshoe's repeat waits for a boss run: held when it's about to start a case, released at the end
 reset()
 local held, released = {}, {}

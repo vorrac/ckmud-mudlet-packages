@@ -745,6 +745,17 @@ end
 if type(registerNamedEventHandler) == "function" then
   registerNamedEventHandler("BossHelpers", "BH:GumshoeStarting", "gumshoe.repeat.starting", function() BT.onGumshoeStarting() end)
 end
+-- Uninstalled or updated mid-run (boss update, Package Manager): the run is lost with the old copy,
+-- so say where it got to and list the loot so far first (Mudlet raises this before it removes us)
+function BT.onUninstall(_, name)
+  if name ~= "BossHelpers" or not sb then return end
+  local where = sb.times and (" at " .. sb.done .. "/" .. sb.times) or (sb.done > 0 and (" after " .. sb.done .. " runs") or "")
+  BT.sbStop("yellow", "BossHelpers is being updated or removed: the run stopped" .. where
+    .. (sb.farm and ". Start it again with boss farm once it's back" or ""))
+end
+if type(registerNamedEventHandler) == "function" then
+  registerNamedEventHandler("BossHelpers", "BH:Uninstall", "sysUninstallPackage", function(...) BT.onUninstall(...) end)
+end
 function BT.sbStop(color, msg)
   if not sb then return end
   sbClear()
