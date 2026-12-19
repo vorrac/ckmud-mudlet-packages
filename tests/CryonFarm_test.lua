@@ -129,7 +129,7 @@ end
 
 respond = function(c)
   if c == "inventory" or c == "materials" or c == "weapons" or c == "equipment" then return lists(c) end
-  if c == "it innkeeper" then W.up, W.x, W.sp = 0, nil, 0; return show("Blizzards Edge Inn") end
+  if c == "it innkeeper" or c == "focus 'portal' innkeeper" then W.up, W.x, W.sp = 0, nil, 0; return show("Blizzards Edge Inn") end
   -- the shop detour, from the Inn before the walk
   if W.x == nil and W.up == 0 and W.sp < 6 and SHOP[W.sp + 1][1] == c and (W.sp > 0 or c == "e") then
     W.sp = W.sp + 1
@@ -315,5 +315,13 @@ reset(); LOG = ""; W.emblem = false
 C.start(true); run()
 ok(W.confessions == 1 and LOG:find("No FrostBite Gang Emblem", 1, true), "no emblem in the inventory: warns and carries on")
 W.emblem = true
+
+-- a Kaio-shin opens a portal to the innkeeper instead (tools/shared/CKMudTravel.lua)
+dofile("tools/shared/CKMudTravel.lua"); CKMudTravel.race = "Kaio-shin"
+sent = {}
+C.start(true); run()
+local tp = table.concat(sent, "|")
+ok(tp:find("focus 'portal' innkeeper", 1, true) and not tp:find("it innkeeper", 1, true) and W.confessions >= 1, "Kaio-shin: portal to the innkeeper, the run carries on")
+CKMudTravel.race = nil
 
 print("cryon: ALL PASSED")

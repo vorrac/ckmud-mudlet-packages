@@ -128,6 +128,11 @@ respond = function(c)
   end
   -- by instant transmission he says nothing until you walk out and back in (from a log)
   local function kaiArrives(byIT) count.laughed = false; room("King Kai's Living Room", "[MENTOR] King Kai is standing here."); if not byIT then joke() end end
+  if c == "focus 'portal' king kai" then
+    if itFails > 0 then itFails = itFails - 1; say("You lost your concentration!"); prompt(); return end
+    say("Okay."); say("You point your finger out and move it down slowly, tearing a portal into reality.")
+    say("You step through the portal."); kaiArrives(true); return
+  end
   if c == "focus 'instant' king kai" then
     say("Okay.")
     if itFails > 0 then itFails = itFails - 1; say("You failed."); prompt(); return end
@@ -359,6 +364,19 @@ s = table.concat(sent, "|")
 ok(s:find("^focus 'instant' king kai|focus 'instant' king kai|crecall|leave|pursue king kai|laugh|s|n|point", 1, false) ~= nil, "two failed instant transmissions, then crecall, leave, pursue king kai, the dance")
 ok(fus.stage == "gravity", "on to the gravity room after King Kai (stage: " .. fus.stage .. ")")
 fus.stop(true)
+
+-- a Demon goes by portal; a lost concentration is tried again
+dofile("tools/shared/CKMudTravel.lua"); CKMudTravel.race = "Demon"
+fus.command("stage", "kaikai")
+itFails, sent, LOG = 1, {}, ""
+respond = function(c) if fus.stage == "kaikai" then model(c) end end
+fus.command("start"); run(120)
+respond = model
+s = table.concat(sent, "|")
+ok(s:find("^focus 'portal' king kai|focus 'portal' king kai|s|n|laugh", 1, false) ~= nil and not s:find("instant", 1, true), "Demon: portal to King Kai, again after losing concentration: " .. s:sub(1, 120))
+ok(fus.stage == "gravity", "portal: on to the gravity room (stage: " .. fus.stage .. ")")
+fus.stop(true)
+CKMudTravel.race = nil
 
 -- back in the tower after a stop: pursue raichi climbs to the floor with the open valve
 fus.command("stage", "tower")

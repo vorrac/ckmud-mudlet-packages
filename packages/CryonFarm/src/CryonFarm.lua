@@ -63,6 +63,8 @@ local SHOP, INN = "SubZero Supplies", "Blizzards Edge Inn"
 
 -- The route for one run. o.glass: buy a piece of glacier glass first; o.trust: ask the Mad
 -- Scientist for a new syringe; o.justice: a justice weapon skips the three samples.
+-- instant transmission, or portal for a Kaio-shin or Demon (tools/shared/CKMudTravel.lua)
+local function teleportCmd(c) local T = rawget(_G, "CKMudTravel"); if type(T) == "table" and T.cmd then return T.cmd(c) end return c end
 function C.buildRoute(o)
   o = o or {}
   C.ROUTE = {}
@@ -279,7 +281,7 @@ local function runStep(step)
       later(1, nextStep)
     end)
   end
-  if step.send then send(step.send, false); return arrive(step) end
+  if step.send then send(teleportCmd(step.send), false); return arrive(step) end
   if step.dir then return walkBatch() end
   if step.title then return arrive(step) end
 

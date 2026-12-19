@@ -25,7 +25,7 @@ It first reads `inventory`, `materials`, `weapons` and `equipment`:
 
 ## The run
 
-1. `it innkeeper` to the Blizzards Edge Inn, then `s e e s s e e e e` along Commerce Way to Frost Plaza.
+1. `it innkeeper` (a Kaio-shin or Demon: `focus 'portal' innkeeper`; the race comes from `score`) to the Blizzards Edge Inn, then `s e e s s e e e e` along Commerce Way to Frost Plaza.
 2. `n n` up the snow covered path to the Research Facility, then `n n n n n` to the dead-end Atrium. The access card opens the **Hidden Hallway** and moves you in.
 3. Through the Hidden Laboratory ring to the **Incubation Chamber**, where a trapdoor drops you into the lower lab. Then `e e e e d` to the **Control Room**.
 4. **Pyrokinetic chamber** (north-east): `extract` from the citizen in the centre, then leave south straight away (the Fire Fields burn).

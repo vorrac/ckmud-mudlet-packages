@@ -179,8 +179,10 @@ local function connected()
   return C.prompted
 end
 
+-- instant transmission, or portal for a Kaio-shin or Demon (tools/shared/CKMudTravel.lua)
+local function teleportCmd(c) local T = rawget(_G, "CKMudTravel"); if type(T) == "table" and T.cmd then return T.cmd(c) end return c end
 local function sendAll(cmds)
-  for cmd in tostring(cmds or ""):gmatch("[^;]+") do send(cmd) end
+  for cmd in tostring(cmds or ""):gmatch("[^;]+") do send(teleportCmd(cmd)) end
 end
 local function sendPath(name) local p = get(name); if p ~= "" then sendAll(p) end end
 

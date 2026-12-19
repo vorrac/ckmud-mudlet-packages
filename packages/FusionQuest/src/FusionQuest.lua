@@ -492,8 +492,12 @@ end
 
 -- getting to King Kai: instant transmission, twice; then space (crecall, leave) and pursue
 local IT_GONE = "You touch two fingers to your forehead and disappear suddenly."
+local PORTAL_GONE = "You step through the portal."   -- a Kaio-shin or Demon goes by portal
+-- instant transmission, or portal for a Kaio-shin or Demon (tools/shared/CKMudTravel.lua)
+local function teleportCmd(c) local T = rawget(_G, "CKMudTravel"); if type(T) == "table" and T.cmd then return T.cmd(c) end return c end
+
 local function kaiBySpace()
-  info("white", "Instant transmission to King Kai failed twice: crecall, leave, pursue king kai")
+  info("white", "Teleporting to King Kai failed twice: crecall, leave, pursue king kai")
   send("crecall"); send("leave")
   local function chase()
     run.mark = #run.lines + 1
@@ -510,12 +514,12 @@ function SPECIAL.tokai()
   run.itTries = (run.itTries or 0) + 1
   if run.itTries > 2 then run.itTries = nil; return kaiBySpace() end
   run.mark = #run.lines + 1
-  send("focus 'instant' king kai")
+  send(teleportCmd("focus 'instant' king kai"))
   local gone = false
-  waitFor("instant transmission to King Kai", 15, function(l)
-    if l:find(IT_GONE, 1, true) or l:find("But you are already in the same place as them.", 1, true) then gone = true end
+  waitFor("teleport to King Kai", 15, function(l)
+    if l:find(IT_GONE, 1, true) or l == PORTAL_GONE or l:find("But you are already in the same place as them.", 1, true) then gone = true end
     if gone and l:find("^%[Pl: ") then run.itTries = nil; done(); return true end
-    if not gone and l:find("You failed.", 1, true) then setTimer(2, SPECIAL.tokai); run.handler = nil; return true end
+    if not gone and (l:find("You failed.", 1, true) or l == "You lost your concentration!") then setTimer(2, SPECIAL.tokai); run.handler = nil; return true end
   end, SPECIAL.tokai)
 end
 

@@ -916,6 +916,23 @@ end
 gum.command("case")
 wait(15)
 ok(joined() == "look | use mansion | focus 'instant' bulma | pursue jaco | say case hard", "already with Bulma: pursue Jaco: " .. joined())
+-- a Kaio-shin goes by portal (tools/shared/CKMudTravel.lua); losing concentration is retried like "You failed."
+dofile("tools/shared/CKMudTravel.lua"); CKMudTravel.race = "Kaio-shin"
+sent = {}; G.room = nil
+local pfails = 0
+respond = function(c)
+  if c == "use mansion" then tempTimer(0.2, function() gum.line("You don't have that.") end)
+  elseif c == "focus 'portal' bulma" then
+    pfails = pfails + 1
+    if pfails == 1 then tempTimer(0.3, function() feed({ "You lost your concentration!" }) end)
+    else tempTimer(0.5, function() feed({ "Okay.", "You point your finger out and move it down slowly, tearing a portal into reality.", "You step through the portal.", "Bulma's Workshop" }) end) end
+  elseif c == "pursue jaco" then tempTimer(3, function() feed({ "Front Steps" }) end)
+  end
+end
+gum.command("case")
+wait(15)
+ok(joined() == "look | use mansion | focus 'portal' bulma | focus 'portal' bulma | pursue jaco | say case hard", "Kaio-shin: portal to Bulma, retried once: " .. joined())
+CKMudTravel.race = nil
 -- already in the house: walk out to the Front Steps
 sent = {}; G.room = "Grand Hall"
 respond = function(c)

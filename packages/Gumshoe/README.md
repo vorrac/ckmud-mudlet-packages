@@ -40,7 +40,7 @@ Shop, pause and level are kept across restarts in `gumshoe_shop.lua`.
 
 The old commands still work: `gum case [level]`, `gum run`, `gum cd`, `gum auto on`, `gum shop on`, `gum pause always`, `gum repeat on`, `gum repeat wait ...`.
 
-**Getting to Jaco:** from inside the house it walks out to the Front Steps. Anywhere else it uses the return capsule (`use mansion`, to the Briefs Family Garden, then 6 west). With no capsule it uses `focus 'instant' bulma` (Bulma's Workshop), then `pursue jaco`. A failed instant (*You failed.*) is tried up to 3 times, then it pursues Jaco from wherever you are. If Jaco's next case isn't ready yet it warns you and goes anyway.
+**Getting to Jaco:** from inside the house it walks out to the Front Steps. Anywhere else it uses the return capsule (`use mansion`, to the Briefs Family Garden, then 6 west). With no capsule it uses `focus 'instant' bulma` (Bulma's Workshop), then `pursue jaco`. A Kaio-shin or Demon uses `focus 'portal' bulma` instead (the race comes from `score`). A failed instant or portal (*You failed.* / *You lost your concentration!*) is tried up to 3 times, then it pursues Jaco from wherever you are. If Jaco's next case isn't ready yet it warns you and goes anyway.
 
 ## What a run does
 

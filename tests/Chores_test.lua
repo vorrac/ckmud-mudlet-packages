@@ -120,6 +120,13 @@ clear(); tick(11)
 ok(has("focus 'instant' roshi"), "3rd try")
 clear(); tick(11)
 ok(not has("focus 'instant' roshi") and C.activity == "fishing", "gives up after 3 tries and fishes")
+-- a Demon: the same paths go out as portal (tools/shared/CKMudTravel.lua)
+dofile("tools/shared/CKMudTravel.lua"); CKMudTravel.race = "Demon"
+local nextQuest, nextGrave = C.nextQuest, C.nextGrave
+clear(); C.nextQuest = clock; tick()
+ok(has("focus 'portal' roshi") and not has("focus 'instant' roshi") and has("recall"), "Demon: recall, then a portal to Roshi")
+CKMudTravel.race = nil
+C.activity, C.quest, C.nextQuest, C.nextGrave = "fishing", nil, nextQuest, nextGrave
 P.Fatigue = 100; tick(); ok(C.activity == "resting", "resting while tired")
 clear(); C.nextQuest = clock; tick()
 ok(has("wake") and not has("reelin") and C.activity == "quest", "a delivery wakes you up")

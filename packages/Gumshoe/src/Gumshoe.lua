@@ -2021,6 +2021,8 @@ local NO_CAPSULE = { { "^Briefs Family Garden$", "ok" }, { "^You don't", "no" },
                      { "^Use what", "no" }, { "^You can't", "no" }, { "^Huh", "no" },
                      { "^You can only use", "no" } }
 -- With `arrived`, it only gets there (no case said) and calls arrived() on the Front Steps.
+-- instant transmission, or portal for a Kaio-shin or Demon (tools/shared/CKMudTravel.lua)
+local function teleportCmd(c) local T = rawget(_G, "CKMudTravel"); if type(T) == "table" and T.cmd then return T.cmd(c) end return c end
 function G.toJaco(diff, arrived)
   diff = (diff or G.difficulty):lower()
   if not ({ easy = true, normal = true, hard = true })[diff] then
@@ -2106,7 +2108,7 @@ function G.toJaco(diff, arrived)
     info("green", arrived and "Off to Jaco to wait for the next case" or ("Off to Jaco for a " .. diff .. " case"))
     cmd(G.capsuleCmd, NO_CAPSULE, 5, function(k2)
       if k2 == "ok" then return walkIn() end
-      info("yellow", "No return capsule: instant transmission to Bulma, then pursue Jaco")
+      info("yellow", "No return capsule: " .. (teleportCmd(G.instantCmd):find("portal", 1, true) and "portal" or "instant transmission") .. " to Bulma, then pursue Jaco")
       local function pursueJaco()
         cmd("pursue jaco", { { "^Front Steps$", "ok" } }, 30, function(k4)
           if k4 == "ok" then return sayCase() end
@@ -2117,11 +2119,11 @@ function G.toJaco(diff, arrived)
       local tries = 0
       local function instant()
         tries = tries + 1
-        cmd(G.instantCmd, { { "^Bulma's Workshop$", "ok" }, { "^But you are already in the same place as them", "ok" },
-                            { "^You failed%.$", "failed" } }, 8, function(k3)
+        cmd(teleportCmd(G.instantCmd), { { "^Bulma's Workshop$", "ok" }, { "^But you are already in the same place as them", "ok" },
+                            { "^You failed%.$", "failed" }, { "^You lost your concentration!$", "failed" } }, 8, function(k3)
           if k3 == "ok" then return pursueJaco() end
           if k3 == "failed" and tries < 3 then return tempTimer(1, function() if G.running then instant() end end) end
-          info("yellow", "Instant transmission to Bulma " .. (k3 == "failed" and "keeps failing" or "didn't land") .. ": pursuing Jaco from here")
+          info("yellow", "Teleporting to Bulma " .. (k3 == "failed" and "keeps failing" or "didn't land") .. ": pursuing Jaco from here")
           pursueJaco()
         end)
       end

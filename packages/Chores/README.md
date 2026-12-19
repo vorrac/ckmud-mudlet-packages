@@ -103,6 +103,8 @@ than leaving it idle somewhere odd.
 | `boss_before`, `boss_attack`, `boss_after` | `kill` (attack) | Boss fish fight (`off`: you fight it) |
 | `rival_before`, `rival_attack`, `rival_after` | `kill` (attack) | Rival fight (`$target` is the rival; `off`: you fight it) |
 
+In any path, a Kaio-shin or Demon sends `focus 'instant' <target>` (or `it <target>`) as `focus 'portal' <target>`, the better teleport those races have. The race comes from `score`.
+
 Settings are saved in `chores.lua` in your profile folder.
 
 ## Changes in 3.0

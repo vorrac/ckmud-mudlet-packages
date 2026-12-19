@@ -37,6 +37,8 @@ DIST = os.path.join(ROOT, "dist")
 UPDATE_SCRIPT = {"name": "CKMud update", "file": os.path.join(ROOT, "tools", "shared", "CKMudUpdate.lua")}
 # and colour on the CKMud clients (cecho/decho tags as ANSI there; nothing in Mudlet)
 COLOR_SCRIPT = {"name": "CKMud colours", "file": os.path.join(ROOT, "tools", "shared", "CKMudColors.lua")}
+# and portal instead of instant transmission for Kaio-shin and Demons (CKMudTravel.cmd)
+TRAVEL_SCRIPT = {"name": "CKMud travel", "file": os.path.join(ROOT, "tools", "shared", "CKMudTravel.lua")}
 
 PATTERN_TYPES = {"substring": 0, "regex": 1, "startOfLine": 2, "exactMatch": 3}
 def yes_no(value):
@@ -158,7 +160,7 @@ def package_xml(name, before=(), after=(), omit_scripts=(), omit_aliases=(), upd
     """The package's Mudlet XML. before/after: extra scripts ({name, code}) around the package's own
     (tools/build_plugins.py adds the CKMud client head and tail this way); omit_*: names left out."""
     pkg_dir, m = manifest(name)
-    scripts = ([COLOR_SCRIPT, UPDATE_SCRIPT] if update else []) + list(before) + \
+    scripts = ([COLOR_SCRIPT, TRAVEL_SCRIPT, UPDATE_SCRIPT] if update else []) + list(before) + \
         [s for s in m["scripts"] if s["name"] not in omit_scripts] + list(after)
     xml = ('<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE MudletPackage>\n<MudletPackage version="1.001">\n'
            "\t<TriggerPackage>\n" + "".join(trigger_xml(t, 2) for t in m["triggers"]) + "\t</TriggerPackage>\n"
