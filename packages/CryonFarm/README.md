@@ -38,3 +38,5 @@ If the burning citizen *combusts* or the frozen one *shatters to dust*, it stops
 The citizens only come back with the respawn (the one `uptime` counts down to), so it's one confession per respawn. With the [BossHelpers](../BossHelpers) package installed it tells you after each confession how long until the next one. The Mad Scientist in the Control Room is only used for a new syringe.
 
 Moves between stops go out together (the same as typing `n;;n;;e`), and every room that comes back is checked against the route. Each step waits for the room it expects (or the game's answer) and stops with a message if it doesn't come. The route is fixed, from one run in the log. If a move ends up somewhere unexpected, the room list in `C.ROUTE` needs updating.
+
+While it runs, Gumshoe's repeat waits for it to finish before opening the next case.

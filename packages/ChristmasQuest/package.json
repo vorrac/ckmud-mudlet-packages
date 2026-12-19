@@ -1,0 +1,48 @@
+{
+  "name": "ChristmasQuest",
+  "version": "1.0.0",
+  "title": "Christmas event: Polar Express to Grinch Piccolo",
+  "description": "Runs the Christmas event: Roshi Clause's daily present, the Polar Express from King Cold Square, the Winter Moon, Piccolo's snowman lookout, Santa's stolen presents, the snowman guards, cornering Piccolo and Grinch Piccolo on Earth. Robot Santa, his elves and the mechanoid reindeer are optional. Type `xmas help`.",
+  "author": "Vorrac",
+  "scripts": [
+    {
+      "name": "ChristmasQuest",
+      "file": "src/ChristmasQuest.lua"
+    }
+  ],
+  "aliases": [
+    {
+      "name": "xmas",
+      "regex": "^xmas(?:\\s+(\\w+)(?:\\s+(.+))?)?$",
+      "script": "if matches[2] == \"update\" then return CKMudUpdate(\"ChristmasQuest\") end\nlocal function arg(s) if s and s ~= \"\" then return s end end\nxmas.command(arg(matches[2]), arg(matches[3]))"
+    }
+  ],
+  "triggers": [
+    {
+      "name": "ChristmasQuest",
+      "folder": true,
+      "children": [
+        {
+          "name": "xmas Every line",
+          "patterns": [
+            {
+              "type": "regex",
+              "pattern": "^.*$"
+            }
+          ],
+          "script": "xmas.line(type(matches) == \"table\" and matches[1] or line)"
+        }
+      ]
+    }
+  ],
+  "plugin": {
+    "id": "christmas-quest",
+    "name": "Christmas event: Polar Express to Grinch Piccolo",
+    "help": "xmas help",
+    "stop": "xmas stop",
+    "control": [
+      "movement",
+      "combat"
+    ]
+  }
+}

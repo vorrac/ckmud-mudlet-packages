@@ -44,3 +44,5 @@ She needs 5 billion base PL. The steps follow the official AutoQuest recipe.
 
 It stops if you also carry Majerska's Cursed Effigy (the legendary light), so `give` can't hand it
 over. It also stops if there are two Cursed Portals.
+
+While it runs, Gumshoe's repeat waits for it to finish before opening the next case.

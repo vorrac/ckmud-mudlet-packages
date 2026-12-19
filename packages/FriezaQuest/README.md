@@ -63,3 +63,5 @@ After the Steering Module it walks from the Steering Hatch to the Rejuvenation C
 If you have a trigger that answers "The ... seems to be closed." with `unl`/`open`/move, turn it off while doing the quest: it repeats the last command *you* typed, not the move the helper sent, and walks you the wrong way.
 
 If a step gets stuck, finish it by hand and type `fq go`.
+
+While it runs, Gumshoe's repeat waits for it to finish before opening the next case.

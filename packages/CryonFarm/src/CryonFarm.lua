@@ -395,3 +395,6 @@ function C.command(c, arg)
     if C.doneUntil and getEpoch() < C.doneUntil then info("white", "Citizens back in " .. C.fmt(C.doneUntil - getEpoch())) end
   else info("yellow", "Unknown command '" .. tostring(c) .. "'. Type cryon help") end
 end
+
+-- Gumshoe's repeat waits while a run is going (tools/shared/CKMudBusy.lua)
+if type(rawget(_G, "CKMudBusy")) == "table" then CKMudBusy.register("CryonFarm", function() return C.active end) end

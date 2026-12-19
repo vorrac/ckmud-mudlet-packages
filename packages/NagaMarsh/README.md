@@ -61,3 +61,5 @@ Everything above comes from Vorricer's own runs. These are guesses, so tell me w
 - What happens if Watcher Kalo is still with you and you `recall` after a wrong turn into the
   Devouring Mire (it recalls and tries the escort again after 30 seconds, or 5 minutes if he died).
 - The Ritual Tablet's room changes; it searches every hall room once.
+
+While it runs, Gumshoe's repeat waits for it to finish before opening the next case.

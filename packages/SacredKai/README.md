@@ -58,3 +58,5 @@ Not seen yet: a wrong order or running out of time in either trial, and what the
 Conviction says when you get back to him.
 The hint wording is matched on its order words (first, after the first, third, midway, beyond the
 middle, near the end, final), so other wordings may need adding.
+
+While it runs, Gumshoe's repeat waits for it to finish before opening the next case.

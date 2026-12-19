@@ -27,9 +27,10 @@ Self-contained [Mudlet](https://www.mudlet.org/) packages for CKMud: bots, event
 | [CryonFarm](packages/CryonFarm) | `cryon help` | Farms the **Confession of Cryon Frigidus** in Iceria's hidden lab: the four DNA samples, the fields and the smack. |
 | [Gogeta](packages/Gogeta) | `gog help` | Loops **Kami's timeline portal**: counts your Essences and Diamonds, hands them to Kami, kills SSJ4 Goku, SSJ4 Vegeta and Gogeta, fights off rivals, repeats. Also buys Essences from the event shop. |
 | [NagaMarsh](packages/NagaMarsh) | `naga help` | Does the **Naga Marsh** on Namek: Elder Moru's five seals (Pell's marshlings, Kalo's escort, Torin's tablet, Naava's sit, Rek's crest), the five seal bosses, the relic and Drakkorym, then hunts and kills **Ultimate Omega Porunga**. |
+| [ChristmasQuest](packages/ChristmasQuest) | `xmas help` | Runs the **Christmas event**: Roshi Clause's present, the Polar Express, the Winter Moon, the lookout, Santa's presents, the snowmen, cornering Piccolo and **Grinch Piccolo**; Robot Santa and the mechanoid reindeer optional. |
 | [ZenoButton](packages/ZenoButton) | `zb help`, `pb` | The **Zeno Button** shortcuts: `pbe`, `pbv`, `pbn`, `pbk` and `pbi` take you to the Earth, Vegeta, Namek, Konats or Iceria vortex from anywhere. Replaces the old Zeno Button module. |
 
-Install only the ones you want, plus **MSDP**: Autolearn, Chores, KaiokenTrain, Score, DataLords2 and NagaMarsh need it, and Casino and BossHelpers use it when it's there. FriezaQuest, YamoshiSpawn, BossHelpers, Gumshoe, CryonFarm, Gogeta, MoroQuest, Majerska, Cumber, FusionQuest, ZenoButton, IcerTrain and SacredKai work without it.
+Install only the ones you want, plus **MSDP**: Autolearn, Chores, KaiokenTrain, Score, DataLords2 and NagaMarsh need it, and Casino and BossHelpers use it when it's there. FriezaQuest, YamoshiSpawn, BossHelpers, Gumshoe, CryonFarm, Gogeta, MoroQuest, Majerska, Cumber, FusionQuest, ZenoButton, IcerTrain, SacredKai and ChristmasQuest work without it.
 
 ## Installing
 
@@ -63,7 +64,7 @@ control before their first move and hand it back after 30 quiet seconds; if anot
 it, they stop and say so.
 
 In the catalog: AutoBuff (the timers window is Mudlet only), BossHelpers (its window too), Casino,
-Chores, CryonFarm, Cumber, FriezaQuest, FusionQuest, Gogeta, Gumshoe, IcerTrain, KaiokenTrain,
+Chores, ChristmasQuest, CryonFarm, Cumber, FriezaQuest, FusionQuest, Gogeta, Gumshoe, IcerTrain, KaiokenTrain,
 Majerska, MoroQuest, NagaMarsh, SacredKai, YamoshiSpawn and ZenoButton. Not in it: Autolearn and DataLords2 (the client
 has official plugins of those names), Chat and Health (Mudlet windows and multi-line triggers),
 MSDP (built into the client) and Score (it hides and rewrites the score sheet, which the client

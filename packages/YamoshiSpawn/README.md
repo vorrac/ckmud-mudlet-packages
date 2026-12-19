@@ -39,3 +39,5 @@ Every stage starts and ends at the Atrium. Go in through the vortexes with `ente
 Each step waits for a specific game line and stops with a message if it doesn't arrive (90 seconds for bosses). A sense reply it doesn't recognise also stops it after 8 seconds, because a wrong `touch` resets the Trial of Perception. Finish the part by hand, walk back to the Atrium and `ys go`.
 
 The routes assume the temple maze is the same every time (mapped from one full run). If a move hits "Alas, you cannot go that way", the room layout in `src/ys.lua` (`ROUTE`, `BACK`, `PERCEPTION_TOUR`, `POWER_TOUR`) needs updating.
+
+While it runs, Gumshoe's repeat waits for it to finish before opening the next case.

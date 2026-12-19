@@ -62,3 +62,5 @@ Celestial Diamond Gemstones can't be bought: they drop from bosses.
 - Goku and Vegeta don't land within 30 seconds, or a boss can't be reached after 5 tries.
 - A boss fight goes 3 minutes without a kill.
 - You die.
+
+While it runs, Gumshoe's repeat waits for it to finish before opening the next case.

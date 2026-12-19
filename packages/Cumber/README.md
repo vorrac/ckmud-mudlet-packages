@@ -48,3 +48,5 @@ to space, `pursue cumber`, and goes `south` into Cumber's Confinement.
 
 A rival that "flies out of nowhere and attacks you" gets the attack; once it's dead the step it
 interrupted is done again.
+
+While it runs, Gumshoe's repeat waits for it to finish before opening the next case.

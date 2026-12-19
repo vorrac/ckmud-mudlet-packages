@@ -708,3 +708,6 @@ function YS.command(cmd, arg)
     info("yellow", "Unknown command. Type ys help")
   end
 end
+
+-- Gumshoe's repeat waits while a run is going (tools/shared/CKMudBusy.lua)
+if type(rawget(_G, "CKMudBusy")) == "table" then CKMudBusy.register("YamoshiSpawn", function() return YS.active end) end

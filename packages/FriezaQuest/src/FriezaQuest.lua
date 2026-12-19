@@ -1020,3 +1020,6 @@ function FQ.command(cmd, arg)
     info("yellow", "Unknown command. Type fq help")
   end
 end
+
+-- Gumshoe's repeat waits while a run is going (tools/shared/CKMudBusy.lua)
+if type(rawget(_G, "CKMudBusy")) == "table" then CKMudBusy.register("FriezaQuest", function() return FQ.active end) end

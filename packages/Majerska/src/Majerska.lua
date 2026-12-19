@@ -448,3 +448,6 @@ function J.command(c, arg)
   elseif c == "stop" then J.stop()
   else J.help() end
 end
+
+-- Gumshoe's repeat waits while a run is going (tools/shared/CKMudBusy.lua)
+if type(rawget(_G, "CKMudBusy")) == "table" then CKMudBusy.register("Majerska", function() return run.active end) end

@@ -44,3 +44,5 @@ enemy until it's dead (attacking again if a fight stops). If a room or an answer
 expects, it stops and says so; `fus start` tries that stage again. Running a stage you already did
 is fine: the "already done" answers count. If the earpiece is lost during King Kai or the drills, it
 does `watch recording` in the Blueprint Archive and starts that stage again.
+
+While it runs, Gumshoe's repeat waits for it to finish before opening the next case.

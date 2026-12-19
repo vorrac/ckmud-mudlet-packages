@@ -1166,3 +1166,6 @@ function N.command(c, arg)
   if c == "reset" then N.progress[me() or "?"] = {}; save(); return info("white", "Forgot this character's guardian seals") end
   info("red", "Unknown command. Type `naga help`.")
 end
+
+-- Gumshoe's repeat waits while a run is going (tools/shared/CKMudBusy.lua)
+if type(rawget(_G, "CKMudBusy")) == "table" then CKMudBusy.register("NagaMarsh", function() return run.active end) end
