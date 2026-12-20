@@ -380,6 +380,22 @@ respond = base
 ok(count("pursue grinch") == 2 and has("kill grinch") and LOG:find("Attacked on the way to grinch", 1, true), "jumped, rival unknown: waits for the kill, then pursue grinch again")
 xmas.stop(true)
 
+-- reinstalled mid-run: the old copy's pursue timer doesn't stop the new run (2026-12-20 live run)
+fresh(); sent, LOG = {}, ""
+respond = function(c) if c == "pursue grinch" then say("You begin tracking Grinch Piccolo's ki...") return end base(c) end
+xmas.start("grinch"); run(30)            -- stuck on the pursue: its 300 s timer is running
+respond = base
+dofile("packages/ChristmasQuest/src/ChristmasQuest.lua")
+fresh(); sent, LOG = {}, ""
+respond = function(c)
+  if c == "kill grinch" then say("[Target: Grinch Piccolo] [Rage: 5%]") return end   -- a long fight
+  base(c)
+end
+xmas.start("grinch"); run(400)
+respond = base
+ok(not LOG:find("Timed out waiting for grinch", 1, true) and xmas._run().active and xmas._run().fight, "reinstalled mid-run: the old timer is gone, the new fight goes on")
+xmas.stop(true)
+
 -- Gumshoe waits while a run is going (CKMudBusy)
 local holds = {}
 gum = { hold = function(n) holds[n] = true end, release = function(n) holds[n] = nil end }

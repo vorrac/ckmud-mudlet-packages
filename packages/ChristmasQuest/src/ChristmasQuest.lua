@@ -20,6 +20,8 @@ end
 
 xmas = xmas or {}
 local X = xmas
+-- reinstalled or updated mid-run: the old copy's timers would still fire and stop the new run
+if type(X._kill) == "function" then pcall(X._kill) end
 
 -- ---------------------------------------------------------------- settings
 X.DEFAULTS = {
@@ -128,6 +130,7 @@ local function setTimer(secs, fn)
 end
 local function stopTimer() if run.timer then killTimer(run.timer); run.timer = nil end end
 local function stopBeat() if run.beat then killTimer(run.beat); run.beat = nil end end
+function X._kill() stopTimer(); stopBeat(); run.active = false end
 
 function X.stop(quiet)
   local was = run.active
