@@ -32,7 +32,8 @@ ok(S.attack == "kill" and S.moon == "finalk moon" and S.gift and S.santa and S.d
 local W
 local NAMES = { "North", "East", "South", "West", "Up", "Down" }
 local function room(title, exits, stuff, map)
-  say(title)
+  say(title); say("Status:  Normal")
+  W.exitsNow, W.stuffNow = exits, stuff
   if map then say("o---------------------------------o"); for _, r in ipairs(map) do say(r) end; say("o---------------------------------o") end
   say("Obvious exits:")
   for _, d in ipairs(NAMES) do if exits[d:lower()] then say(("%-6s-  %s"):format(d, exits[d:lower()])) end end
@@ -96,6 +97,26 @@ local function snowyExits(at)
   for d, t in pairs(SNOWY[at]) do ex[d] = (t == "lane" and LANE) or (t == "door" and V .. "Toy Workshop") or V .. "Snowy Path" end
   return ex
 end
+-- Gohan's junction, west, west, up into Hot Chocolate Central: three levels, each with dead ends,
+-- then up to the Summit (the 2026-11-26 walks)
+local CH = V .. "Hot Chocolate Central"
+local HC = {
+  g = { east = "x", south = "x", west = "h1" }, h1 = { east = "g", west = "h2" }, h2 = { east = "h1", up = "c1" },
+  c1 = { north = "c2", down = "h2" }, c2 = { north = "c3", east = "c4", south = "c1", west = "c5" }, c4 = { west = "c2" }, c5 = { east = "c2" },
+  c3 = { south = "c2", west = "c13", up = "c6" }, c13 = { east = "c3" },
+  c6 = { east = "c7", down = "c3" }, c7 = { north = "c14", east = "c8", south = "c15", west = "c6" }, c14 = { south = "c7" }, c15 = { north = "c7" },
+  c8 = { north = "c9", south = "c16", west = "c7", up = "c10" }, c9 = { south = "c8" }, c16 = { north = "c8" },
+  c10 = { east = "c11", down = "c8" }, c11 = { north = "c17", east = "c12", south = "c18", west = "c10" }, c17 = { south = "c11" }, c18 = { north = "c11" },
+  c12 = { north = "c19", west = "c11", up = "summit" }, c19 = { south = "c12" },
+}
+local function hcTitle(k) return (k == "summit" and V .. "Hot Chocolate Summit") or ((k == "g" or k == "h1" or k == "h2" or k == "x") and V .. "Snowy Path") or CH end
+local function hcRoom(k)
+  if k == "summit" then W.hc = nil; return room(V .. "Hot Chocolate Summit", { up = V .. "Hot Chocolate Peak", down = CH }, not W.got.summit and { xmas.PRESENT } or {}) end
+  local ex = {}
+  for d, t in pairs(HC[k]) do ex[d] = hcTitle(t) end
+  W.hc = k
+  room(hcTitle(k), ex, k == "g" and { "Gohan stands here, sheepish and very much himself again." } or {})
+end
 local DEAD = {}   -- kill target -> what dies
 local function tracked(name) say("You have successfully tracked down " .. name .. "!") end
 
@@ -115,9 +136,17 @@ respond = function(c)
     if p then W.planet = p; say("You step through the portal."); room("a grassy field", { north = "a lush forest" }, {}) end
     return
   end
+  if c == "up" and W.room == V .. "Hot Chocolate Summit" then
+    return room(V .. "Hot Chocolate Peak", { down = V .. "Hot Chocolate Summit" }, not W.lookoutDead and { "A snowman lookout stands watch on the peak, scanning the village below." } or {})
+  end
+  if c == "look" then return room(W.room, W.exitsNow or {}, W.stuffNow) end
   local who = c:match("^pursue (.+)$")
   if who then
-    W.at = nil
+    W.at, W.hc = nil, nil
+    if who == "gohan" then
+      if W.planet ~= "North Pole" then return say("You lose gohan's ki trail.") end
+      hcRoom("g"); return tracked("Gohan")
+    end
     say("You begin tracking " .. who .. "'s ki...")
     local need = ({ ["roshi clause"] = "Earth", grinch = "Earth", conductor = "Iceria" })[who]
     if who == "claus" then return say("You lose Android Santa Clause's ki trail.") end
@@ -126,6 +155,7 @@ respond = function(c)
     if who == "roshi clause" then room("Earth Spaceport", { north = "Central Boulevard" }, { "A old man stands inside the spaceport dressed as Santa Clause." })
       say("Roshi Clause asks, 'Merry Christmas from CKMud! Are you here to collect your daily gift?'"); tracked("Roshi Clause")
     elseif who == "conductor" then room("King Cold Square", { north = "Frost Plaza" }, W.trainUp and { xmas.TRAIN_UP, "A Conductor stands here punching train tickets." } or { "A Conductor stands here punching train tickets." }); tracked("Conductor")
+    elseif who == "lookout" and W.lookoutDead then room("Upper Quarry Rim", { north = "Cable Anchor" }, { "[2] A quarry gang lookout checks the haul road while weighing a sling stone." }); tracked("a quarry gang lookout")
     elseif who == "lookout" then room(V .. "Hot Chocolate Peak", { down = V .. "Hot Chocolate Summit" }, { "A snowman lookout stands watch on the peak, scanning the village below." }); tracked("a snowman lookout")
     elseif who == "krillin" then room(V .. "Toy Workshop", { north = V .. "Toy Workshop", west = V .. "Snowy Path" }, W.guards > 0 and W.presents >= 3 and { "[4] A snowman guard stands here with coal eyes glaring." } or {}); W.door = true; W.at = "door"; tracked("Krillin")
     elseif who == "candy" and W.noCandy then return say("No one is around by that name.")
@@ -198,6 +228,7 @@ respond = function(c)
     if spot and not W.got[spot] then W.got[spot] = true; W.presents = W.presents + 1; say(xmas.GOT) else say("You do not see that here.") end
     return
   end
+  if W.hc and HC[W.hc][c] and HC[W.hc][c] ~= "x" then return hcRoom(HC[W.hc][c]) end
   if W.at and SNOWY[W.at][c] then
     local to = SNOWY[W.at][c]
     if to == "lane" then W.at = nil; W.lane = { 0, 0 }; return laneRoom() end
@@ -340,6 +371,36 @@ ok(W.got.lane and not LOG:find("rooms to the present", 1, true) and #after <= 30
 after = lanePresents(function() W.laneStart = { 0, 0 }; W.presentAt = "0,3" end)
 ok(W.got.lane and LOG:find("wasn't where the map says", 1, true), "present somewhere else: searched for after the map's room")
 W.real, W.noMap, W.presentAt, W.laneStart = nil, nil, nil, nil
+
+-- `xmas from presents` away from the North Pole (2026-12-20: started at the GFHQ, pursue lookout
+-- found a quarry gang lookout): the train first, then the Summit on foot from Gohan
+fresh(); sent, LOG = {}, ""; W.real = true
+xmas.start("presents"); run(400)
+local s0 = table.concat(sent, "|")
+ok(LOG:find("Not at the North Pole", 1, true) and s0:find("give polar conductor|board", 1, true) and not s0:find("finalk moon", 1, true),
+  "from presents, not at the North Pole: takes the train, skips the moon")
+ok(s0:find("board|down|pursue gohan|west|west|up|", 1, true) and not s0:find("pursue lookout", 1, true) and W.got.summit,
+  "  walks to the Summit from Gohan (no pursue lookout) and gets its present")
+ok(W.got.office and W.got.lane and W.guards == 0, "  then the other two, Bulma and the guards")
+xmas.stop(true)
+
+-- `xmas from lookout` with Piccolo's lookout dead: pursue finds a quarry lookout, so walk up to the Peak
+fresh(); sent, LOG = {}, ""; W.planet = "North Pole"; W.room = V .. "Snowy Path"; W.exitsNow = { north = V .. "Snowy Path" }; W.lookoutDead = true
+xmas.start("lookout"); run(300)
+s0 = table.concat(sent, "|")
+ok(LOG:find("isn't on the Hot Chocolate Peak", 1, true) and s0:find("pursue gohan", 1, true) and s0:find("|up|", 1, true)
+  and not s0:find("kill lookout", 1, true) and LOG:find("No snowman lookout on the Hot Chocolate Peak", 1, true),
+  "from lookout, Piccolo's already dead: no quarry lookout fight, walks up to check, on to the presents")
+ok(W.got.summit and W.got.office and W.got.lane, "  and the presents after")
+xmas.stop(true)
+
+-- already at the North Pole: no train
+fresh(); sent, LOG = {}, ""; W.planet = "North Pole"; W.room = V .. "Snowy Path"; W.exitsNow = { north = V .. "Snowy Path" }
+xmas.start("presents"); run(60)
+s0 = table.concat(sent, "|")
+ok(s0:find("^look|down|pursue gohan") and not s0:find("conductor", 1, true), "from presents at the North Pole: straight to the Summit, no train")
+xmas.stop(true)
+W.real = nil
 
 -- no candy on the lane to pursue (2026-12-20 live run): walk there from Krillin's door
 fresh(); sent, LOG = {}, ""; W.room = V .. "Hot Chocolate Peak"; W.real = true; W.noCandy = true

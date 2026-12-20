@@ -5,7 +5,7 @@ Runs the **Christmas event**, from Roshi Clause's daily present to beating **Gri
 | Command | What it does |
 |---|---|
 | `xmas start` | The whole event, in order (below) |
-| `xmas from <stage>` | Start at a stage: `gift`, `ticket`, `moon`, `lookout`, `presents`, `bulma`, `snowmen`, `santa`, `deer`, `corner`, `grinch`, `robot` |
+| `xmas from <stage>` | Start at a stage: `gift`, `ticket`, `moon`, `lookout`, `presents`, `bulma`, `snowmen`, `santa`, `deer`, `corner`, `grinch`, `robot`. From `moon` to `corner`, away from the North Pole, it takes the Polar Express first |
 | `xmas set attack <cmd>` | Attack used on everything that fights back (default `kill`) |
 | `xmas set moon <cmd>` | Any ki attack at the Winter Moon (default `finalk moon`) |
 | `xmas set bag <container>` | Where you keep the Polar Express ticket (default: carried) |
@@ -30,8 +30,10 @@ repeat waits for it (instant transmission doesn't work in Santa's Village anyway
    off). Then to Iceria, `pursue conductor`, `give polar conductor`, `board`. If someone already
    called the train it boards and keeps the ticket. The train runs for 60 minutes.
 3. **Winter Moon:** your moon attack until it shatters.
-4. **Lookout:** `pursue lookout` and kill Piccolo's snowman lookout on the Hot Chocolate Peak.
-5. **Presents:** down to the Hot Chocolate Summit, then the Workshop Office (from Krillin at the Toy
+4. **Lookout:** `pursue lookout` and kill Piccolo's snowman lookout on the Hot Chocolate Peak. If the trail leads
+   anywhere but the Peak (Piccolo's is dead already), it walks up to the Peak to check instead.
+5. **Presents:** down to the Hot Chocolate Summit (from anywhere else at the North Pole it walks there:
+   Gohan's spot on the Snowy Path, west, west, then up through Hot Chocolate Central), then the Workshop Office (from Krillin at the Toy
    Workshop door: north, east, north), then Candy Cane Lane (`pursue candy`; when there's no candy to track, it walks there along the
    Snowy Path from Krillin's door, following the exits until one leads into the lane). The lane is a fixed maze and
    the present is always in the same dead end, so it works out which lane room you're in from the

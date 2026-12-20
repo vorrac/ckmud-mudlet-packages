@@ -75,6 +75,9 @@ X.HANDED    = "^You hand Bulma %d+ of Santa's stolen presents"
 X.ALL_BACK  = "Bulma says, 'That is all of them!"
 X.SOME_BACK = "^Bulma says, 'Thanks! That makes (%d) of 3"
 X.SNOWY     = "Santa's Village: Snowy Path"
+X.CENTRAL   = "Santa's Village: Hot Chocolate Central"
+X.SUMMIT    = "Santa's Village: Hot Chocolate Summit"
+X.PEAK      = "Santa's Village: Hot Chocolate Peak"
 X.SLUSH     = "[Quest: Vegeta] Piccolo's snowmen are nothing but slush now."
 X.FLED      = "Robot Santa hops on his sleigh and flies off."
 X.SUMMONED  = "[Quest: Robot Santa] Hoooo Hoooo Hoooo!"
@@ -121,6 +124,7 @@ X.LANE_ROOMS = {
 X.LANE_PRESENT = "-3,2"
 X.KEYPAD_HERE = "A Magical Keypad is affixed to the locked door."
 X.STAGES = { "gift", "ticket", "moon", "lookout", "presents", "bulma", "snowmen", "santa", "deer", "corner", "grinch", "robot" }
+X.AT_POLE = { moon = true, lookout = true, presents = true, bulma = true, snowmen = true, santa = true, deer = true, corner = true }
 
 local function anyMatch(l, list) for _, p in ipairs(list) do if l:find(p) then return true end end end
 
@@ -152,6 +156,11 @@ local STAGE = {}
 local function nextStage()
   stopBeat()
   run.fight, run.room, run.handler, run.retry = nil, nil, nil, nil
+  -- took the train for `xmas from <stage>`: on to that stage
+  if run.resumeAt and run.stage == "ticket" then
+    for i, s in ipairs(X.STAGES) do if s == run.resumeAt then run.at = i - 1 end end
+    run.resumeAt = nil
+  end
   run.at = run.at + 1
   local name = X.STAGES[run.at]
   if not name then
@@ -352,11 +361,22 @@ STAGE.moon = function()
   shoot()
 end
 
+local toSummit   -- on foot to the Hot Chocolate Summit (below, with the other walks)
 -- ---- Piccolo's snowman lookout on the Hot Chocolate Peak
 STAGE.lookout = function()
   info("white", "Piccolo's snowman lookout")
+  local function onPeak()
+    if run.room and run.room.lookout then return fight("lookout", "a snowman lookout", function() nextStage() end) end
+    skip("No snowman lookout on the Hot Chocolate Peak: on to the presents")
+  end
   pursue("lookout", function()
-    fight("lookout", "a snowman lookout", function() nextStage() end)
+    if run.room and run.room.title == X.PEAK then return onPeak() end
+    -- another lookout somewhere else (Piccolo's is dead already?): walk up to the Peak and look
+    info("yellow", "That lookout isn't on the Hot Chocolate Peak: walking up there")
+    toSummit(function()
+      send("up")
+      waitFor("the Peak", 10, function(l) if l == X.PEAK then setTimer(1, onPeak); return true end end)
+    end, function(why) skip("Can't reach the Hot Chocolate Peak (" .. why .. "): on to the presents") end)
   end, function(l) skip("No snowman lookout (" .. l .. "): on to the presents") end)
 end
 
@@ -464,23 +484,27 @@ local function searchLane(done)
     if l == X.GOT then return counted(done) end
   end, function() info("yellow", "The present wasn't where the map says: searching the lane"); search(done) end)
 end
--- to Candy Cane Lane on foot: through the Snowy Path rooms (their exits name the rooms next door)
--- until one has an exit to the lane; Krillin's door is a known start (2026-12-20: no candy to pursue)
-local function toLane(arrived, lost)
-  local pos, seen, back, moves = { 0, 0 }, { ["0,0"] = true }, {}, 0
+-- on foot to the room titled `goal`, through rooms titled as in `through`, following their exits
+-- (they name the rooms next door) in `order`, back out of dead ends; arrived() or lost(why)
+local STEP3 = { north = { 0, 1, 0 }, south = { 0, -1, 0 }, east = { 1, 0, 0 }, west = { -1, 0, 0 }, up = { 0, 0, 1 }, down = { 0, 0, -1 } }
+local OPP3 = { north = "south", south = "north", east = "west", west = "east", up = "down", down = "up" }
+local function seek(goal, through, order, arrived, lost, most)
+  local pos, back, moves = { 0, 0, 0 }, {}, 0
+  local function key(p, d) d = d and STEP3[d] or { 0, 0, 0 }; return (p[1] + d[1]) .. "," .. (p[2] + d[2]) .. "," .. (p[3] + d[3]) end
+  local seen = { [key(pos)] = true }
   local look
   local function move(dir, backing)
     moves = moves + 1
-    if moves > 60 then return lost("no way through the Snowy Path") end
+    if moves > (most or 60) then return lost("no way found in " .. (most or 60) .. " moves") end
     run.room = nil
     send(dir)
     local got = false
     waitFor("the next room", 15, function(l)
       if l:find("^Santa's Village: ") and not got then
         got = true
-        local d = STEP[dir]; pos = { pos[1] + d[1], pos[2] + d[2] }
-        if not backing then back[#back + 1] = OPP[dir] end
-        seen[pos[1] .. "," .. pos[2]] = true
+        pos = { pos[1] + STEP3[dir][1], pos[2] + STEP3[dir][2], pos[3] + STEP3[dir][3] }
+        if not backing then back[#back + 1] = OPP3[dir] end
+        seen[key(pos)] = true
         setTimer(1, look)   -- in case no prompt shows
         return
       end
@@ -490,18 +514,34 @@ local function toLane(arrived, lost)
   end
   look = function()
     local r = run.room or {}
-    if r.title == X.LANE then return arrived() end
+    if r.title == goal then return arrived() end
     local ex = r.exits or {}
-    for _, dir in ipairs({ "west", "north", "south", "east" }) do if ex[dir] == X.LANE then return move(dir) end end
-    for _, dir in ipairs({ "west", "north", "south", "east" }) do
-      local d = STEP[dir]
-      if ex[dir] == X.SNOWY and not seen[(pos[1] + d[1]) .. "," .. (pos[2] + d[2])] then return move(dir) end
+    for _, dir in ipairs(order) do if ex[dir] == goal then return move(dir) end end
+    for _, dir in ipairs(order) do
+      if ex[dir] and through[ex[dir]] and not seen[key(pos, dir)] then return move(dir) end
     end
     local b = table.remove(back)
-    if not b then return lost("no exit to it on the Snowy Path") end
+    if not b then return lost("explored every way") end
     move(b, true)
   end
   look()
+end
+-- to Candy Cane Lane on foot: through the Snowy Path rooms until one has an exit to the lane;
+-- Krillin's door is a known start (2026-12-20: no candy to pursue)
+local function toLane(arrived, lost)
+  seek(X.LANE, { [X.SNOWY] = true }, { "west", "north", "south", "east" }, arrived, lost)
+end
+-- to the Hot Chocolate Summit: Gohan's junction on the Snowy Path, west, west, up into Hot Chocolate
+-- Central, and on up through its levels (2026-11-26 logs) - pursue lookout finds other lookouts once
+-- Piccolo's is dead
+toSummit = function(arrived, lost)
+  local r = run.room
+  if r and r.title == X.SUMMIT then return arrived() end
+  local function climb()
+    seek(X.SUMMIT, { [X.SNOWY] = true, [X.CENTRAL] = true }, { "up", "west", "north", "east", "south", "down" }, arrived, lost, 150)
+  end
+  if r and (r.title == X.CENTRAL or r.title == X.PEAK) then return climb() end
+  pursue("gohan", climb, function(l) lost("can't find Gohan: " .. l) end)
 end
 local function walkToLane(done)
   local function go()
@@ -524,8 +564,12 @@ end
 STAGE.presents = function()
   info("white", "Santa's stolen presents")
   run.presents = run.presents or 0
-  -- after the lookout we stand on the Peak; the Summit is just below
-  send("down")
+  if run.room and run.room.title == X.SUMMIT then
+    run.room = nil; send("look")
+  else
+    -- after the lookout we stand on the Peak; the Summit is just below
+    send("down")
+  end
   waitFor("the Summit", 10, function(l)
     if l == "Santa's Village: Hot Chocolate Summit" then setTimer(0.3, function() getPresent(function()
       pursue("krillin", function()
@@ -535,8 +579,8 @@ STAGE.presents = function()
       end)
     end) end); return true end
     if l == "Alas, you cannot go that way..." then
-      info("yellow", "Not on the Hot Chocolate Peak: tracking the lookout's spot first")
-      pursue("lookout", function() STAGE.presents() end, function() fail("Can't find the Hot Chocolate Summit") end)
+      info("yellow", "Not on the Hot Chocolate Peak: walking to the Summit from Gohan")
+      toSummit(function() STAGE.presents() end, function(why) fail("Can't find the Hot Chocolate Summit (" .. why .. ")") end)
       return true
     end
   end)
@@ -693,7 +737,19 @@ function X.start(from)
   -- started past Santa's house: Robot Santa's Iceria fights only if asked for by name
   if from == "robot" then run.santaFled = true end
   info("green", "Christmas: " .. (from and ("from " .. from) or "Roshi Clause to Grinch Piccolo"))
-  nextStage()
+  if not X.AT_POLE[from or ""] then return nextStage() end
+  -- these stages are at the North Pole: elsewhere, take the Polar Express first
+  run.room = nil
+  send("look")
+  waitFor("a look around", 5, function(l)
+    if l:find("^Santa's Village: ") then nextStage(); return true end
+    if l:find("^Status:%s") then
+      info("white", "Not at the North Pole: the Polar Express first, then " .. from)
+      run.resumeAt = from
+      for i, s in ipairs(X.STAGES) do if s == "ticket" then run.at = i - 1 end end
+      nextStage(); return true
+    end
+  end, nextStage)
 end
 
 -- A rival jumps you: fight back, then pick up where it was
@@ -722,6 +778,7 @@ function X.line(l)
     if d and DIRS[d] then run.room.exits[DIRS[d]] = to else run.exitsOpen = false end
   end
   if l == X.PRESENT and run.room then run.room.present = true end
+  if run.room and l:find("^A snowman lookout stands watch") then run.room.lookout = true end
   if l == X.KEYPAD_HERE and run.room then run.room.keypad = true end
   if l == X.TRAIN_UP then run.trainUp = true end
   if l:find("^%[Target: ") and run.fight then run.fight.seen = now() end
