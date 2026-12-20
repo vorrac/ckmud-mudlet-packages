@@ -26,16 +26,18 @@ local function count(c) local n = 0; for _, s in ipairs(sent) do if s == c then 
 
 dofile("packages/ChristmasQuest/src/ChristmasQuest.lua")
 local S = xmas.set
-ok(S.attack == "kill" and S.moon == "kishot moon" and S.gift and S.santa and S.deer, "defaults: kill, kishot moon, everything on")
+ok(S.attack == "kill" and S.moon == "finalk moon" and S.gift and S.santa and S.deer, "defaults: kill, finalk moon, everything on")
 
 -- ---------------------------------------------------------------- the model
 local W
 local NAMES = { "North", "East", "South", "West", "Up", "Down" }
-local function room(title, exits, stuff)
+local function room(title, exits, stuff, map)
   say(title)
+  if map then say("o---------------------------------o"); for _, r in ipairs(map) do say(r) end; say("o---------------------------------o") end
   say("Obvious exits:")
   for _, d in ipairs(NAMES) do if exits[d:lower()] then say(("%-6s-  %s"):format(d, exits[d:lower()])) end end
   for _, s in ipairs(stuff or {}) do say(s) end
+  say(""); say("[Time: 15:00]")
   W.room = title
 end
 local V = "Santa's Village: "
@@ -49,30 +51,72 @@ local LANEMAP = {
   ["-1,-2"] = { north = LANE },
 }
 local STEP = { n = { 0, 1 }, s = { 0, -1 }, e = { 1, 0 }, w = { -1, 0 }, north = { 0, 1 }, south = { 0, -1 }, east = { 1, 0 }, west = { -1, 0 } }
+-- the real lane (W.real): its exits and the map the game draws, from the package's own data
+local FULL = { n = "north", s = "south", e = "east", w = "west" }
+local function realExits(k)
+  local e = {}
+  for ch in (xmas.LANE_ROOMS[k] or ""):gmatch(".") do e[FULL[ch]] = LANE end
+  if not xmas.LANE_ROOMS[k] then   -- a room nobody has seen: a dead end with the way back
+    local x, y = k:match("^(-?%d+),(-?%d+)$"); x, y = tonumber(x), tonumber(y)
+    for ch, d in pairs({ n = { 0, 1, "s" }, s = { 0, -1, "n" }, e = { 1, 0, "w" }, w = { -1, 0, "e" } }) do
+      if (xmas.LANE_ROOMS[(x + d[1]) .. "," .. (y + d[2])] or ""):find(d[3], 1, true) then e[FULL[ch]] = LANE end
+    end
+  end
+  if k == "0,0" then e.east = V .. "Snowy Path" end
+  return e
+end
+local function window(x, y)   -- 11 rows of 33, you in the middle
+  local rows = {}
+  for r = 0, 10 do
+    local t = {}
+    for c = 0, 32 do
+      local R = xmas.LANE_MAP[r - y + 1]
+      local col = c + 2 * x - xmas.LANE_MAP_COL + 1
+      t[#t + 1] = (R and col >= 1 and col <= #R) and R:sub(col, col) or " "
+    end
+    rows[#rows + 1] = r == 5 and (table.concat(t, "", 1, 17) .. "\240\159\167\141" .. table.concat(t, "", 19)) or table.concat(t)
+  end
+  return rows
+end
 local function laneRoom()
   local k = W.lane[1] .. "," .. W.lane[2]
+  if W.real then
+    return room(LANE, realExits(k), (k == (W.presentAt or xmas.LANE_PRESENT) and not W.got.lane) and { xmas.PRESENT } or { "A Gingerbread Cookie is looking for milk here." }, (not W.noMap) and window(W.lane[1], W.lane[2]) or nil)
+  end
   room(LANE, LANEMAP[k], (k == "-1,-2" and not W.got.lane) and { xmas.PRESENT } or { "A Gingerbread Cookie is looking for milk here." })
 end
 local DEAD = {}   -- kill target -> what dies
 local function tracked(name) say("You have successfully tracked down " .. name .. "!") end
 
 local function fresh()
+  xmas.set.giftAt = nil
   W = { room = "Galactic Federation HeadQuarters", ticket = true, gift = true, moon = 3, got = {}, presents = 0, guards = 4,
         lane = nil, deerAt = 1, santaHp = 4, grinchHits = 0, keyed = false }
 end
 
 respond = function(c)
-  if c == "crecall" then W.room = "Galactic Federation HeadQuarters"; return end
-  if c == "leave" then say("You fly up into the air."); room("Galactic Federation HeadQuarters", { north = "The dark expanse of space" }, { xmas.SPACE }); return end
+  if c == "recall" then W.room = "King Kai's Planet"; W.walk = {}; return end
+  if c == "press button" then W.room = "Grand Atrium"; return end
+  if W.walk and (c == "n" or c == "s" or c == "w") and W.room == "Grand Atrium" then table.insert(W.walk, c); return end
+  if c == "enter vortex" and W.walk then
+    local p = ({ ["s s"] = "Earth", ["n w w"] = "Iceria" })[table.concat(W.walk, " ")]
+    W.walk = nil
+    if p then W.planet = p; say("You step through the portal."); room("a grassy field", { north = "a lush forest" }, {}) end
+    return
+  end
   local who = c:match("^pursue (.+)$")
   if who then
     say("You begin tracking " .. who .. "'s ki...")
-    if who == "claus" then room("Earth Spaceport", { north = "Central Boulevard" }, { "A old man stands inside the spaceport dressed as Santa Clause." })
+    local need = ({ ["roshi clause"] = "Earth", grinch = "Earth", conductor = "Iceria" })[who]
+    if who == "claus" then return say("You lose Android Santa Clause's ki trail.") end
+    if who == "santa" and W.santaHp < 4 and W.planet ~= "Iceria" then return say("You lose " .. who .. "'s ki trail.") end   -- flew off to Iceria
+    if need and W.planet ~= need then return say("You lose " .. who .. "'s ki trail.") end
+    if who == "roshi clause" then room("Earth Spaceport", { north = "Central Boulevard" }, { "A old man stands inside the spaceport dressed as Santa Clause." })
       say("Roshi Clause asks, 'Merry Christmas from CKMud! Are you here to collect your daily gift?'"); tracked("Roshi Clause")
     elseif who == "conductor" then room("King Cold Square", { north = "Frost Plaza" }, W.trainUp and { xmas.TRAIN_UP, "A Conductor stands here punching train tickets." } or { "A Conductor stands here punching train tickets." }); tracked("Conductor")
     elseif who == "lookout" then room(V .. "Hot Chocolate Peak", { down = V .. "Hot Chocolate Summit" }, { "A snowman lookout stands watch on the peak, scanning the village below." }); tracked("a snowman lookout")
     elseif who == "krillin" then room(V .. "Toy Workshop", { north = V .. "Toy Workshop", west = V .. "Snowy Path" }, W.guards > 0 and W.presents >= 3 and { "[4] A snowman guard stands here with coal eyes glaring." } or {}); W.door = true; tracked("Krillin")
-    elseif who == "candy" then W.lane = { 0, 0 }; laneRoom(); tracked("Orange Hard Candy")
+    elseif who == "candy" then W.lane = W.laneStart or { 0, 0 }; laneRoom(); tracked("Orange Hard Candy")
     elseif who == "bulma" then
       if W.presents >= 3 then say("You hand Bulma 3 of Santa's stolen presents and she stacks them beside the train.") end
       room(V .. "Snowy Path", { north = V .. "Snowy Path" }, { "The Polar Express is awaiting passengers here." }); tracked("Bulma")
@@ -98,6 +142,12 @@ respond = function(c)
     else say("Roshi Clause says, 'My list says you you still have 493 minutes till your eligible again, Nice try ") end
     return
   end
+  if c == "inventory" then
+    say(xmas.INV_START); say("o------------------------------------------------------------o"); say("(79) a power tab")
+    if W.ticket then say(W.tickets and ("( " .. W.tickets .. ") " .. xmas.TICKET) or xmas.TICKET) end
+    say("Zeno Button (Tier 6)"); say("o------------------------------------------------------------o"); say(xmas.INV_END)
+    return
+  end
   if c == "unwrap" then say("With childlike excitement you speedily unwrap A beautifully wrapped christmas present."); say("- A Ticket to the Polar Express (1)"); W.ticket = true; return end
   if c == "give polar conductor" then
     if not W.ticket then say("You don't seem to have a polar."); return end
@@ -108,10 +158,11 @@ respond = function(c)
   if c:match("^get polar ") then if W.bagTicket then W.ticket = true; say("You get A Ticket to the Polar Express from Medicine Cabinet.") end; return end
   if c == "board" then
     if not W.trainUp then say("There is no train here."); return end
+    W.planet = "North Pole"
     say(xmas.BOARDED); say("Bulma says, 'Welcome to the North Pole! Piccolo's Winter Moon has to go first: fire your strongest ")
     room(V .. "Snowy Path", { north = V .. "Snowy Path" }, { "The Polar Express is awaiting passengers here." }); return
   end
-  if c == "kishot moon" then
+  if c == "finalk moon" then
     if W.moon <= 0 then say("They aren't here."); return end
     W.moon = W.moon - 1
     if W.moon > 0 then say("Your ki shot slams into the Winter Moon for 1,000,000 damage!")
@@ -125,25 +176,26 @@ respond = function(c)
   end
   if c == "get present" then
     local spot = (W.room == V .. "Hot Chocolate Summit" and "summit") or (W.room == V .. "Workshop Office" and "office")
-      or (W.room == LANE and W.lane and W.lane[1] == -1 and W.lane[2] == -2 and "lane")
+      or (W.room == LANE and W.lane and ((W.real and (W.lane[1] .. "," .. W.lane[2]) == (W.presentAt or xmas.LANE_PRESENT))
+            or (not W.real and W.lane[1] == -1 and W.lane[2] == -2)) and "lane")
     if spot and not W.got[spot] then W.got[spot] = true; W.presents = W.presents + 1; say(xmas.GOT) else say("You do not see that here.") end
     return
   end
   if W.room == LANE and STEP[c] then
     local d = STEP[c]
     local k = W.lane[1] .. "," .. W.lane[2]
-    if LANEMAP[k][c] ~= LANE then say("Alas, you cannot go that way..."); return end
+    if (W.real and realExits(k) or LANEMAP[k])[c] ~= LANE then say("Alas, you cannot go that way..."); return end
     W.lane = { W.lane[1] + d[1], W.lane[2] + d[2] }; laneRoom(); return
   end
-  -- Toy Workshop: door -> n -> e -> n is the Workshop Office; door -> n -> e -> e is the keypad
+  -- Toy Workshop (from the 2026-12 logs): door -> n -> e -> n is the Workshop Office; door -> n -> e -> e -> e is the keypad
   if c == "n" or c == "e" or c == "s" then
     W.walk = (W.door and "" or (W.walk or "")) .. c; W.door = false
-    local t = ({ n = V .. "Toy Workshop", ne = V .. "Toy Workshop", nen = V .. "Workshop Office", nee = V .. "Toy Workshop", neen = V .. "Back Office", neens = V .. "Toy Workshop" })[W.walk]
-    if W.walk == "neen" and not W.doorOpen then say("Alas, you cannot go that way..."); return end
+    local t = ({ n = V .. "Toy Workshop", ne = V .. "Toy Workshop", nen = V .. "Workshop Office", nee = V .. "Toy Workshop", neee = V .. "Toy Workshop", neeen = V .. "Back Office", neeens = V .. "Toy Workshop" })[W.walk]
+    if W.walk == "neeen" and not W.doorOpen then say("Alas, you cannot go that way..."); return end
     if not t then say("Alas, you cannot go that way..."); return end
-    room(t, { south = "x" }, (t == V .. "Workshop Office" and not W.got.office) and { xmas.PRESENT } or (W.walk == "nee" and { "A Magical Keypad is affixed to the locked door." } or {})); return
+    room(t, { south = "x" }, (t == V .. "Workshop Office" and not W.got.office) and { xmas.PRESENT } or (W.walk == "neee" and { xmas.KEYPAD_HERE } or {})); return
   end
-  if c == "say buns" then say("You say, 'buns'"); if W.walk == "nee" then W.doorOpen = true; say("The door slides open.") end; return end
+  if c == "say buns" then say("You say, 'buns'"); if W.walk == "neee" then W.doorOpen = true; say("The door slides open.") end; return end
   if c == "get all safe" then if W.room == V .. "Back Office" then W.keyed = true; say("You get Key to Santa's House from Snowglobe Safe.") end; return end
   if c == "corner" then
     say("You box Piccolo into the corner of the stall, and Goku appears behind him with two fingers to his forehead.")
@@ -181,19 +233,19 @@ end
 fresh(); W.firstWait = 2
 xmas.start(); run(900)
 local s = table.concat(sent, "|")
-ok(s:find("crecall|leave|pursue claus|say yes|unwrap", 1, true), "gift: to space, pursue claus, say yes, unwrap")
+ok(s:find("recall|press button|s|s|enter vortex|pursue roshi clause|say yes|unwrap", 1, true), "gift: Zeno Button to Earth, pursue roshi clause, say yes, unwrap")
 ok(s:find("pursue conductor|give polar conductor|board", 1, true), "train: the Conductor, the ticket, board")
-ok(count("kishot moon") == 3, "the Winter Moon: kishot until it shatters (3)")
+ok(count("finalk moon") == 3, "the Winter Moon: finalk until it shatters (3)")
 ok(s:find("pursue lookout|kill lookout|down|get present", 1, true), "the lookout, then the Summit present")
 ok(s:find("pursue krillin|n|e|n|get present|pursue candy", 1, true), "the Workshop Office present, then Candy Cane Lane")
 ok(W.got.summit and W.got.office and W.got.lane and W.presents == 3, "all three presents (the lane searched past a dead end)")
 ok(s:find("pursue bulma|pursue krillin|kill snowman", 1, true) and W.guards == 0, "Bulma takes them, then the four snowman guards")
-ok(s:find("n|e|e|say buns|n|get all safe|pursue jingle|kill jingle", 1, true), "Santa's house: the keypad, the safe's key, the elves")
+ok(s:find("n|e|e|e|say buns|n|get all safe|pursue jingle|kill jingle", 1, true), "Santa's house: the keypad, the safe's key, the elves")
 ok(s:find("pursue elfie|kill elfie|get all|pursue santa|kill santa|pursue dasher", 1, true), "Robot Santa until he flies off, then the reindeer")
 ok(W.deerAt == 10, "all nine reindeer")
-ok(s:find("pursue rudolph|kill rudolph|get all|pursue piccolo|corner|crecall|leave|pursue grinch|kill grinch", 1, true), "corner Piccolo, then Grinch Piccolo on Earth")
+ok(s:find("pursue rudolph|kill rudolph|get all|pursue piccolo|corner|recall|press button|s|s|enter vortex|pursue grinch|kill grinch", 1, true), "corner Piccolo, then Grinch Piccolo on Earth")
 ok(count("kill grinch") >= 3, "the raid: the attack goes out again while it drags on")
-ok(W.santaHp == 0 and s:find("pursue grinch.*crecall|leave|pursue santa"), "Robot Santa last, on Iceria, followed each time he flies off")
+ok(W.santaHp == 0 and s:find("pursue grinch.*recall|press button|n|w|w|enter vortex|pursue santa"), "Robot Santa last, on Iceria, followed each time he flies off")
 ok(LOG:find("Christmas done: Grinch Piccolo is beaten and Robot Santa too", 1, true), "ends saying so")
 ok(not xmas._run().active and next(timers) == nil, "nothing left running")
 
@@ -204,32 +256,77 @@ W.ticket, W.bagTicket = false, true
 xmas.command("set", "gift off"); xmas.command("set", "santa off"); xmas.command("set", "deer off"); xmas.command("set", "bag cabinet")
 xmas.start(); run(900)
 s = table.concat(sent, "|")
-ok(not has("pursue claus") and not has("pursue jingle") and not has("pursue dasher") and not has("pursue santa"), "gift, Santa and reindeer off: none of them")
-ok(s:find("give polar conductor|get polar cabinet|give polar conductor|board", 1, true), "no ticket on you: out of the bag, then given")
+ok(not has("pursue roshi clause") and not has("pursue jingle") and not has("pursue dasher") and not has("pursue santa"), "gift, Santa and reindeer off: none of them")
+ok(s:find("inventory|get polar cabinet|recall", 1, true) and s:find("pursue conductor|give polar conductor|board", 1, true), "not in the inventory: out of the bag first, then given")
 ok(LOG:find("Grinch Piccolo is beaten", 1, true) and not LOG:find("Robot Santa too", 1, true), "still beats Grinch Piccolo")
 xmas.command("set", "gift on"); xmas.command("set", "santa on"); xmas.command("set", "deer on"); xmas.command("set", "bag none")
 
 -- no ticket anywhere: says where to get one
 fresh(); sent, LOG = {}, ""; W.ticket = false; W.gift = false
 xmas.start(); run(120)
-ok(LOG:find("next present in 493 minutes", 1, true) and LOG:find("No Ticket to the Polar Express", 1, true), "gift too soon and no ticket: stops and says so")
+ok(LOG:find("already gave you today's present, the next one in 8h 13m", 1, true), "Roshi says too soon: says when the next one is")
+ok(has("inventory") and LOG:find("No Ticket to the Polar Express in your inventory. Roshi Clause already gave you", 1, true) and not has("pursue conductor"), "no ticket in the inventory: stops and says so")
+ok(xmas.set.giftAt and math.abs(xmas.set.giftAt + 24 * 3600 - 493 * 60 - getEpoch()) < 5, "remembers when the next present is due")
+
+-- present collected within 24 hours: no Roshi, the ticket from the inventory
+fresh(); sent, LOG = {}, ""; W.ticket = true; W.tickets = 2
+xmas.set.giftAt = getEpoch() - 3600
+xmas.start(); run(60)
+ok(not has("pursue roshi clause") and LOG:find("already collected, the next one in 23h 00m", 1, true), "present collected an hour ago: Roshi skipped")
+ok(sent[1] == "inventory" and has("pursue conductor") and has("give polar conductor"), "  the ticket found in the inventory ( 2), on to the Conductor")
+xmas.stop(true)
+
+-- present collected, no ticket either: says so before going anywhere
+fresh(); sent, LOG = {}, ""; W.ticket = false
+xmas.set.giftAt = getEpoch() - 600
+xmas.start(); run(60)
+ok(#sent == 1 and sent[1] == "inventory" and LOG:find("No Ticket to the Polar Express in your inventory. Roshi Clause's present is already collected, the next one in 23h 50m", 1, true), "present collected and no ticket: stops and says so")
+
+-- a present collected in the whole-event run: remembered
+fresh(); sent, LOG = {}, ""
+xmas.start(); run(60)
+ok(has("pursue roshi clause") and xmas.set.giftAt and getEpoch() - xmas.set.giftAt < 120, "new present: when is remembered")
+xmas.stop(true)
 
 -- the train is already there: board without a ticket
-fresh(); sent, LOG = {}, ""; W.ticket = false; W.trainUp = true
+fresh(); sent, LOG = {}, ""; W.ticket = true; W.trainUp = true
 xmas.start("ticket"); run(30)
 ok(has("board") and not has("give polar conductor"), "train already called: just boards")
 xmas.stop(true)
 
+-- the real Candy Cane Lane: the map says where you are, the shortest way and the present in one go
+local function lanePresents(setup)
+  fresh(); sent, LOG = {}, ""; W.room = V .. "Hot Chocolate Peak"; W.real = true
+  setup()
+  xmas.start("presents"); run(200)
+  local at = 0
+  for i, c in ipairs(sent) do if c == "pursue candy" then at = i end end
+  local after = {}
+  for i = at + 1, #sent do if sent[i] == "pursue bulma" then break end; after[#after + 1] = sent[i] end
+  xmas.stop(true)
+  return after
+end
+local after = lanePresents(function() W.laneStart = { 0, 0 } end)
+ok(W.got.lane and table.concat(after, " "):find("^south west west west west north north north north east east east south south west west north get present") and LOG:find("Candy Cane Lane: 17 rooms to the present", 1, true),
+  "lane from the entrance: the 17 moves to the present and get present, no searching")
+after = lanePresents(function() W.laneStart = { -1, 1 } end)
+ok(W.got.lane and table.concat(after, " "):find("^west west north get present"), "lane from the middle: west, west, north")
+after = lanePresents(function() W.laneStart = { 0, 0 }; W.noMap = true end)
+ok(W.got.lane and not LOG:find("rooms to the present", 1, true) and #after <= 30, "no map: searched room by room, still found (" .. #after .. " commands)")
+after = lanePresents(function() W.laneStart = { 0, 0 }; W.presentAt = "0,3" end)
+ok(W.got.lane and LOG:find("wasn't where the map says", 1, true), "present somewhere else: searched for after the map's room")
+W.real, W.noMap, W.presentAt, W.laneStart = nil, nil, nil, nil
+
 -- a moon that's already broken
 fresh(); sent, LOG = {}, ""; W.moon = 0; W.room = V .. "Snowy Path"
 xmas.start("moon"); run(60)
-ok(count("kishot moon") == 3 and LOG:find("No hit on the Winter Moon", 1, true) and has("pursue lookout"), "moon already broken: 3 tries, then on to the lookout")
+ok(count("finalk moon") == 3 and LOG:find("No hit on the Winter Moon", 1, true) and has("pursue lookout"), "moon already broken: 3 tries, then on to the lookout")
 xmas.stop(true)
 
 -- a custom moon attack
 xmas.command("set", "moon kamehameha moon")
 ok(S.moon == "kamehameha moon", "xmas set moon")
-xmas.command("set", "moon kishot moon")
+xmas.command("set", "moon finalk moon")
 
 -- a rival on the way: fought, then the pursue again
 fresh(); sent, LOG = {}, ""; W.room = V .. "Snowy Path"
@@ -247,6 +344,40 @@ end
 xmas.start("lookout"); run(40)
 respond = base
 ok(has("kill phlox") and count("pursue lookout") == 2 and has("kill lookout"), "a rival: fought, then pursue lookout again")
+xmas.stop(true)
+
+-- the other rival line, on the way to Grinch Piccolo (2026-12-20 live run)
+fresh(); sent, LOG = {}, ""; jumped = false
+respond = function(c)
+  if c == "pursue grinch" and not jumped then
+    jumped = true
+    say("You begin tracking Grinch Piccolo's ki..."); say("a grassy field")
+    say("The sky splits open as Tavon the Human crashes down upon you, wreathed in a blazing aura!")
+    say("This is no ordinary rival."); say("You are attacked and lose the trail!"); say("[Target: Tavon the Human] [Rage: 5%]")
+    return
+  end
+  if c == "kill tavon" then say("Tavon the Human is dead!  R.I.P."); return end
+  base(c)
+end
+xmas.start("grinch"); run(120)
+respond = base
+ok(has("kill tavon") and count("pursue grinch") == 2 and has("kill grinch") and LOG:find("Rival: Tavon the Human", 1, true), "a rival from the sky on the way to Grinch: fought, then pursue grinch again")
+xmas.stop(true)
+
+-- jumped with no rival line we know (another package fights it): pursue again once it's dead
+fresh(); sent, LOG = {}, ""; jumped = false
+respond = function(c)
+  if c == "pursue grinch" and not jumped then
+    jumped = true
+    say("You begin tracking Grinch Piccolo's ki..."); say("Something strange happens."); say("You are attacked and lose the trail!")
+    tempTimer(20, function() say("Odd Thing is dead!  R.I.P.") end)
+    return
+  end
+  base(c)
+end
+xmas.start("grinch"); run(120)
+respond = base
+ok(count("pursue grinch") == 2 and has("kill grinch") and LOG:find("Attacked on the way to grinch", 1, true), "jumped, rival unknown: waits for the kill, then pursue grinch again")
 xmas.stop(true)
 
 -- Gumshoe waits while a run is going (CKMudBusy)

@@ -87,7 +87,7 @@ respond = function(c)
   elseif c:match("^pursue ") then
     local who = byKey[c:sub(8)]
     assert(who and alive[who], "pursue " .. c)
-    if who == "Kragul" and not rivalDone then say("Transform the Changeling flies out of nowhere and attacks you!"); return end
+    if who == "Kragul" and not rivalDone then say("The sky splits open as Transform the Changeling crashes down upon you, wreathed in a blazing aura!"); return end
     here = who
     say("You have successfully tracked down " .. who .. "!")
   elseif c == "de transform" then rivalDone = true; say("Transform the Changeling is dead!  R.I.P.")

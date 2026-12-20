@@ -101,7 +101,7 @@ local function world(startCard, opts)
       say("Galactic Federation HeadQuarters"); say("Gravity: Vacuum    Regen: Normal"); say("You can 'land' here.")
     elseif c == "pursue rusk" then
       assert(here ~= "The dark expanse of space" or not opts.mustTravel, "pursue before going to space")
-      if rivalOnce then rivalOnce = false; say("Turnip the Saiyan flies out of nowhere and attacks you!"); return end
+      if rivalOnce then rivalOnce = false; say("The sky splits open as Turnip the Saiyan crashes down upon you, wreathed in a blazing aura!"); say("You are attacked and lose the trail!"); return end
       say("You begin tracking Chief Rusk's ki..."); here = "Guard Withdrawal Post"; say(here); say("You have successfully tracked down Chief Rusk!")
     elseif c == "de turnip" then say("Turnip the Saiyan is dead!  R.I.P.")
     elseif c == "say containment" then

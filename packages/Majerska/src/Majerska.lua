@@ -423,6 +423,7 @@ end
 function J.line(l)
   if type(l) ~= "string" then return end
   local rival = l:match("^(.-) flies out of nowhere and attacks you!")
+    or l:match("^The sky splits open as (.-) crashes down upon you")
   if rival then return J.rival(rival) end
 end
 

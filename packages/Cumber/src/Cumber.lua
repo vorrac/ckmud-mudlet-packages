@@ -459,6 +459,7 @@ end
 function C.line(l)
   if not run.active or type(l) ~= "string" then return end
   local rival = l:match("^(.-) flies out of nowhere and attacks you!")
+    or l:match("^The sky splits open as (.-) crashes down upon you")
   if rival then return C.rival(rival) end
   if run.rival then
     if l == run.rival.name .. " is dead!  R.I.P." or l:find(run.rival.name .. " is dead!", 1, true) == 1 then

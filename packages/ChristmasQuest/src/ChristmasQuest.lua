@@ -24,8 +24,7 @@ local X = xmas
 -- ---------------------------------------------------------------- settings
 X.DEFAULTS = {
   attack = "kill",              -- on everything that fights back
-  moon   = "kishot moon",       -- any ki attack breaks the Winter Moon; every race has kishot
-  travel = "crecall;leave",     -- gets you to space, to pursue across planets (Conductor, Grinch, Robot Santa)
+  moon   = "finalk moon",       -- any ki attack breaks the Winter Moon (xmas set moon to change it)
   bag    = "",                  -- where you keep the Polar Express ticket (empty: carried)
   gift   = true,                -- Roshi Clause's daily present first
   santa  = true,                -- Santa's house, the elves and Robot Santa
@@ -40,7 +39,9 @@ local function save() if type(table.save) == "function" then pcall(table.save, F
 do
   local t = {}
   if type(table.load) == "function" and fileExists(FILE) then pcall(table.load, FILE, t) end
-  for k, v in pairs(t) do if X.DEFAULTS[k] ~= nil and type(v) == type(X.DEFAULTS[k]) then S[k] = v end end
+  for k, v in pairs(t) do
+    if (X.DEFAULTS[k] ~= nil and type(v) == type(X.DEFAULTS[k])) or (k == "giftAt" and type(v) == "number") then S[k] = v end
+  end
 end
 
 local function info(color, msg) cecho("\n<" .. color .. ">[xmas] " .. msg .. "\n") end
@@ -52,7 +53,15 @@ X.TRACKED   = "^You have successfully tracked down (.+)!$"
 X.HERE      = "You're already in the same room!!"
 X.NO_TRAIL  = { "^You can't seem to sense .+'s ki from here%.$", "^You lose .+'s ki trail%.$",
                 "^No one is around by that name%.$", "^You sense no ki%.$" }
-X.SPACE     = "You can 'land' here."
+X.PORTAL    = "You step through the portal."
+X.JUMPED    = "You are attacked and lose the trail!"
+-- the Zeno Button: recall to King Kai's Planet, press button to the Grand Atrium, walk to the
+-- planet's vortex (pursue doesn't follow a trail from space, so land on the planet first)
+X.ZENO = { Earth = { "s", "s" }, Iceria = { "n", "w", "w" } }
+X.GIFT_EVERY = 24 * 3600   -- Roshi Clause gives one present a day
+X.INV_START = "You are carrying in your Inventory:"
+X.INV_END   = "To see additional inventory use:"
+X.TICKET    = "A Ticket to the Polar Express"
 X.TRAIN_UP  = "The Polar Express is awaiting passengers here."
 X.ABOARD    = "^%[Quest: Conductor%] Alllllll Aboard!!!"
 X.BOARDED   = "You board the train bound for the North Pole."
@@ -69,6 +78,43 @@ X.DEER = { "Dasher", "Dancer", "Prancer", "Vixen", "Comet", "Cupid", "Donner", "
 X.ELVES = { { "jingle", "Jingle Twizzlestix" }, { "tinsel", "Tinsel Jollygood" }, { "elfie", "Elfie the Elf" } }
 X.LANE = "Santa's Village: Candy Cane Lane"
 X.KEYPAD = "buns"
+-- Candy Cane Lane from the 2026-12 logs: the room map stitched together (moving north shifts it a row
+-- down, west two columns right), each room's exits by x,y from the entrance, and the present's room
+X.LANE_MAP = {
+  "                o    ",
+  "    .           ^    ",
+  "  ^ ^ ^ . ^     ^    ",
+  "^ . .   .     . .    ",
+  "  ^ . ^ ^     .      ",
+  "  .       ^ ^ ^ ^ . .",
+  "  ^ ^ ^ . .         ^",
+  "                    ^",
+}
+X.LANE_MAP_COL = 8   -- map column of the first character
+X.LANE_ROOMS = {
+  ["-3,4"] = "s",
+  ["-4,3"] = "es",
+  ["-3,3"] = "new",
+  ["-2,3"] = "ew",
+  ["-1,3"] = "esw",
+  ["0,3"] = "w",
+  ["-4,2"] = "nsw",
+  ["-3,2"] = "s",
+  ["-1,2"] = "ns",
+  ["-4,1"] = "ns",
+  ["-3,1"] = "ne",
+  ["-2,1"] = "ew",
+  ["-1,1"] = "nw",
+  ["-4,0"] = "ns",
+  ["0,0"] = "es",
+  ["-4,-1"] = "ne",
+  ["-3,-1"] = "ew",
+  ["-2,-1"] = "ew",
+  ["-1,-1"] = "ew",
+  ["0,-1"] = "nw",
+}
+X.LANE_PRESENT = "-3,2"
+X.KEYPAD_HERE = "A Magical Keypad is affixed to the locked door."
 X.STAGES = { "gift", "ticket", "moon", "lookout", "presents", "bulma", "snowmen", "santa", "deer", "corner", "grinch", "robot" }
 
 local function anyMatch(l, list) for _, p in ipairs(list) do if l:find(p) then return true end end end
@@ -112,12 +158,14 @@ local function nextStage()
 end
 local function skip(msg) info("yellow", msg); nextStage() end
 
--- crecall;leave into space, then `then_` (pursue across planets)
-local function travel(then_)
-  if S.travel == "" then return then_() end
-  run.retry = function() travel(then_) end
-  sendAll(S.travel)
-  waitFor("space", 15, function(l) if l == X.SPACE then setTimer(1, then_); return true end end, then_)
+-- to `planet` through its Zeno Button vortex, then `then_` (pursue there)
+local function travel(planet, then_)
+  run.retry = function() travel(planet, then_) end
+  send("recall"); send("press button")
+  for _, d in ipairs(X.ZENO[planet]) do send(d) end
+  send("enter vortex")
+  waitFor(planet, 20, function(l) if l == X.PORTAL then setTimer(1, then_); return true end end,
+    function() fail("Didn't get through the " .. planet .. " vortex (no Zeno Button?)") end)
 end
 
 -- pursue `who`; arrived(), or lost(line) when there's no trail
@@ -127,6 +175,14 @@ local function pursue(who, arrived, lost, secs)
   send("pursue " .. who)
   waitFor(who, secs or 120, function(l)
     if l:find(X.TRACKED) or l == X.HERE then setTimer(1, arrived); return true end
+    -- jumped by something on the way (a rival we didn't spot): after it dies, pursue again
+    if l == X.JUMPED then
+      info("yellow", "Attacked on the way to " .. who .. ": after the fight, again")
+      waitFor("the fight", 600, function(t)
+        if t:find(" is dead!", 1, true) then setTimer(2, function() pursue(who, arrived, lost, secs) end); return true end
+      end, function() fail("The fight on the way to " .. who .. " is taking too long") end)
+      return true
+    end
     if anyMatch(l, X.NO_TRAIL) then
       if lost then lost(l) else fail("Can't find " .. who .. ": " .. l) end
       return true
@@ -169,63 +225,102 @@ local function walk(steps, done, i)
   run.retry = function() walk(steps, done, i) end
   send(s[1])
   waitFor(s[2], 15, function(l)
-    if l == s[2] then setTimer(0.5, function() walk(steps, done, i + 1) end); return true end
+    if l == s[2] then setTimer(0.3, function() walk(steps, done, i + 1) end); return true end
     if l == "Alas, you cannot go that way..." then fail("Couldn't go " .. s[1] .. " towards " .. s[2]); return true end
   end)
 end
 
--- ---- Roshi Clause's daily present
+-- ---- Roshi Clause's daily present: once every 24 hours, so only when it's due
+local function span(secs)
+  local m = math.max(1, math.ceil(secs / 60))
+  return m >= 60 and string.format("%dh %02dm", math.floor(m / 60), m % 60) or (m .. " minutes")
+end
+local function giftLeft() return S.giftAt and (S.giftAt + X.GIFT_EVERY - now()) or 0 end
 STAGE.gift = function()
-  if not S.gift then return nextStage() end
+  if not S.gift then run.giftNote = "Roshi Clause's present is off (xmas set gift on)"; return nextStage() end
+  local left = giftLeft()
+  if left > 0 then
+    run.giftNote = "Roshi Clause's present is already collected, the next one in " .. span(left)
+    info("white", run.giftNote .. ": looking for a ticket")
+    return nextStage()
+  end
   info("white", "Roshi Clause's present")
-  travel(function()
-    pursue("claus", function()
+  travel("Earth", function()
+    pursue("roshi clause", function()
       send("say yes")
       waitFor("Roshi Clause", 10, function(l)
         if l:find("Roshi Clause gives you", 1, true) then
+          S.giftAt = now(); save()
           send("unwrap")
           waitFor("the present", 8, function(t)
-            if t:find("A Ticket to the Polar Express", 1, true) then info("green", "Unwrapped: a Ticket to the Polar Express"); nextStage(); return true end
+            if t:find(X.TICKET, 1, true) then info("green", "Unwrapped: a Ticket to the Polar Express"); nextStage(); return true end
           end, nextStage)
           return true
         end
         local mins = l:match("you still have (%d+) minutes till your eligible again")
-        if mins then info("white", "Roshi Clause: next present in " .. mins .. " minutes"); nextStage(); return true end
+        if mins then
+          S.giftAt = now() - X.GIFT_EVERY + tonumber(mins) * 60; save()
+          run.giftNote = "Roshi Clause already gave you today's present, the next one in " .. span(tonumber(mins) * 60)
+          info("yellow", run.giftNote .. ": looking for a ticket")
+          nextStage(); return true
+        end
       end, nextStage)
-    end, function(l) skip("Can't find Roshi Clause (" .. l .. "): on to the Conductor") end)
+    end, function(l)
+      run.giftNote = "Couldn't find Roshi Clause (" .. l .. ")"
+      skip(run.giftNote .. ": looking for a ticket")
+    end)
   end)
 end
 
--- ---- the Conductor and the train
+-- ---- the ticket: in the inventory (or the bag, if set), then the Conductor and the train
+local function findTicket(done)
+  local open, found = false, false
+  send("inventory")
+  waitFor("the inventory", 10, function(l)
+    if l == X.INV_START then open = true
+    elseif open and l:find(X.TICKET, 1, true) then found = true
+    elseif open and l:find(X.INV_END, 1, true) then
+      open = false
+      if found or S.bag == "" then done(found); return true end
+      send("get polar " .. S.bag)
+      waitFor("the " .. S.bag, 6, function(t)
+        if t:find("You get " .. X.TICKET, 1, true) then done(true); return true end
+      end, function() done(false) end)
+      return true
+    end
+  end, function() done(found) end)
+end
 local function board()
   send("board")
   waitFor("the train", 15, function(l)
     if l == X.BOARDED then info("green", "On the Polar Express to the North Pole"); nextStage(); return true end
   end)
 end
-local function giveTicket(fromBag)
+local function giveTicket()
   send("give polar conductor")
   waitFor("the Conductor", 10, function(l)
-    if l:find(X.ABOARD) or l:find("You give A Ticket to the Polar Express to Conductor", 1, true) then setTimer(1, board); return true end
-    if l:find("^You don't seem to have") then
-      if S.bag ~= "" and not fromBag then
-        send("get polar " .. S.bag); setTimer(1, function() giveTicket(true) end)
-      else
-        fail("No Ticket to the Polar Express" .. (S.bag ~= "" and (" (not in " .. S.bag .. " either)") or "")
-          .. ": Roshi Clause gives one a day (xmas set bag <container> if you keep it in one)")
-      end
-      return true
-    end
+    if l:find(X.ABOARD) or l:find("You give " .. X.TICKET .. " to Conductor", 1, true) then setTimer(1, board); return true end
+    if l:find("^You don't seem to have") then fail("The Conductor didn't get the ticket: " .. l); return true end
   end)
 end
 STAGE.ticket = function()
-  info("white", "To the Conductor in King Cold Square")
-  travel(function()
-    run.trainUp = false
-    pursue("conductor", function()
-      -- someone already called the train: just get on
-      if run.trainUp then return board() end
-      giveTicket(false)
+  findTicket(function(found)
+    if not found then
+      local why = run.giftNote
+      if not why then
+        local left = giftLeft()
+        why = left > 0 and ("Roshi Clause's next present in " .. span(left)) or "Roshi Clause has a present for you (xmas start)"
+      end
+      return fail("No Ticket to the Polar Express in your inventory" .. (S.bag ~= "" and (" or " .. S.bag) or "") .. ". " .. why)
+    end
+    info("white", "To the Conductor in King Cold Square")
+    travel("Iceria", function()
+      run.trainUp = false
+      pursue("conductor", function()
+        -- someone already called the train: just get on, keep the ticket
+        if run.trainUp then return board() end
+        giveTicket()
+      end)
     end)
   end)
 end
@@ -260,36 +355,46 @@ STAGE.lookout = function()
 end
 
 -- ---- the three stolen presents: the Summit (down from the Peak), the Workshop Office, the end of Candy Cane Lane
+local function counted(after)
+  run.presents = (run.presents or 0) + 1
+  info("green", "Present " .. run.presents .. " of 3")
+  setTimer(0.3, after); return true
+end
 local function getPresent(after)
   send("get present")
   waitFor("the present", 5, function(l)
-    if l == X.GOT then run.presents = (run.presents or 0) + 1; info("green", "Present " .. run.presents .. " of 3"); setTimer(0.5, after); return true end
+    if l == X.GOT then return counted(after) end
   end, after)
 end
 -- Candy Cane Lane: look through it, room by room, for the present (the exits name the rooms next door)
 local OPP = { north = "south", south = "north", east = "west", west = "east" }
 local STEP = { north = { 0, 1 }, south = { 0, -1 }, east = { 1, 0 }, west = { -1, 0 } }
-local function searchLane(done)
+local function search(done)
   local pos, seen, back = { 0, 0 }, { ["0,0"] = true }, {}
   local function key(p) return p[1] .. "," .. p[2] end
   local look
   local function move(dir, backing)
     run.room = nil
     send(dir)
+    local arrived = false
     waitFor("Candy Cane Lane", 15, function(l)
-      if l == X.LANE then
+      if l == X.LANE and not arrived then
+        arrived = true
         local d = STEP[dir]; pos = { pos[1] + d[1], pos[2] + d[2] }
         if not backing then back[#back + 1] = OPP[dir] end
         seen[key(pos)] = true
-        setTimer(1, look); return true
+        setTimer(1, look)   -- in case no prompt shows
+        return
       end
-      if l == "Alas, you cannot go that way..." then setTimer(0.5, look); return true end
+      -- the prompt: the room is all in, look straight away
+      if arrived and l:find("^%[Time: ") then stopTimer(); look(); return true end
+      if l == "Alas, you cannot go that way..." then setTimer(0.3, look); return true end
     end, look)
   end
   look = function()
     local r = run.room or {}
     if r.present then return getPresent(done) end
-    for _, dir in ipairs({ "north", "east", "south", "west" }) do
+    for _, dir in ipairs({ "west", "north", "south", "east" }) do
       local d = STEP[dir]
       if (r.exits or {})[dir] == X.LANE and not seen[(pos[1] + d[1]) .. "," .. (pos[2] + d[2])] then return move(dir) end
     end
@@ -299,13 +404,67 @@ local function searchLane(done)
   end
   look()
 end
+-- which lane room is this? match its map against the stitched one
+function X.laneRoom(map)
+  if type(map) ~= "table" or #map == 0 then return nil end
+  local best, bestBad, bestGood, second = nil, math.huge, 0, math.huge
+  for k in pairs(X.LANE_ROOMS) do
+    local x, y = k:match("^(-?%d+),(-?%d+)$"); x, y = tonumber(x), tonumber(y)
+    local good, bad = 0, 0
+    for r, row in ipairs(map) do
+      local R = X.LANE_MAP[r - 1 - y + 1]
+      for c = 1, #row do
+        local b = row:byte(c)
+        if b > 127 then break end   -- your marker (and other players) aren't plain characters
+        local col = (c - 1) + 2 * x - X.LANE_MAP_COL + 1
+        local v = (R and col >= 1 and col <= #R) and R:sub(col, col) or " "
+        local ch = string.char(b)
+        if not (ch == " " and v == " ") then if ch == v then good = good + 1 else bad = bad + 1 end end
+      end
+    end
+    if bad < bestBad or (bad == bestBad and good > bestGood) then second = math.min(second, bestBad); best, bestBad, bestGood = k, bad, good
+    else second = math.min(second, bad) end
+  end
+  if best and bestBad <= 3 and bestGood >= 10 and second - bestBad >= 8 then return best end
+end
+-- the shortest way from room `from` to the present's
+local FULL = { n = "north", s = "south", e = "east", w = "west" }
+function X.laneRoute(from)
+  if not X.LANE_ROOMS[from] then return nil end
+  local prev, q, seen = {}, { from }, { [from] = true }
+  while #q > 0 do
+    local k = table.remove(q, 1)
+    if k == X.LANE_PRESENT then break end
+    local x, y = k:match("^(-?%d+),(-?%d+)$"); x, y = tonumber(x), tonumber(y)
+    for ch in X.LANE_ROOMS[k]:gmatch(".") do
+      local d = STEP[FULL[ch]]
+      local n = (x + d[1]) .. "," .. (y + d[2])
+      if X.LANE_ROOMS[n] and not seen[n] then seen[n] = true; prev[n] = { k, FULL[ch] }; q[#q + 1] = n end
+    end
+  end
+  if not seen[X.LANE_PRESENT] then return nil end
+  local path, k = {}, X.LANE_PRESENT
+  while k ~= from do table.insert(path, 1, prev[k][2]); k = prev[k][1] end
+  return path
+end
+local function searchLane(done)
+  local here = X.laneRoom(run.room and run.room.map)
+  local path = here and X.laneRoute(here)
+  if not path then return search(done) end
+  info("white", "Candy Cane Lane: " .. #path .. " rooms to the present")
+  for _, d in ipairs(path) do send(d) end
+  send("get present")
+  waitFor("the present", 5 + #path * 0.5, function(l)
+    if l == X.GOT then return counted(done) end
+  end, function() info("yellow", "The present wasn't where the map says: searching the lane"); search(done) end)
+end
 STAGE.presents = function()
   info("white", "Santa's stolen presents")
   run.presents = run.presents or 0
   -- after the lookout we stand on the Peak; the Summit is just below
   send("down")
   waitFor("the Summit", 10, function(l)
-    if l == "Santa's Village: Hot Chocolate Summit" then setTimer(1, function() getPresent(function()
+    if l == "Santa's Village: Hot Chocolate Summit" then setTimer(0.3, function() getPresent(function()
       pursue("krillin", function()
         walk({ { "n", "Santa's Village: Toy Workshop" }, { "e", "Santa's Village: Toy Workshop" }, { "n", "Santa's Village: Workshop Office" } }, function()
           getPresent(function()
@@ -366,7 +525,10 @@ STAGE.santa = function()
   if not S.santa then return nextStage() end
   info("white", "Santa's house: the key, the elves, Robot Santa")
   pursue("krillin", function()
-    walk({ { "n", "Santa's Village: Toy Workshop" }, { "e", "Santa's Village: Toy Workshop" }, { "e", "Santa's Village: Toy Workshop" } }, function()
+    -- the keypad: north, then three east from Krillin at the door (the Workshop Office is north of the 2nd)
+    local TW = "Santa's Village: Toy Workshop"
+    walk({ { "n", TW }, { "e", TW }, { "e", TW }, { "e", TW } }, function()
+      if not (run.room and run.room.keypad) then info("yellow", "No keypad in this room: trying it anyway") end
       send("say " .. X.KEYPAD)
       waitFor("the keypad door", 5, function(l) if l == "The door slides open." then
         walk({ { "n", "Santa's Village: Back Office" } }, function()
@@ -424,7 +586,7 @@ end
 -- ---- Grinch Piccolo in the wilds south of Roshi Island, Earth
 STAGE.grinch = function()
   info("white", "Off to Grinch Piccolo on Earth")
-  travel(function()
+  travel("Earth", function()
     pursue("grinch", function()
       fight("grinch", "Grinch Piccolo", function() info("green", "Grinch Piccolo is beaten!"); looted(nextStage) end, { secs = 2700 })
     end, nil, 300)
@@ -446,7 +608,7 @@ STAGE.robot = function()
       setTimer(20, hunt)
     end)
   end
-  travel(hunt)
+  travel("Iceria", hunt)
 end
 
 function X.start(from)
@@ -480,17 +642,21 @@ local DIRS = { North = "north", South = "south", East = "east", West = "west", U
 function X.line(l)
   if not run.active or type(l) ~= "string" then return end
   -- the room: title, exits, what's in it
-  if l:find("^Santa's Village: ") then run.room = { title = l, exits = {} }; run.exitsOpen = false
+  if l:find("^Santa's Village: ") then run.room = { title = l, exits = {}, map = {} }; run.exitsOpen = false; run.mapAt = 0
+  elseif run.room and run.mapAt and run.mapAt < 2 and l:find("^o%-%-%-") then run.mapAt = run.mapAt + 1
+  elseif run.room and run.mapAt == 1 then table.insert(run.room.map, l)
   elseif l == "Obvious exits:" then run.exitsOpen = run.room ~= nil
   elseif run.exitsOpen then
     local d, to = l:match("^(%a+)%s+%-%s+(.+)$")
     if d and DIRS[d] then run.room.exits[DIRS[d]] = to else run.exitsOpen = false end
   end
   if l == X.PRESENT and run.room then run.room.present = true end
+  if l == X.KEYPAD_HERE and run.room then run.room.keypad = true end
   if l == X.TRAIN_UP then run.trainUp = true end
   if l:find("^%[Target: ") and run.fight then run.fight.seen = now() end
 
   local rival = l:match("^(.-) flies out of nowhere and attacks you!")
+    or l:match("^The sky splits open as (.-) crashes down upon you")
   if rival then return X.rival(rival) end
   if run.rival then
     if dead(l, run.rival.name) then
@@ -519,9 +685,8 @@ function X.help()
     { "xmas from <stage>", table.concat(X.STAGES, ", ") },
     { "xmas set attack <cmd>", "Attack (now: " .. S.attack .. ")" },
     { "xmas set moon <cmd>", "Any ki attack at the Winter Moon (now: " .. S.moon .. ")" },
-    { "xmas set travel <cmds>", "Gets you to space, ;-separated (now: " .. (S.travel ~= "" and S.travel or "none") .. ")" },
     { "xmas set bag <container>", "Where the Polar Express ticket is (now: " .. (S.bag ~= "" and S.bag or "carried") .. ")" },
-    { "xmas set gift on|off", "Roshi Clause's daily present first (now: " .. onoff(S.gift) .. ")" },
+    { "xmas set gift on|off", "Roshi Clause's daily present first, when 24 hours have passed (now: " .. onoff(S.gift) .. (giftLeft() > 0 and (", next in " .. span(giftLeft())) or "") .. ")" },
     { "xmas set santa on|off", "Santa's house, the elves and Robot Santa (now: " .. onoff(S.santa) .. ")" },
     { "xmas set deer on|off", "The nine mechanoid reindeer (now: " .. onoff(S.deer) .. ")" },
     { "xmas set loot on|off", "get all after each boss (now: " .. onoff(S.loot) .. ")" },
@@ -538,7 +703,7 @@ function X.setting(k, v)
     S[k] = v == "on"
   else
     if not v then return info("red", "xmas set " .. k .. " <value>") end
-    S[k] = ((k == "travel" or k == "bag") and (v == "off" or v == "none")) and "" or v
+    S[k] = (k == "bag" and (v == "off" or v == "none")) and "" or v
   end
   save()
   info("white", k .. ": " .. tostring(type(S[k]) == "boolean" and onoff(S[k]) or (S[k] ~= "" and S[k] or "none")))

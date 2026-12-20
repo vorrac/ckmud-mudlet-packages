@@ -476,7 +476,7 @@ function C.bossDead()
   end
 end
 
--- "<Name> flies out of nowhere and attacks you!" while out and about: fight back, then carry on.
+-- "<Name> flies out of nowhere and attacks you!" (or "The sky splits open as <Name> crashes down upon you") while out and about: fight back, then carry on.
 function C.rivalAttacked(name)
   if C.mode == "off" or C.activity == "rival" then return end
   local attack = get("rival_attack")
@@ -730,6 +730,7 @@ local PATTERNS = {
   { "I just sent you on a delivery! Come back in (%d+) (%a+)%.", function(n, u) C.questCooldownLeft(tonumber(n), u) end },
   { "is dead!%s+R%.I%.P%.", function() C.somethingDied() end },
   { "^([%w_]+).- flies out of nowhere and attacks you!$", function(n) C.rivalAttacked(n) end },
+  { "^The sky splits open as ([%w_]+).- crashes down upon you", function(n) C.rivalAttacked(n) end },
 }
 
 function C.line(l)
