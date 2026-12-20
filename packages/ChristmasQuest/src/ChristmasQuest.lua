@@ -32,6 +32,7 @@ X.DEFAULTS = {
   santa  = true,                -- Santa's house, the elves and Robot Santa
   deer   = true,                -- the nine mechanoid reindeer
   loot   = true,                -- `get all` after each boss
+  join   = false,               -- board a Polar Express someone else called (their North Pole run)
 }
 X.set = X.set or {}
 for k, v in pairs(X.DEFAULTS) do if X.set[k] == nil then X.set[k] = v end end
@@ -42,7 +43,8 @@ do
   local t = {}
   if type(table.load) == "function" and fileExists(FILE) then pcall(table.load, FILE, t) end
   for k, v in pairs(t) do
-    if (X.DEFAULTS[k] ~= nil and type(v) == type(X.DEFAULTS[k])) or (k == "giftAt" and type(v) == "number") then S[k] = v end
+    if (X.DEFAULTS[k] ~= nil and type(v) == type(X.DEFAULTS[k])) or ((k == "giftAt" or k == "trainAt") and type(v) == "number")
+      or (k == "trainMine" and type(v) == "boolean") then S[k] = v end
   end
 end
 
@@ -67,6 +69,10 @@ X.TICKET    = "A Ticket to the Polar Express"
 X.TRAIN_UP  = "The Polar Express is awaiting passengers here."
 X.ABOARD    = "^%[Quest: Conductor%] Alllllll Aboard!!!"
 X.BOARDED   = "You board the train bound for the North Pole."
+-- the train ends: Robot Santa's death, or the hour is up
+X.TRAIN_END = { "^%[Quest: Conductor%] Looks like Santa's workshop needs some repairs!",
+                "^%[Quest: Conductor%] Thats it folks, The Polar Express is leaving the station" }
+X.TRAIN_HOUR = 61 * 60
 X.MOON_HIT  = "into the Winter Moon for"
 X.MOON_DOWN = { "shatters into glowing debris!", "[Quest: Bulma] The Winter Moon is gone" }
 X.PRESENT   = "A stolen present lies half buried in the snow."
@@ -311,10 +317,23 @@ local function board()
     if l == X.BOARDED then info("green", "On the Polar Express to the North Pole"); nextStage(); return true end
   end)
 end
+-- someone else called the train (the Conductor's call goes out to everyone): their North Pole
+local function trainAge()
+  local age = S.trainAt and (now() - S.trainAt)
+  if age and age >= 0 and age <= X.TRAIN_HOUR then return age end
+end
+local function othersTrain() if not S.trainMine then return trainAge() end end
+local function myTrain() return S.trainMine and trainAge() ~= nil end
+local function notTheirs(age)
+  local left = age and math.max(1, math.floor((3600 - age) / 60 + 0.5))
+  fail("Someone else's Polar Express is running" .. (left and (" (about " .. left .. " min left)") or "")
+    .. ": not taking their North Pole. Try again once it leaves, or xmas set join on to ride along")
+end
 local function giveTicket()
+  run.giving = true
   send("give polar conductor")
   waitFor("the Conductor", 10, function(l)
-    if l:find(X.ABOARD) or l:find("You give " .. X.TICKET .. " to Conductor", 1, true) then setTimer(1, board); return true end
+    if l:find(X.ABOARD) or l:find("You give " .. X.TICKET .. " to Conductor", 1, true) then run.giving = false; setTimer(1, board); return true end
     if l:find("^You don't seem to have") then fail("The Conductor didn't get the ticket: " .. l); return true end
   end)
 end
@@ -328,12 +347,17 @@ STAGE.ticket = function()
       end
       return fail("No Ticket to the Polar Express in your inventory" .. (S.bag ~= "" and (" or " .. S.bag) or "") .. ". " .. why)
     end
+    local age = othersTrain()
+    if age and not S.join then return notTheirs(age) end
     info("white", "To the Conductor in King Cold Square")
     travel("Iceria", function()
       run.trainUp = false
       pursue("conductor", function()
-        -- someone already called the train: just get on, keep the ticket
-        if run.trainUp then return board() end
+        -- a train is waiting: ours from earlier, or someone else's (unless joining)
+        if run.trainUp then
+          if myTrain() or S.join then return board() end
+          return notTheirs(othersTrain())
+        end
         giveTicket()
       end)
     end)
@@ -766,8 +790,18 @@ end
 
 -- ---------------------------------------------------------------- every line
 local DIRS = { North = "north", South = "south", East = "east", West = "west", Up = "up", Down = "down" }
+local function trainWatch(l)
+  if l:find(X.ABOARD) then
+    S.trainAt, S.trainMine = now(), run.giving == true; save()
+  elseif S.trainAt and (l:find(X.TRAIN_END[1]) or l:find(X.TRAIN_END[2])) then
+    S.trainAt, S.trainMine = nil, nil; save()
+  end
+end
 function X.line(l)
-  if not run.active or type(l) ~= "string" then return end
+  if type(l) ~= "string" then return end
+  -- the Conductor's calls reach everyone: keep track even between runs
+  if l:find("^%[Quest: Conductor%]") then trainWatch(l) end
+  if not run.active then return end
   -- the room: title, exits, what's in it
   if l:find("^Santa's Village: ") then run.room = { title = l, exits = {}, map = {} }; run.exitsOpen = false; run.mapAt = 0
   elseif run.room and run.mapAt and run.mapAt < 2 and l:find("^o%-%-%-") then run.mapAt = run.mapAt + 1
@@ -821,6 +855,7 @@ function X.help()
     { "xmas set gift on|off", "Roshi Clause's daily present first, when 24 hours have passed (now: " .. onoff(S.gift) .. (giftLeft() > 0 and (", next in " .. span(giftLeft())) or "") .. ")" },
     { "xmas set santa on|off", "Santa's house, the elves and Robot Santa (now: " .. onoff(S.santa) .. ")" },
     { "xmas set deer on|off", "The nine mechanoid reindeer (now: " .. onoff(S.deer) .. ")" },
+    { "xmas set join on|off", "Board a Polar Express someone else called (now: " .. onoff(S.join) .. ")" },
     { "xmas set loot on|off", "get all after each boss (now: " .. onoff(S.loot) .. ")" },
     { "xmas stop", "Stop" },
     { "xmas update", "Update ChristmasQuest to the latest release" },

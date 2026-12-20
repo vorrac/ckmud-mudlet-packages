@@ -121,7 +121,7 @@ local DEAD = {}   -- kill target -> what dies
 local function tracked(name) say("You have successfully tracked down " .. name .. "!") end
 
 local function fresh()
-  xmas.set.giftAt = nil
+  xmas.set.giftAt, xmas.set.trainAt, xmas.set.trainMine, xmas.set.join = nil, nil, nil, false
   W = { room = "Galactic Federation HeadQuarters", ticket = true, gift = true, moon = 3, got = {}, presents = 0, guards = 4,
         lane = nil, deerAt = 1, santaHp = 4, grinchHits = 0, keyed = false }
 end
@@ -343,11 +343,42 @@ xmas.start(); run(60)
 ok(has("pursue roshi clause") and xmas.set.giftAt and getEpoch() - xmas.set.giftAt < 120, "new present: when is remembered")
 xmas.stop(true)
 
--- the train is already there: board without a ticket
+-- someone else's train is waiting (its call not seen): stop, don't ride their North Pole
 fresh(); sent, LOG = {}, ""; W.ticket = true; W.trainUp = true
 xmas.start("ticket"); run(30)
-ok(has("board") and not has("give polar conductor"), "train already called: just boards")
+ok(has("pursue conductor") and not has("board") and not has("give polar conductor") and not xmas._run().active
+  and LOG:find("Someone else's Polar Express is running", 1, true), "someone else's train waiting: stops, keeps the ticket")
 xmas.stop(true)
+
+-- their call heard while idle: stops before going anywhere, says how long it has left
+fresh(); sent, LOG = {}, ""
+now = now + 100
+xmas.line("[Quest: Conductor] Alllllll Aboard!!! The Polar Express will be shuttling passengers for the next 60")
+now = now + 600
+xmas.start("ticket"); run(30)
+ok(not has("pursue conductor") and not has("recall") and LOG:find("about 50 min left", 1, true), "someone else's call heard: stops before travelling (50 min left)")
+xmas.stop(true)
+-- their train leaves: on with ours
+xmas.line("[Quest: Conductor] Thats it folks, The Polar Express is leaving the station, you don't have to go ")
+sent, LOG = {}, ""
+xmas.start("ticket"); run(30)
+ok(has("give polar conductor") and has("board") and xmas.set.trainMine == true, "their train gone: ours called, and known to be ours")
+xmas.stop(true)
+-- ours is still waiting later (xmas from ticket again): boards it
+sent, LOG = {}, ""; W.planet = nil; W.room = "Galactic Federation HeadQuarters"; W.ticket = true
+xmas.start("ticket"); run(30)
+ok(has("board") and not has("give polar conductor"), "our own train still waiting: boards it, keeps the ticket")
+xmas.stop(true)
+-- an hour later the call is stale
+now = now + 3700
+ok(not xmas._run().active, "  (idle)")
+
+-- xmas set join on: ride along on someone else's train
+fresh(); sent, LOG = {}, ""; W.ticket = true; W.trainUp = true
+xmas.command("set", "join on")
+xmas.start("ticket"); run(30)
+ok(has("board") and not has("give polar conductor"), "join on: boards someone else's train without a ticket")
+xmas.stop(true); xmas.command("set", "join off")
 
 -- the real Candy Cane Lane: the map says where you are, the shortest way and the present in one go
 local function lanePresents(setup)

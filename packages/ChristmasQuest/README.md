@@ -12,6 +12,7 @@ Runs the **Christmas event**, from Roshi Clause's daily present to beating **Gri
 | `xmas set gift on\|off` | Roshi Clause's daily present first (default on) |
 | `xmas set santa on\|off` | Santa's house, the three elves and Robot Santa (default on) |
 | `xmas set deer on\|off` | The nine mechanoid reindeer (default on) |
+| `xmas set join on\|off` | Board a Polar Express someone else called (default off) |
 | `xmas set loot on\|off` | `get all` after each boss (default on) |
 | `xmas stop` | Stop |
 | `xmas update` | Update ChristmasQuest to the latest release |
@@ -27,8 +28,12 @@ repeat waits for it (instant transmission doesn't work in Santa's Village anyway
    the Polar Express.
 2. **Ticket:** looks in your `inventory` for a Ticket to the Polar Express (then your bag, if set).
    None: it stops and says why (present already collected and when the next one is, or the gift
-   off). Then to Iceria, `pursue conductor`, `give polar conductor`, `board`. If someone already
-   called the train it boards and keeps the ticket. The train runs for 60 minutes.
+   off). Then to Iceria, `pursue conductor`, `give polar conductor`, `board`. The train runs for
+   60 minutes. Someone else's train is left alone: if their Conductor call was heard (it goes out
+   to everyone) or "The Polar Express is awaiting passengers here." shows at the Conductor and the
+   train isn't yours, it stops and keeps the ticket, saying how long theirs has left. Your own
+   train still waiting (`xmas from ticket` again) is boarded. `xmas set join on` rides along on
+   theirs.
 3. **Winter Moon:** your moon attack until it shatters.
 4. **Lookout:** `pursue lookout` and kill Piccolo's snowman lookout on the Hot Chocolate Peak. If the trail leads
    anywhere but the Peak (Piccolo's is dead already), it walks up to the Peak to check instead.
