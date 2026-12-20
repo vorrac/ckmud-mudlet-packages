@@ -292,4 +292,13 @@ LOG, sent = "", {}
 cumber.command("fight"); run(30)
 ok(LOG:find("Can't read your base PL", 1, true) and not paid and challenges == 1, "no base PL known: warns and fights anyway")
 MSDP = nil
+
+-- reinstalled mid-run: the old copy's timers are killed, so none of them can stop the new run
+world(1, { cleared = true, fight = { { { 3, DEAD[1] } } } })
+here = "Somewhere"
+LOG, sent = "", {}
+cumber.command("fight"); run(0.5)
+ok(next(timers) ~= nil, "a run waiting on its timers")
+dofile("packages/Cumber/src/Cumber.lua")
+ok(next(timers) == nil, "reinstalled mid-run: the old copy's timers are gone")
 print("\ncumber: ALL PASSED")

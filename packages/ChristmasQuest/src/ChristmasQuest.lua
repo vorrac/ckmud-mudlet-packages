@@ -72,6 +72,9 @@ X.MOON_DOWN = { "shatters into glowing debris!", "[Quest: Bulma] The Winter Moon
 X.PRESENT   = "A stolen present lies half buried in the snow."
 X.GOT       = "You get a stolen present."
 X.HANDED    = "^You hand Bulma %d+ of Santa's stolen presents"
+X.ALL_BACK  = "Bulma says, 'That is all of them!"
+X.SOME_BACK = "^Bulma says, 'Thanks! That makes (%d) of 3"
+X.SNOWY     = "Santa's Village: Snowy Path"
 X.SLUSH     = "[Quest: Vegeta] Piccolo's snowmen are nothing but slush now."
 X.FLED      = "Robot Santa hops on his sleigh and flies off."
 X.SUMMONED  = "[Quest: Robot Santa] Hoooo Hoooo Hoooo!"
@@ -461,6 +464,63 @@ local function searchLane(done)
     if l == X.GOT then return counted(done) end
   end, function() info("yellow", "The present wasn't where the map says: searching the lane"); search(done) end)
 end
+-- to Candy Cane Lane on foot: through the Snowy Path rooms (their exits name the rooms next door)
+-- until one has an exit to the lane; Krillin's door is a known start (2026-12-20: no candy to pursue)
+local function toLane(arrived, lost)
+  local pos, seen, back, moves = { 0, 0 }, { ["0,0"] = true }, {}, 0
+  local look
+  local function move(dir, backing)
+    moves = moves + 1
+    if moves > 60 then return lost("no way through the Snowy Path") end
+    run.room = nil
+    send(dir)
+    local got = false
+    waitFor("the next room", 15, function(l)
+      if l:find("^Santa's Village: ") and not got then
+        got = true
+        local d = STEP[dir]; pos = { pos[1] + d[1], pos[2] + d[2] }
+        if not backing then back[#back + 1] = OPP[dir] end
+        seen[pos[1] .. "," .. pos[2]] = true
+        setTimer(1, look)   -- in case no prompt shows
+        return
+      end
+      if got and l:find("^%[Time: ") then stopTimer(); look(); return true end
+      if l == "Alas, you cannot go that way..." then setTimer(0.3, look); return true end
+    end, look)
+  end
+  look = function()
+    local r = run.room or {}
+    if r.title == X.LANE then return arrived() end
+    local ex = r.exits or {}
+    for _, dir in ipairs({ "west", "north", "south", "east" }) do if ex[dir] == X.LANE then return move(dir) end end
+    for _, dir in ipairs({ "west", "north", "south", "east" }) do
+      local d = STEP[dir]
+      if ex[dir] == X.SNOWY and not seen[(pos[1] + d[1]) .. "," .. (pos[2] + d[2])] then return move(dir) end
+    end
+    local b = table.remove(back)
+    if not b then return lost("no exit to it on the Snowy Path") end
+    move(b, true)
+  end
+  look()
+end
+local function walkToLane(done)
+  local function go()
+    toLane(function() searchLane(done) end, function(why)
+      info("yellow", "Couldn't find Candy Cane Lane (" .. why .. ")"); done()
+    end)
+  end
+  local r = run.room
+  if r and (r.title == X.SNOWY or (r.exits and (r.exits.west == X.SNOWY or r.exits.east == X.SNOWY))) then return go() end
+  pursue("krillin", go, function(l) info("yellow", "Can't find Krillin to walk to Candy Cane Lane (" .. l .. ")"); done() end)
+end
+-- the lane's present: pursue the candy there when it's around, otherwise walk
+local function laneFetch(done)
+  pursue("candy", function()
+    if run.room and run.room.title == X.LANE then return searchLane(done) end
+    info("yellow", "The candy wandered off Candy Cane Lane: walking there")
+    walkToLane(done)
+  end, function() info("white", "No candy on Candy Cane Lane to track: walking there"); walkToLane(done) end)
+end
 STAGE.presents = function()
   info("white", "Santa's stolen presents")
   run.presents = run.presents or 0
@@ -470,12 +530,7 @@ STAGE.presents = function()
     if l == "Santa's Village: Hot Chocolate Summit" then setTimer(0.3, function() getPresent(function()
       pursue("krillin", function()
         walk({ { "n", "Santa's Village: Toy Workshop" }, { "e", "Santa's Village: Toy Workshop" }, { "n", "Santa's Village: Workshop Office" } }, function()
-          getPresent(function()
-            pursue("candy", function()
-              if not (run.room and run.room.title == X.LANE) then info("yellow", "The candy wandered off Candy Cane Lane") end
-              searchLane(nextStage)
-            end, function(l2) skip("Can't find Candy Cane Lane (" .. l2 .. ")") end)
-          end)
+          getPresent(function() laneFetch(nextStage) end)
         end)
       end)
     end) end); return true end
@@ -488,18 +543,31 @@ STAGE.presents = function()
 end
 
 -- ---- back to Bulma at the train stop
+-- Bulma counts them: "That is all of them!" or "Thanks! That makes 2 of 3." (the hand line alone says nothing)
+local function bulmaSaid(l)
+  if l:find(X.ALL_BACK, 1, true) or l:find("[Quest: Bulma] Every last present", 1, true) then return "all" end
+  local n = l:match(X.SOME_BACK)
+  if n then return "some", tonumber(n) end
+end
+local function bulmaAnswer(kind, n)
+  if kind == "all" then info("green", "Bulma has all of Santa's presents"); return nextStage() end
+  run.handler = nil
+  run.bulmaTrips = (run.bulmaTrips or 0) + 1
+  if run.bulmaTrips > 2 then return fail("Bulma has " .. n .. " of 3 presents: get the rest and `xmas from bulma`") end
+  info("yellow", "Bulma has " .. n .. " of 3: the last one's at the far end of Candy Cane Lane")
+  setTimer(1, function() laneFetch(STAGE.bulma) end)
+end
 STAGE.bulma = function()
   info("white", "Taking the presents to Bulma")
   pursue("bulma", function()
     waitFor("Bulma", 6, function(l)
-      if l:find(X.HANDED) or l:find("[Quest: Bulma] Every last present", 1, true) then info("green", "Bulma has all of Santa's presents"); nextStage(); return true end
+      local kind, n = bulmaSaid(l)
+      if kind then bulmaAnswer(kind, n); return true end
     end, function()
       fail("Bulma didn't take the presents (" .. (run.presents or 0) .. " of 3 found): get the rest and `xmas from bulma`")
     end)
   end)
 end
--- Bulma takes them as you arrive, often before the "tracked down" line: catch that too
-local function handedEarly(l) return run.stage == "bulma" and (l:find(X.HANDED) or l:find("[Quest: Bulma] Every last present", 1, true)) end
 
 -- ---- the snowman guards at the Toy Workshop door
 STAGE.snowmen = function()
@@ -669,7 +737,11 @@ function X.line(l)
     end
     return
   end
-  if handedEarly(l) then info("green", "Bulma has all of Santa's presents"); return nextStage() end
+  -- Bulma takes them as you arrive, often before the "tracked down" line: catch that too
+  if run.stage == "bulma" then
+    local kind, n = bulmaSaid(l)
+    if kind then return bulmaAnswer(kind, n) end
+  end
   if run.fight then
     local f = run.fight
     if f.opts.handler and f.opts.handler(l) then return end

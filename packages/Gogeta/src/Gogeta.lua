@@ -20,6 +20,37 @@ end
 
 gog = gog or {}
 local G = gog
+-- reinstalled or updated mid-run: the old copy's timers and triggers would still fire into this one
+-- (2026-12-20: an old timer stopped a new xmas run). Each copy keeps the ones it makes and the next
+-- copy to load kills them, so an update stops a run in progress (start it again).
+if type(G._kill) == "function" then pcall(G._kill) end
+-- the real functions, looked up when called (written before the locals below hide the names)
+local MUD = {
+  tempTimer = function(...) return tempTimer(...) end, killTimer = function(...) return killTimer(...) end,
+  tempTrigger = function(...) return tempTrigger(...) end, tempRegexTrigger = function(...) return tempRegexTrigger(...) end,
+  killTrigger = function(...) return killTrigger(...) end,
+}
+local tempTimer, killTimer, tempTrigger, tempRegexTrigger, killTrigger
+do
+  local timers, trigs = {}, {}
+  tempTimer = function(secs, fn, rep)
+    local id
+    if type(fn) == "function" and not rep then
+      id = MUD.tempTimer(secs, function(...) if id then timers[id] = nil end; return fn(...) end)
+    else id = MUD.tempTimer(secs, fn, rep) end
+    if id then timers[id] = true end
+    return id
+  end
+  killTimer = function(id) if id then timers[id] = nil end; return MUD.killTimer(id) end
+  tempTrigger = function(...) local id = MUD.tempTrigger(...); if id then trigs[id] = true end; return id end
+  tempRegexTrigger = function(...) local id = MUD.tempRegexTrigger(...); if id then trigs[id] = true end; return id end
+  killTrigger = function(id) if id then trigs[id] = nil end; return MUD.killTrigger(id) end
+  G._kill = function()
+    for id in pairs(timers) do pcall(MUD.killTimer, id) end
+    for id in pairs(trigs) do pcall(MUD.killTrigger, id) end
+    timers, trigs = {}, {}
+  end
+end
 
 -- ---------------------------------------------------------------- settings
 G.attack     = G.attack or "kill"   -- attack used on every boss and rival: "<attack> <target>"
@@ -54,7 +85,7 @@ if G.needBuffs == nil then G.needBuffs = true end
 if G.autoBuy == nil then G.autoBuy = true end   -- gog start buys the Essences the Diamonds need
 
 -- ---------------------------------------------------------------- state
-G.active  = G.active or false
+G.active  = false   -- a reinstall stops the run
 G.phase   = G.phase or nil   -- kami, summon, spawn, goku, fight, hunt, gogeta, chase, back
 G.rounds  = G.rounds or 0
 G.limit   = G.limit or nil

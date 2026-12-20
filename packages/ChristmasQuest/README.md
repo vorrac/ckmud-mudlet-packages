@@ -32,11 +32,13 @@ repeat waits for it (instant transmission doesn't work in Santa's Village anyway
 3. **Winter Moon:** your moon attack until it shatters.
 4. **Lookout:** `pursue lookout` and kill Piccolo's snowman lookout on the Hot Chocolate Peak.
 5. **Presents:** down to the Hot Chocolate Summit, then the Workshop Office (from Krillin at the Toy
-   Workshop door: north, east, north), then Candy Cane Lane (`pursue candy`). The lane is a fixed maze and
+   Workshop door: north, east, north), then Candy Cane Lane (`pursue candy`; when there's no candy to track, it walks there along the
+   Snowy Path from Krillin's door, following the exits until one leads into the lane). The lane is a fixed maze and
    the present is always in the same dead end, so it works out which lane room you're in from the
    room's map and sends the shortest way there with `get present` in one go. If the map doesn't
    match, it searches the lane room by room.
-6. **Bulma:** `pursue bulma`; she takes the three presents.
+6. **Bulma:** `pursue bulma`; she takes the presents. If she says she only has 2 of 3, it goes back
+   for the one on Candy Cane Lane and brings it to her.
 7. **Snowmen:** the four snowman guards at the Toy Workshop door.
 8. **Santa's house** (optional): north, east, east, east from the door to the keypad, `say buns`, the
    Snowglobe Safe in the Back Office has the Key to Santa's House. Then Jingle Twizzlestix, Tinsel

@@ -85,6 +85,17 @@ local function laneRoom()
   end
   room(LANE, LANEMAP[k], (k == "-1,-2" and not W.got.lane) and { xmas.PRESENT } or { "A Gingerbread Cookie is looking for milk here." })
 end
+-- the Snowy Path from Krillin's door to Candy Cane Lane (2026-11-26 and 2026-12-20 logs), with a dead end
+local SNOWY = {
+  door = { west = "s1" }, s1 = { east = "door", west = "s2" }, s2 = { east = "s1", north = "s3" },
+  s3 = { south = "s2", north = "s4", west = "s7" }, s7 = { east = "s3" },
+  s4 = { south = "s3", west = "s5" }, s5 = { east = "s4", west = "lane" },
+}
+local function snowyExits(at)
+  local ex = {}
+  for d, t in pairs(SNOWY[at]) do ex[d] = (t == "lane" and LANE) or (t == "door" and V .. "Toy Workshop") or V .. "Snowy Path" end
+  return ex
+end
 local DEAD = {}   -- kill target -> what dies
 local function tracked(name) say("You have successfully tracked down " .. name .. "!") end
 
@@ -106,6 +117,7 @@ respond = function(c)
   end
   local who = c:match("^pursue (.+)$")
   if who then
+    W.at = nil
     say("You begin tracking " .. who .. "'s ki...")
     local need = ({ ["roshi clause"] = "Earth", grinch = "Earth", conductor = "Iceria" })[who]
     if who == "claus" then return say("You lose Android Santa Clause's ki trail.") end
@@ -115,11 +127,16 @@ respond = function(c)
       say("Roshi Clause asks, 'Merry Christmas from CKMud! Are you here to collect your daily gift?'"); tracked("Roshi Clause")
     elseif who == "conductor" then room("King Cold Square", { north = "Frost Plaza" }, W.trainUp and { xmas.TRAIN_UP, "A Conductor stands here punching train tickets." } or { "A Conductor stands here punching train tickets." }); tracked("Conductor")
     elseif who == "lookout" then room(V .. "Hot Chocolate Peak", { down = V .. "Hot Chocolate Summit" }, { "A snowman lookout stands watch on the peak, scanning the village below." }); tracked("a snowman lookout")
-    elseif who == "krillin" then room(V .. "Toy Workshop", { north = V .. "Toy Workshop", west = V .. "Snowy Path" }, W.guards > 0 and W.presents >= 3 and { "[4] A snowman guard stands here with coal eyes glaring." } or {}); W.door = true; tracked("Krillin")
+    elseif who == "krillin" then room(V .. "Toy Workshop", { north = V .. "Toy Workshop", west = V .. "Snowy Path" }, W.guards > 0 and W.presents >= 3 and { "[4] A snowman guard stands here with coal eyes glaring." } or {}); W.door = true; W.at = "door"; tracked("Krillin")
+    elseif who == "candy" and W.noCandy then return say("No one is around by that name.")
     elseif who == "candy" then W.lane = W.laneStart or { 0, 0 }; laneRoom(); tracked("Orange Hard Candy")
     elseif who == "bulma" then
-      if W.presents >= 3 then say("You hand Bulma 3 of Santa's stolen presents and she stacks them beside the train.") end
+      local give = W.presents - (W.handed or 0)
+      if give > 0 then say("You hand Bulma " .. give .. " of Santa's stolen presents and she stacks them beside the train.") end
+      W.handed = W.presents
       room(V .. "Snowy Path", { north = V .. "Snowy Path" }, { "The Polar Express is awaiting passengers here." }); tracked("Bulma")
+      if give > 0 then say(W.handed >= 3 and "Bulma says, 'That is all of them! Santa's sack is full again. Krillin and Vegeta could use a hand "
+        or ("Bulma says, 'Thanks! That makes " .. W.handed .. " of 3. The rest are still out where my radar says.'")) end
     elseif who == "jingle" or who == "tinsel" or who == "elfie" then
       local n = ({ jingle = "Jingle Twizzlestix", tinsel = "Tinsel Jollygood", elfie = "Elfie the Elf" })[who]
       if who == "jingle" then if not W.keyed then say("You can't seem to sense Jingle Twizzlestix's ki from here."); return end; say("*Click*"); say("Key to Santa's House crumbles to dust as the lock clicks open!") end
@@ -180,6 +197,13 @@ respond = function(c)
             or (not W.real and W.lane[1] == -1 and W.lane[2] == -2)) and "lane")
     if spot and not W.got[spot] then W.got[spot] = true; W.presents = W.presents + 1; say(xmas.GOT) else say("You do not see that here.") end
     return
+  end
+  if W.at and SNOWY[W.at][c] then
+    local to = SNOWY[W.at][c]
+    if to == "lane" then W.at = nil; W.lane = { 0, 0 }; return laneRoom() end
+    W.at = to
+    if to == "door" then return room(V .. "Toy Workshop", snowyExits("door"), {}) end
+    return room(V .. "Snowy Path", snowyExits(to), {})
   end
   if W.room == LANE and STEP[c] then
     local d = STEP[c]
@@ -316,6 +340,26 @@ ok(W.got.lane and not LOG:find("rooms to the present", 1, true) and #after <= 30
 after = lanePresents(function() W.laneStart = { 0, 0 }; W.presentAt = "0,3" end)
 ok(W.got.lane and LOG:find("wasn't where the map says", 1, true), "present somewhere else: searched for after the map's room")
 W.real, W.noMap, W.presentAt, W.laneStart = nil, nil, nil, nil
+
+-- no candy on the lane to pursue (2026-12-20 live run): walk there from Krillin's door
+fresh(); sent, LOG = {}, ""; W.room = V .. "Hot Chocolate Peak"; W.real = true; W.noCandy = true
+xmas.start("presents"); run(300)
+local s = table.concat(sent, "|")
+ok(W.got.lane and W.presents == 3 and s:find("pursue candy|pursue krillin|west|west|north|west|east|north|west|west|south|", 1, true),
+  "no candy: walks the Snowy Path to the lane, then the present")
+ok(s:find("get present|pursue bulma", 1, true) and W.guards == 0, "  and on to Bulma and the guards")
+xmas.stop(true)
+
+-- Bulma has 2 of 3 (the lane's was missed): back for it, then Bulma again
+fresh(); sent, LOG = {}, ""; W.room = V .. "Workshop Office"; W.real = true
+W.got.summit, W.got.office, W.presents = true, true, 2
+xmas.start("bulma"); run(300)
+s = table.concat(sent, "|")
+ok(LOG:find("Bulma has 2 of 3", 1, true) and W.got.lane and W.handed == 3 and select(2, s:gsub("pursue bulma", "")) == 2,
+  "Bulma has 2 of 3: fetches the lane's present and hands it in")
+ok(LOG:find("Bulma has all of Santa's presents", 1, true) and W.guards == 0, "  then on to the snowman guards")
+xmas.stop(true)
+W.real, W.noCandy = nil, nil
 
 -- a moon that's already broken
 fresh(); sent, LOG = {}, ""; W.moon = 0; W.room = V .. "Snowy Path"

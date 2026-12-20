@@ -15,6 +15,37 @@ end
 
 fq = fq or {}
 local FQ = fq
+-- reinstalled or updated mid-run: the old copy's timers and triggers would still fire into this one
+-- (2026-12-20: an old timer stopped a new xmas run). Each copy keeps the ones it makes and the next
+-- copy to load kills them, so an update stops a run in progress (start it again).
+if type(FQ._kill) == "function" then pcall(FQ._kill) end
+-- the real functions, looked up when called (written before the locals below hide the names)
+local MUD = {
+  tempTimer = function(...) return tempTimer(...) end, killTimer = function(...) return killTimer(...) end,
+  tempTrigger = function(...) return tempTrigger(...) end, tempRegexTrigger = function(...) return tempRegexTrigger(...) end,
+  killTrigger = function(...) return killTrigger(...) end,
+}
+local tempTimer, killTimer, tempTrigger, tempRegexTrigger, killTrigger
+do
+  local timers, trigs = {}, {}
+  tempTimer = function(secs, fn, rep)
+    local id
+    if type(fn) == "function" and not rep then
+      id = MUD.tempTimer(secs, function(...) if id then timers[id] = nil end; return fn(...) end)
+    else id = MUD.tempTimer(secs, fn, rep) end
+    if id then timers[id] = true end
+    return id
+  end
+  killTimer = function(id) if id then timers[id] = nil end; return MUD.killTimer(id) end
+  tempTrigger = function(...) local id = MUD.tempTrigger(...); if id then trigs[id] = true end; return id end
+  tempRegexTrigger = function(...) local id = MUD.tempRegexTrigger(...); if id then trigs[id] = true end; return id end
+  killTrigger = function(id) if id then trigs[id] = nil end; return MUD.killTrigger(id) end
+  FQ._kill = function()
+    for id in pairs(timers) do pcall(MUD.killTimer, id) end
+    for id in pairs(trigs) do pcall(MUD.killTrigger, id) end
+    timers, trigs = {}, {}
+  end
+end
 
 -- ---------------------------------------------------------------- settings
 FQ.attack    = FQ.attack or "kill"                 -- attack used on the bosses
@@ -65,7 +96,7 @@ FQ.HINTS = {
 }
 
 -- ---------------------------------------------------------------- state
-FQ.active   = FQ.active or false
+FQ.active   = false   -- a reinstall stops the run (the stage is kept: `fq start` goes on)
 FQ.stage    = FQ.stage or "appule"
 FQ.password = FQ.password or nil
 FQ.roomName = FQ.roomName or nil  -- last "Frieza's Spaceship: <room>" seen
