@@ -101,6 +101,7 @@ do
     ["0,11,1"] = "ns", ["0,12,1"] = "s",
   }) do
     local x, y, z = k:match("^(-?%d+),(-?%d+),(-?%d+)$")
+    x, y, z = tonumber(x), tonumber(y), tonumber(z)   -- Lua 5.3 makes "3" + 1 a float ("4.0")
     SNOWY[k] = {}
     for ch in ex:gmatch(".") do SNOWY[k][W2[ch]] = (x + D[ch][1]) .. "," .. (y + D[ch][2]) .. "," .. (z + D[ch][3]) end
   end
