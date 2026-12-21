@@ -601,6 +601,27 @@ SENT = {}
 line("learn troll who?")
 check(table.contains(SENT, "crecall"), "the way back (from the start path) sent (sent: " .. table.concat(SENT, " | ") .. ")")
 
+-- The way back ran into a wall (plain crecall doesn't land on the rest spot): stop, don't loop
+LOG = {}
+line("Alas, you cannot go that way...")
+local walled = false
+for _, l in ipairs(LOG) do if tostring(l):find("ran into a wall", 1, true) then walled = true end end
+check(walled and AL.API.Mode:is(AL.API.Mode.Interactive), "a wall right after the way back stops learning and says al recall")
+check(TIMERS["AL:Learning"] == nil, "and the learning timer is gone")
+LOG = {}
+line("Alas, you cannot go that way...")
+walled = false
+for _, l in ipairs(LOG) do if tostring(l):find("ran into a wall", 1, true) then walled = true end end
+check(not walled, "a wall while not learning (your own walking) is ignored")
+-- start again so the toggle-off below has something to turn off
+matches = { "autolearn troll n;n;e", "troll", "n;n;e" }
+ok, err = pcall(alias_fn); check(ok and AL.API.Mode:is(AL.API.Mode.Learning), "learning again" .. (ok and "" or (" -- " .. tostring(err))))
+LOG = {}
+line("Alas, you cannot go that way...")
+walled = false
+for _, l in ipairs(LOG) do if tostring(l):find("ran into a wall", 1, true) then walled = true end end
+check(not walled and AL.API.Mode:is(AL.API.Mode.Learning), "a wall with no way back walked just now is ignored")
+
 matches = { "autolearn", nil, nil }
 ok, err = pcall(alias_fn); check(ok, "autolearn toggle off" .. (ok and "" or (" -- " .. tostring(err))))
 check(AL.API.Mode:is(AL.API.Mode.Interactive), "Mode back to Interactive")

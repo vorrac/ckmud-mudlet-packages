@@ -43,6 +43,10 @@ after resting, after training portal/instant transmission (they teleport you to 
 when the target isn't there. A path with a step that isn't a direction (`enter vort`) can't be
 walked back, so then portal/instant aren't trained.
 
+A plain `crecall` only works if it lands on your rest spot. If the way back runs into a wall
+("Alas, you cannot go that way...") right after it's sent, the bot stops learning and tells you to
+set `al recall`, instead of walking in circles.
+
 The path takes `;`, commas, spaces or counts (`n;n;n;n;w`, `n n n n w`, `4n w`). Type it with a
 single `;`: Mudlet splits what you type at `;;` before the alias sees it.
 

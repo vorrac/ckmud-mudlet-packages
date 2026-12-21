@@ -138,6 +138,7 @@ local function do_learning()
             if learn:use_recall_rest() then
                 State:set(State.NORMAL)
                 send("wake")
+                learn:walking_back()
                 API:send_multi(learn:return_path())
             elseif speedwalk_path then
                 State:set(State.SPEEDWALK)
@@ -349,8 +350,32 @@ function learn:return_home()
     self.teleported = nil
     local path = self:return_path()
     if path ~= "" then
+        self:walking_back()
         API:send_multi(path)
     end
+end
+
+-- The way back is sent all at once; "Alas, you cannot go that way..." in the next few
+-- seconds means it doesn't lead to the target (plain crecall doesn't land on the rest
+-- spot). Walking it again would loop forever (punch who? -> way back -> wall), so stop.
+learn.WALL_WINDOW = 10
+function learn:walking_back()
+    self.walked_back_at = os.time()
+end
+
+function learn:hit_wall()
+    if not Mode:is(Mode.Learning) or not self.walked_back_at then return end
+    if os.time() - self.walked_back_at > learn.WALL_WINDOW then
+        self.walked_back_at = nil
+        return
+    end
+    self.walked_back_at = nil
+    local path = self:return_path()
+    Mode:switch(Mode.Interactive)
+    cecho(f "\n<yellow>[ Autolearn ] - The way back to {tostring(self.target)} ({path}) ran into a wall, " ..
+        "so it would only walk in circles: stopped learning. Plain crecall doesn't take you to your " ..
+        "rest spot: set what does with al recall, e.g. al recall crecall;w, then al start.\n")
+    print("Learning Mode Disabled!!!")
 end
 
 -- Go and rest: androids vent and repair; otherwise recall to the isolation tank, or
@@ -538,6 +563,10 @@ function learn:toggle(target, path)
             print("Learning Mode Enabled!!!")
             if self:return_path() ~= "" then
                 print("Way back to the target: " .. self:return_path())
+                if ck:constant("learning.recall_isolation") == "" then
+                    cecho("<yellow>[ Autolearn ] - That starts with plain crecall, so it only works if crecall " ..
+                        "lands on your rest spot. If it doesn't: al recall <the way there>, e.g. al recall crecall;w\n")
+                end
             end
             -- Change Mode
             enter()

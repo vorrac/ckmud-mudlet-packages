@@ -86,15 +86,30 @@ local function laneRoom()
   end
   room(LANE, LANEMAP[k], (k == "-1,-2" and not W.got.lane) and { xmas.PRESENT } or { "A Gingerbread Cookie is looking for milk here." })
 end
--- the Snowy Path from Krillin's door to Candy Cane Lane (2026-11-26 and 2026-12-20 logs), with a dead end
-local SNOWY = {
-  door = { west = "s1" }, s1 = { east = "door", west = "s2" }, s2 = { east = "s1", north = "s3" },
-  s3 = { south = "s2", north = "s4", west = "s7" }, s7 = { east = "s3" },
-  s4 = { south = "s3", west = "s5" }, s5 = { east = "s4", west = "lane" },
-}
+-- the Snowy Path as stitched from the logs: x,y,floor from Gohan's crossroads; Candy Cane Lane is a floor up
+local SNOWY = {}
+do
+  local D = { n = { 0, 1, 0 }, s = { 0, -1, 0 }, e = { 1, 0, 0 }, w = { -1, 0, 0 }, u = { 0, 0, 1 }, d = { 0, 0, -1 } }
+  local W2 = { n = "north", s = "south", e = "east", w = "west", u = "up", d = "down" }
+  for k, ex in pairs({
+    ["0,-4,0"] = "n", ["0,-3,0"] = "ns", ["0,-2,0"] = "ns", ["0,-1,0"] = "ns", ["0,0,0"] = "esw", ["-1,0,0"] = "ew", ["-2,0,0"] = "e", ["1,0,0"] = "ew", ["2,0,0"] = "ew",
+    ["3,0,0"] = "nsw", ["3,-1,0"] = "ns", ["3,-2,0"] = "ne", ["4,-2,0"] = "ew", ["5,-2,0"] = "w",
+    ["3,1,0"] = "es", ["4,1,0"] = "nw", ["4,2,0"] = "es", ["5,2,0"] = "ew", ["6,2,0"] = "nw", ["6,3,0"] = "ns", ["6,4,0"] = "ns",
+    ["6,5,0"] = "nes", ["7,5,0"] = "ew", ["8,5,0"] = "nw", ["8,6,0"] = "s", ["6,6,0"] = "ns", ["6,7,0"] = "sw", ["5,7,0"] = "ew",
+    ["4,7,0"] = "ew", ["3,7,0"] = "ne", ["3,8,0"] = "su",
+    ["3,8,1"] = "dn", ["3,9,1"] = "ns", ["3,10,1"] = "sw", ["2,10,1"] = "ew", ["1,10,1"] = "ew", ["0,10,1"] = "enw", ["-1,10,1"] = "ew",
+    ["0,11,1"] = "ns", ["0,12,1"] = "s",
+  }) do
+    local x, y, z = k:match("^(-?%d+),(-?%d+),(-?%d+)$")
+    SNOWY[k] = {}
+    for ch in ex:gmatch(".") do SNOWY[k][W2[ch]] = (x + D[ch][1]) .. "," .. (y + D[ch][2]) .. "," .. (z + D[ch][3]) end
+  end
+  SNOWY["-1,10,1"].west = "lane"
+end
+local DOOR, STOP = "5,-2,0", "0,-4,0"
 local function snowyExits(at)
   local ex = {}
-  for d, t in pairs(SNOWY[at]) do ex[d] = (t == "lane" and LANE) or (t == "door" and V .. "Toy Workshop") or V .. "Snowy Path" end
+  for d, t in pairs(SNOWY[at]) do ex[d] = (t == "lane" and LANE) or (t == DOOR and V .. "Toy Workshop") or V .. "Snowy Path" end
   return ex
 end
 -- Gohan's junction, west, west, up into Hot Chocolate Central: three levels, each with dead ends,
@@ -103,11 +118,11 @@ local CH = V .. "Hot Chocolate Central"
 local HC = {
   g = { east = "x", south = "x", west = "h1" }, h1 = { east = "g", west = "h2" }, h2 = { east = "h1", up = "c1" },
   c1 = { north = "c2", down = "h2" }, c2 = { north = "c3", east = "c4", south = "c1", west = "c5" }, c4 = { west = "c2" }, c5 = { east = "c2" },
-  c3 = { south = "c2", west = "c13", up = "c6" }, c13 = { east = "c3" },
-  c6 = { east = "c7", down = "c3" }, c7 = { north = "c14", east = "c8", south = "c15", west = "c6" }, c14 = { south = "c7" }, c15 = { north = "c7" },
-  c8 = { north = "c9", south = "c16", west = "c7", up = "c10" }, c9 = { south = "c8" }, c16 = { north = "c8" },
-  c10 = { east = "c11", down = "c8" }, c11 = { north = "c17", east = "c12", south = "c18", west = "c10" }, c17 = { south = "c11" }, c18 = { north = "c11" },
-  c12 = { north = "c19", west = "c11", up = "summit" }, c19 = { south = "c12" },
+  c3 = { north = "c6", east = "c7", south = "c2", west = "c8" }, c7 = { west = "c3" }, c8 = { east = "c3" },
+  c6 = { east = "c9", south = "c3" }, c9 = { south = "x", west = "c6", up = "d1" },
+  d1 = { east = "d2", down = "c9" }, d2 = { north = "d7", east = "d3", west = "d1" }, d7 = { south = "d2" }, d3 = { east = "d4", west = "d2" },
+  d4 = { east = "d5", west = "d3" }, d5 = { east = "d6", west = "d4" }, d6 = { west = "d5", up = "e1" },
+  e1 = { east = "e2", down = "d6" }, e2 = { north = "e4", east = "e3", west = "e1" }, e4 = { south = "e2" }, e3 = { west = "e2", up = "summit" },
 }
 local function hcTitle(k) return (k == "summit" and V .. "Hot Chocolate Summit") or ((k == "g" or k == "h1" or k == "h2" or k == "x") and V .. "Snowy Path") or CH end
 local function hcRoom(k)
@@ -157,14 +172,15 @@ respond = function(c)
     elseif who == "conductor" then room("King Cold Square", { north = "Frost Plaza" }, W.trainUp and { xmas.TRAIN_UP, "A Conductor stands here punching train tickets." } or { "A Conductor stands here punching train tickets." }); tracked("Conductor")
     elseif who == "lookout" and W.lookoutDead then room("Upper Quarry Rim", { north = "Cable Anchor" }, { "[2] A quarry gang lookout checks the haul road while weighing a sling stone." }); tracked("a quarry gang lookout")
     elseif who == "lookout" then room(V .. "Hot Chocolate Peak", { down = V .. "Hot Chocolate Summit" }, { "A snowman lookout stands watch on the peak, scanning the village below." }); tracked("a snowman lookout")
-    elseif who == "krillin" then room(V .. "Toy Workshop", { north = V .. "Toy Workshop", west = V .. "Snowy Path" }, W.guards > 0 and W.presents >= 3 and { "[4] A snowman guard stands here with coal eyes glaring." } or {}); W.door = true; W.at = "door"; tracked("Krillin")
+    elseif who == "krillin" then room(V .. "Toy Workshop", { north = V .. "Toy Workshop", west = V .. "Snowy Path" }, W.guards > 0 and W.presents >= 3 and { "[4] A snowman guard stands here with coal eyes glaring." } or {}); W.door = true; W.at = not W.blocked and DOOR or nil; tracked("Krillin")
     elseif who == "candy" and W.noCandy then return say("No one is around by that name.")
     elseif who == "candy" then W.lane = W.laneStart or { 0, 0 }; laneRoom(); tracked("Orange Hard Candy")
     elseif who == "bulma" then
       local give = W.presents - (W.handed or 0)
       if give > 0 then say("You hand Bulma " .. give .. " of Santa's stolen presents and she stacks them beside the train.") end
       W.handed = W.presents
-      room(V .. "Snowy Path", { north = V .. "Snowy Path" }, { "The Polar Express is awaiting passengers here." }); tracked("Bulma")
+      if give == 0 and W.handed > 0 then say("very end of Candy Cane Lane. Get them and bring them to me. " .. W.handed .. " of 3 are back.'") end
+      W.at = STOP; room(V .. "Snowy Path", snowyExits(STOP), { "The Polar Express is awaiting passengers here." }); tracked("Bulma")
       if give > 0 then say(W.handed >= 3 and "Bulma says, 'That is all of them! Santa's sack is full again. Krillin and Vegeta could use a hand "
         or ("Bulma says, 'Thanks! That makes " .. W.handed .. " of 3. The rest are still out where my radar says.'")) end
     elseif who == "jingle" or who == "tinsel" or who == "elfie" then
@@ -229,11 +245,11 @@ respond = function(c)
     return
   end
   if W.hc and HC[W.hc][c] and HC[W.hc][c] ~= "x" then return hcRoom(HC[W.hc][c]) end
-  if W.at and SNOWY[W.at][c] then
+  if W.at and SNOWY[W.at][c] and not (W.closed and W.closed == c .. " " .. W.at) then
     local to = SNOWY[W.at][c]
     if to == "lane" then W.at = nil; W.lane = { 0, 0 }; return laneRoom() end
     W.at = to
-    if to == "door" then return room(V .. "Toy Workshop", snowyExits("door"), {}) end
+    if to == DOOR then return room(V .. "Toy Workshop", snowyExits(DOOR), {}) end
     return room(V .. "Snowy Path", snowyExits(to), {})
   end
   if W.room == LANE and STEP[c] then
@@ -242,9 +258,14 @@ respond = function(c)
     if (W.real and realExits(k) or LANEMAP[k])[c] ~= LANE then say("Alas, you cannot go that way..."); return end
     W.lane = { W.lane[1] + d[1], W.lane[2] + d[2] }; laneRoom(); return
   end
+  -- from the Workshop Office back to the door
+  if W.room == V .. "Workshop Office" and c == "south" then W.back = 1; return room(V .. "Toy Workshop", {}, {}) end
+  if W.back == 1 and c == "west" then W.back = 2; return room(V .. "Toy Workshop", {}, {}) end
+  if W.back == 2 and c == "south" then W.back = nil; W.at = DOOR; return room(V .. "Toy Workshop", snowyExits(DOOR), {}) end
+  if c == "north" or c == "south" or c == "east" or c == "west" or c == "up" then say("Alas, you cannot go that way..."); return end
   -- Toy Workshop (from the 2026-12 logs): door -> n -> e -> n is the Workshop Office; door -> n -> e -> e -> e is the keypad
   if c == "n" or c == "e" or c == "s" then
-    W.walk = (W.door and "" or (W.walk or "")) .. c; W.door = false
+    W.walk = (W.door and "" or (W.walk or "")) .. c; W.door = false; W.at = nil
     local t = ({ n = V .. "Toy Workshop", ne = V .. "Toy Workshop", nen = V .. "Workshop Office", nee = V .. "Toy Workshop", neee = V .. "Toy Workshop", neeen = V .. "Back Office", neeens = V .. "Toy Workshop" })[W.walk]
     if W.walk == "neeen" and not W.doorOpen then say("Alas, you cannot go that way..."); return end
     if not t then say("Alas, you cannot go that way..."); return end
@@ -292,7 +313,7 @@ ok(s:find("recall|press button|s|s|enter vortex|pursue roshi clause|say yes|unwr
 ok(s:find("pursue conductor|give polar conductor|board", 1, true), "train: the Conductor, the ticket, board")
 ok(count("finalk moon") == 3, "the Winter Moon: finalk until it shatters (3)")
 ok(s:find("pursue lookout|kill lookout|down|get present", 1, true), "the lookout, then the Summit present")
-ok(s:find("pursue krillin|n|e|n|get present|pursue candy", 1, true), "the Workshop Office present, then Candy Cane Lane")
+ok(s:find("pursue krillin|n|e|n|get present|south|west|south|west", 1, true), "the Workshop Office present, then Candy Cane Lane")
 ok(W.got.summit and W.got.office and W.got.lane and W.presents == 3, "all three presents (the lane searched past a dead end)")
 ok(s:find("pursue bulma|pursue krillin|kill snowman", 1, true) and W.guards == 0, "Bulma takes them, then the four snowman guards")
 ok(s:find("n|e|e|e|say buns|n|get all safe|pursue jingle|kill jingle", 1, true), "Santa's house: the keypad, the safe's key, the elves")
@@ -381,26 +402,35 @@ ok(has("board") and not has("give polar conductor"), "join on: boards someone el
 xmas.stop(true); xmas.command("set", "join off")
 
 -- the real Candy Cane Lane: the map says where you are, the shortest way and the present in one go
+local TOLANE = "west|west|north|north|north|east|north|east|east|north|north|north|north|north|west|west|west|north|up|north|north|west|west|west|west|west"
+local INLANE = "south|west|west|west|west|north|north|north|north|east|east|east|south|south|west|west|north|get present"
 local function lanePresents(setup)
   fresh(); sent, LOG = {}, ""; W.room = V .. "Hot Chocolate Peak"; W.real = true
   setup()
-  xmas.start("presents"); run(200)
-  local at = 0
-  for i, c in ipairs(sent) do if c == "pursue candy" then at = i end end
-  local after = {}
-  for i = at + 1, #sent do if sent[i] == "pursue bulma" then break end; after[#after + 1] = sent[i] end
+  xmas.start("presents"); run(400)
   xmas.stop(true)
-  return after
+  return table.concat(sent, "|")
 end
-local after = lanePresents(function() W.laneStart = { 0, 0 } end)
-ok(W.got.lane and table.concat(after, " "):find("^south west west west west north north north north east east east south south west west north get present") and LOG:find("Candy Cane Lane: 17 rooms to the present", 1, true),
-  "lane from the entrance: the 17 moves to the present and get present, no searching")
-after = lanePresents(function() W.laneStart = { -1, 1 } end)
-ok(W.got.lane and table.concat(after, " "):find("^west west north get present"), "lane from the middle: west, west, north")
-after = lanePresents(function() W.laneStart = { 0, 0 }; W.noMap = true end)
-ok(W.got.lane and not LOG:find("rooms to the present", 1, true) and #after <= 30, "no map: searched room by room, still found (" .. #after .. " commands)")
-after = lanePresents(function() W.laneStart = { 0, 0 }; W.presentAt = "0,3" end)
+local s1 = lanePresents(function() end)
+ok(W.got.lane and s1:find("get present|south|west|south|" .. TOLANE .. "|" .. INLANE .. "|pursue bulma", 1, true),
+  "Office to Candy Cane Lane (a floor up) and its present: the direct way, nothing searched or tracked")
+s1 = lanePresents(function() W.noMap = true end)
+ok(W.got.lane and s1:find(TOLANE .. "|" .. INLANE, 1, true), "a client that draws no map: the same direct way")
+s1 = lanePresents(function() W.presentAt = "0,3" end)
 ok(W.got.lane and LOG:find("wasn't where the map says", 1, true), "present somewhere else: searched for after the map's room")
+-- one step of the route shut (the way north at 6,5): from Krillin again, by the exits, then the candy
+s1 = lanePresents(function() W.closed = "north 6,5,0" end)
+ok(LOG:find("again from Krillin", 1, true) and LOG:find("following the exits", 1, true) and s1:find("pursue candy", 1, true) and W.got.lane,
+  "no way through: Krillin, the exits, then tracks the candy")
+-- the exits alone find it from Krillin's door (they never went up: 'no way found in 60 moves')
+do
+  local keep = xmas.ROUTE.krillin
+  local keepOffice = xmas.ROUTE.office
+  xmas.ROUTE.krillin, xmas.ROUTE.office = "e", "e"
+  s1 = lanePresents(function() end)
+  xmas.ROUTE.krillin, xmas.ROUTE.office = keep, keepOffice
+  ok(W.got.lane and LOG:find("following the exits", 1, true) and not s1:find("pursue candy", 1, true), "following the exits finds the lane too, up the stairs")
+end
 W.real, W.noMap, W.presentAt, W.laneStart = nil, nil, nil, nil
 
 -- `xmas from presents` away from the North Pole (2026-12-20: started at the GFHQ, pursue lookout
@@ -410,7 +440,7 @@ xmas.start("presents"); run(400)
 local s0 = table.concat(sent, "|")
 ok(LOG:find("Not at the North Pole", 1, true) and s0:find("give polar conductor|board", 1, true) and not s0:find("finalk moon", 1, true),
   "from presents, not at the North Pole: takes the train, skips the moon")
-ok(s0:find("board|down|pursue gohan|west|west|up|", 1, true) and not s0:find("pursue lookout", 1, true) and W.got.summit,
+ok(s0:find("board|down|pursue gohan|west|west|up|north|north|north|east|up|east|east|east|east|east|up|east|east|up|look|get present", 1, true) and not s0:find("pursue lookout", 1, true) and W.got.summit,
   "  walks to the Summit from Gohan (no pursue lookout) and gets its present")
 ok(W.got.office and W.got.lane and W.guards == 0, "  then the other two, Bulma and the guards")
 xmas.stop(true)
@@ -433,25 +463,26 @@ ok(s0:find("^look|down|pursue gohan") and not s0:find("conductor", 1, true), "fr
 xmas.stop(true)
 W.real = nil
 
--- no candy on the lane to pursue (2026-12-20 live run): walk there from Krillin's door
-fresh(); sent, LOG = {}, ""; W.room = V .. "Hot Chocolate Peak"; W.real = true; W.noCandy = true
-xmas.start("presents"); run(300)
-local s = table.concat(sent, "|")
-ok(W.got.lane and W.presents == 3 and s:find("pursue candy|pursue krillin|west|west|north|west|east|north|west|west|south|", 1, true),
-  "no candy: walks the Snowy Path to the lane, then the present")
-ok(s:find("get present|pursue bulma", 1, true) and W.guards == 0, "  and on to Bulma and the guards")
-xmas.stop(true)
-
 -- Bulma has 2 of 3 (the lane's was missed): back for it, then Bulma again
 fresh(); sent, LOG = {}, ""; W.room = V .. "Workshop Office"; W.real = true
 W.got.summit, W.got.office, W.presents = true, true, 2
 xmas.start("bulma"); run(300)
-s = table.concat(sent, "|")
-ok(LOG:find("Bulma has 2 of 3", 1, true) and W.got.lane and W.handed == 3 and select(2, s:gsub("pursue bulma", "")) == 2,
+local s = table.concat(sent, "|")
+ok(LOG:find("Bulma has 2 of 3", 1, true) and W.got.lane and W.handed == 3 and s:find("pursue bulma|north|north|north|north|east|east|east|north|east|north", 1, true) and select(2, s:gsub("pursue bulma", "")) == 2,
   "Bulma has 2 of 3: fetches the lane's present and hands it in")
 ok(LOG:find("Bulma has all of Santa's presents", 1, true) and W.guards == 0, "  then on to the snowman guards")
 xmas.stop(true)
 W.real, W.noCandy = nil, nil
+
+-- the first two handed in earlier (walked past her): she takes nothing, but says how many are back
+fresh(); sent, LOG = {}, ""; W.room = V .. "Workshop Office"; W.real = true
+W.got.summit, W.got.office, W.presents, W.handed = true, true, 2, 2
+xmas.start("bulma"); run(300)
+s = table.concat(sent, "|")
+ok(not LOG:find("didn't take the presents", 1, true) and LOG:find("Bulma has 2 of 3", 1, true) and W.got.lane and W.handed == 3 and W.guards == 0,
+  "Bulma took two earlier: goes for the third instead of stopping")
+xmas.stop(true)
+W.real = nil
 
 -- a moon that's already broken
 fresh(); sent, LOG = {}, ""; W.moon = 0; W.room = V .. "Snowy Path"

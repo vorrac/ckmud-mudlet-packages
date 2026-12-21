@@ -497,8 +497,8 @@ function X.laneRoute(from)
   while k ~= from do table.insert(path, 1, prev[k][2]); k = prev[k][1] end
   return path
 end
-local function searchLane(done)
-  local here = X.laneRoom(run.room and run.room.map)
+local function searchLane(done, at)   -- at: the room when we know it (some clients draw the map differently)
+  local here = at or X.laneRoom(run.room and run.room.map)
   local path = here and X.laneRoute(here)
   if not path then return search(done) end
   info("white", "Candy Cane Lane: " .. #path .. " rooms to the present")
@@ -520,6 +520,7 @@ local function seek(goal, through, order, arrived, lost, most)
   local function move(dir, backing)
     moves = moves + 1
     if moves > (most or 60) then return lost("no way found in " .. (most or 60) .. " moves") end
+    local was = run.room
     run.room = nil
     send(dir)
     local got = false
@@ -533,7 +534,11 @@ local function seek(goal, through, order, arrived, lost, most)
         return
       end
       if got and l:find("^%[Time: ") then stopTimer(); look(); return true end
-      if l == "Alas, you cannot go that way..." then setTimer(0.3, look); return true end
+      if l == "Alas, you cannot go that way..." then
+        -- still in the same room: don't try that way again
+        run.room = was; seen[key(pos, dir)] = true
+        setTimer(0.3, look); return true
+      end
     end, look)
   end
   look = function()
@@ -550,14 +555,54 @@ local function seek(goal, through, order, arrived, lost, most)
   end
   look()
 end
--- to Candy Cane Lane on foot: through the Snowy Path rooms until one has an exit to the lane;
--- Krillin's door is a known start (2026-12-20: no candy to pursue)
-local function toLane(arrived, lost)
-  seek(X.LANE, { [X.SNOWY] = true }, { "west", "north", "south", "east" }, arrived, lost)
+-- walk a known route ("n e2 u": letters, a number repeats), one room at a time; arrived() when it ends
+-- in the room titled `goal`, otherwise lost(why)
+local WORD = { n = "north", s = "south", e = "east", w = "west", u = "up", d = "down" }
+function X.steps(route)
+  local out = {}
+  for d, n in route:gmatch("([nsewud])(%d*)") do for _ = 1, tonumber(n) or 1 do out[#out + 1] = WORD[d] end end
+  return out
 end
--- to the Hot Chocolate Summit: Gohan's junction on the Snowy Path, west, west, up into Hot Chocolate
--- Central, and on up through its levels (2026-11-26 logs) - pursue lookout finds other lookouts once
--- Piccolo's is dead
+local function follow(route, goal, arrived, lost)
+  local steps, i = X.steps(route), 0
+  local function step()
+    i = i + 1
+    local dir = steps[i]
+    if not dir then
+      if run.room and run.room.title == goal then return arrived() end
+      return lost("the usual way ended somewhere else")
+    end
+    local was = run.room
+    run.room = nil
+    send(dir)
+    local got = false
+    waitFor("the next room", 15, function(l)
+      if l:find("^Santa's Village: ") and not got then
+        got = true
+        setTimer(1, step)   -- in case no prompt shows
+        return
+      end
+      if got and l:find("^%[Time: ") then stopTimer(); step(); return true end
+      if l == "Alas, you cannot go that way..." then run.room = was; lost("no way " .. dir .. " on the usual way"); return true end
+    end, function() lost("no answer going " .. dir) end)
+  end
+  step()
+end
+-- The North Pole is always the same (stitched from the 2026-11-26 to 2026-12-20 logs). Candy Cane Lane is a
+-- floor up: the Snowy Path climbs at its north-west end, past the turn to Reindeer Run.
+local FORK = "n e n e2 n5 w3 n u n2 w5"   -- from three east of Gohan (two north, two west of Krillin) to the lane
+X.ROUTE = {
+  summit  = "w2 u n3 e u e5 u e2 u",      -- from Gohan
+  krillin = "w2 n2 " .. FORK,             -- to the lane, from Krillin at the Toy Workshop door
+  office  = "s w s w2 n2 " .. FORK,       -- from the Workshop Office
+  bulma   = "n4 e3 " .. FORK,             -- from Bulma at the train stop
+}
+-- backup, when a route doesn't work: follow the exits to Candy Cane Lane
+local function toLane(arrived, lost)
+  seek(X.LANE, { [X.SNOWY] = true }, { "up", "west", "north", "south", "east", "down" }, arrived, lost, 150)
+end
+-- to the Hot Chocolate Summit from Gohan, up through Hot Chocolate Central (pursue lookout finds other
+-- lookouts once Piccolo's is dead)
 toSummit = function(arrived, lost)
   local r = run.room
   if r and r.title == X.SUMMIT then return arrived() end
@@ -565,25 +610,32 @@ toSummit = function(arrived, lost)
     seek(X.SUMMIT, { [X.SNOWY] = true, [X.CENTRAL] = true }, { "up", "west", "north", "east", "south", "down" }, arrived, lost, 150)
   end
   if r and (r.title == X.CENTRAL or r.title == X.PEAK) then return climb() end
-  pursue("gohan", climb, function(l) lost("can't find Gohan: " .. l) end)
+  pursue("gohan", function() follow(X.ROUTE.summit, X.SUMMIT, arrived, climb) end, function(l) lost("can't find Gohan: " .. l) end)
 end
-local function walkToLane(done)
-  local function go()
-    toLane(function() searchLane(done) end, function(why)
-      info("yellow", "Couldn't find Candy Cane Lane (" .. why .. ")"); done()
-    end)
+-- the lane's present, walking there from `from` ("office" or "bulma"); if that goes wrong, again from
+-- Krillin, then by the exits, and last by tracking the candy
+local function laneFetch(done, from)
+  local function inLane() searchLane(done, "0,0") end
+  local function candy(why)
+    info("yellow", "Couldn't walk to Candy Cane Lane (" .. why .. "): tracking the candy there")
+    pursue("candy", function()
+      if run.room and run.room.title == X.LANE then return searchLane(done) end
+      info("yellow", "Couldn't find Candy Cane Lane"); done()
+    end, function() info("yellow", "Couldn't find Candy Cane Lane"); done() end)
   end
-  local r = run.room
-  if r and (r.title == X.SNOWY or (r.exits and (r.exits.west == X.SNOWY or r.exits.east == X.SNOWY))) then return go() end
-  pursue("krillin", go, function(l) info("yellow", "Can't find Krillin to walk to Candy Cane Lane (" .. l .. ")"); done() end)
-end
--- the lane's present: pursue the candy there when it's around, otherwise walk
-local function laneFetch(done)
-  pursue("candy", function()
-    if run.room and run.room.title == X.LANE then return searchLane(done) end
-    info("yellow", "The candy wandered off Candy Cane Lane: walking there")
-    walkToLane(done)
-  end, function() info("white", "No candy on Candy Cane Lane to track: walking there"); walkToLane(done) end)
+  local function fromKrillin()
+    pursue("krillin", function()
+      follow(X.ROUTE.krillin, X.LANE, inLane, function(why)
+        info("yellow", "Not at Candy Cane Lane (" .. why .. "): following the exits")
+        toLane(inLane, candy)
+      end)
+    end, function(l) candy("can't find Krillin: " .. l) end)
+  end
+  info("white", "Walking to Candy Cane Lane")
+  follow(X.ROUTE[from], X.LANE, inLane, function(why)
+    info("yellow", "Not at Candy Cane Lane (" .. why .. "): again from Krillin")
+    fromKrillin()
+  end)
 end
 STAGE.presents = function()
   info("white", "Santa's stolen presents")
@@ -598,7 +650,7 @@ STAGE.presents = function()
     if l == "Santa's Village: Hot Chocolate Summit" then setTimer(0.3, function() getPresent(function()
       pursue("krillin", function()
         walk({ { "n", "Santa's Village: Toy Workshop" }, { "e", "Santa's Village: Toy Workshop" }, { "n", "Santa's Village: Workshop Office" } }, function()
-          getPresent(function() laneFetch(nextStage) end)
+          getPresent(function() laneFetch(nextStage, "office") end)
         end)
       end)
     end) end); return true end
@@ -623,15 +675,18 @@ local function bulmaAnswer(kind, n)
   run.bulmaTrips = (run.bulmaTrips or 0) + 1
   if run.bulmaTrips > 2 then return fail("Bulma has " .. n .. " of 3 presents: get the rest and `xmas from bulma`") end
   info("yellow", "Bulma has " .. n .. " of 3: the last one's at the far end of Candy Cane Lane")
-  setTimer(1, function() laneFetch(STAGE.bulma) end)
+  setTimer(1, function() laneFetch(STAGE.bulma, "bulma") end)
 end
 STAGE.bulma = function()
   info("white", "Taking the presents to Bulma")
+  run.back = nil
   pursue("bulma", function()
     waitFor("Bulma", 6, function(l)
       local kind, n = bulmaSaid(l)
       if kind then bulmaAnswer(kind, n); return true end
     end, function()
+      -- nothing to hand in: she took them earlier (we walked past her) and says how many are back
+      if run.back and run.back > 0 then return bulmaAnswer(run.back >= 3 and "all" or "some", run.back) end
       fail("Bulma didn't take the presents (" .. (run.presents or 0) .. " of 3 found): get the rest and `xmas from bulma`")
     end)
   end)
@@ -802,6 +857,9 @@ function X.line(l)
   -- the Conductor's calls reach everyone: keep track even between runs
   if l:find("^%[Quest: Conductor%]") then trainWatch(l) end
   if not run.active then return end
+  -- Bulma (or Gohan) counting: "... Get them and bring them to me. 2 of 3 are back.'"
+  local back = l:match("(%d) of 3")
+  if back then run.back = tonumber(back) end
   -- the room: title, exits, what's in it
   if l:find("^Santa's Village: ") then run.room = { title = l, exits = {}, map = {} }; run.exitsOpen = false; run.mapAt = 0
   elseif run.room and run.mapAt and run.mapAt < 2 and l:find("^o%-%-%-") then run.mapAt = run.mapAt + 1
