@@ -4,7 +4,7 @@ Runs the **Christmas event**, from Roshi Clause's daily present to beating **Gri
 
 | Command | What it does |
 |---|---|
-| `xmas start` | The whole event, in order (below) |
+| `xmas start` | The whole event, in order (below). Already at the North Pole: asks Bulma how far it is and goes on from there. `xmas from` without a stage does the same |
 | `xmas from <stage>` | Start at a stage: `gift`, `ticket`, `moon`, `lookout`, `presents`, `bulma`, `snowmen`, `santa`, `deer`, `corner`, `grinch`, `robot`. From `moon` to `corner`, away from the North Pole, it takes the Polar Express first |
 | `xmas set attack <cmd>` | Attack used on everything that fights back (default `kill`) |
 | `xmas set moon <cmd>` | Any ki attack at the Winter Moon (default `finalk moon`) |
@@ -34,6 +34,8 @@ repeat waits for it (instant transmission doesn't work in Santa's Village anyway
    train isn't yours, it stops and keeps the ticket, saying how long theirs has left. Your own
    train still waiting (`xmas from ticket` again) is boarded. `xmas set join on` rides along on
    theirs.
+   Steps that are already done are skipped, going by what Bulma, Gohan and the others say ("2 of 3 are back",
+   "0 of 4 are down"), so you can do parts by hand or take the train again halfway.
 3. **Winter Moon:** your moon attack until it shatters.
 4. **Lookout:** `pursue lookout` and kill Piccolo's snowman lookout on the Hot Chocolate Peak. If the trail leads
    anywhere but the Peak (Piccolo's is dead already), it walks up to the Peak to check instead.

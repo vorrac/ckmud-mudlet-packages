@@ -350,14 +350,14 @@ fresh(); sent, LOG = {}, ""; W.ticket = true; W.tickets = 2
 xmas.set.giftAt = getEpoch() - 3600
 xmas.start(); run(60)
 ok(not has("pursue roshi clause") and LOG:find("already collected, the next one in 23h 00m", 1, true), "present collected an hour ago: Roshi skipped")
-ok(sent[1] == "inventory" and has("pursue conductor") and has("give polar conductor"), "  the ticket found in the inventory ( 2), on to the Conductor")
+ok(sent[1] == "look" and sent[2] == "inventory" and has("pursue conductor") and has("give polar conductor"), "  the ticket found in the inventory ( 2), on to the Conductor")
 xmas.stop(true)
 
 -- present collected, no ticket either: says so before going anywhere
 fresh(); sent, LOG = {}, ""; W.ticket = false
 xmas.set.giftAt = getEpoch() - 600
 xmas.start(); run(60)
-ok(#sent == 1 and sent[1] == "inventory" and LOG:find("No Ticket to the Polar Express in your inventory. Roshi Clause's present is already collected, the next one in 23h 50m", 1, true), "present collected and no ticket: stops and says so")
+ok(#sent == 2 and sent[2] == "inventory" and LOG:find("No Ticket to the Polar Express in your inventory. Roshi Clause's present is already collected, the next one in 23h 50m", 1, true), "present collected and no ticket: stops and says so")
 
 -- a present collected in the whole-event run: remembered
 fresh(); sent, LOG = {}, ""
@@ -490,6 +490,63 @@ fresh(); sent, LOG = {}, ""; W.moon = 0; W.room = V .. "Snowy Path"
 xmas.start("moon"); run(60)
 ok(count("finalk moon") == 3 and LOG:find("No hit on the Winter Moon", 1, true) and has("pursue lookout"), "moon already broken: 3 tries, then on to the lookout")
 xmas.stop(true)
+
+-- 2026-12-21, Vorricer: all presents handed in by hand, the snowmen next. xmas went for the presents, then
+-- (from the start again, by train) at a moon that's gone. The people there say which step it is.
+local SNOWMEN = "Gohan says to you, 'Thank you for stopping me. Piccolo's snowmen are out at the door of the Toy "
+local function atSnowmen(down)
+  fresh(); sent, LOG = {}, ""; W.real = true; W.planet = "North Pole"; W.room = V .. "Snowy Path"; W.exitsNow = { north = V .. "Snowy Path" }
+  W.got = { summit = true, office = true, lane = true }; W.presents, W.handed, W.moon, W.lookoutDead = 3, 3, 0, true
+  W.guards = 4 - (down or 0)
+end
+local modelled = respond
+respond = function(c)
+  if W.speak and (c == "pursue gohan" or c == "pursue bulma") then
+    say(SNOWMEN); say("Workshop. Kill them with Krillin and Vegeta. 0 of 4 are down.'")
+  elseif W.speak and c == "pursue krillin" and W.guards > 0 then
+    say("Vegeta says to you, 'Piccolo's snowmen think they can stand against the prince of all Saiyans. Kill ")
+    say("them, all four. " .. (4 - W.guards) .. " of 4 are down.'")
+  end
+  if c == "finalk moon" and W.speak then return say("There is nothing left of the Winter Moon to hit. It returns with the next Polar Express.") end
+  modelled(c)
+  if c == "board" and W.speak then say("Bulma says, 'Welcome to the North Pole! Piccolo's snowmen are at the Toy Workshop door, and Krillin ") end
+end
+atSnowmen(); W.speak = true
+xmas.start("presents"); run(60)
+local v = table.concat(sent, "|")
+ok(v:find("look|down|pursue gohan|pursue krillin|kill snowman", 1, true) and W.guards == 0, "from presents, all handed in: Gohan says snowmen, straight there")
+atSnowmen(); W.speak = true
+xmas.start("bulma"); run(60)
+ok(table.concat(sent, "|"):find("look|pursue bulma|pursue krillin|kill snowman", 1, true), "from bulma, all handed in: on to the snowmen")
+atSnowmen(2); W.speak = true
+xmas.start(); run(60)
+v = table.concat(sent, "|")
+ok(v:find("^look|pursue bulma|pursue krillin|kill snowman|kill snowman|") and count("kill snowman") == 2 and not has("inventory") and not has("finalk moon"),
+  "no stage, at the North Pole: asks Bulma, on from the snowmen (2 of 4 down already: 2 more)")
+xmas.stop(true)
+atSnowmen(); W.speak = true; W.planet = nil; W.room = "Galactic Federation HeadQuarters"; W.trainUp = true
+xmas.set.trainAt, xmas.set.trainMine, xmas.set.giftAt = getEpoch() - 600, true, getEpoch() - 600
+xmas.start(); run(120)
+v = table.concat(sent, "|")
+ok(v:find("|board|pursue krillin|kill snowman", 1, true) and not has("finalk moon") and not has("pursue lookout"), "no stage, back on our own train: Bulma's welcome says snowmen, no moon, no lookout")
+xmas.stop(true)
+atSnowmen(); W.speak = true
+xmas.start("moon"); xmas._run().quest = nil; run(6)
+ok(count("finalk moon") == 1 and LOG:find("The Winter Moon is gone already", 1, true), "a moon that's gone: one shot, then on")
+xmas.stop(true)
+xmas.start("snowmen")
+for _, q in ipairs({
+  { "Bulma says, 'Welcome to the North Pole! Piccolo's Winter Moon has to go first: fire your strongest ", "moon" },
+  { "everyone. He left a snowman lookout on the Hot Chocolate Peak: go west from here into Hot Chocolate ", "lookout" },
+  { "Bulma says, 'Welcome to the North Pole! Santa's stolen presents are out in the village. Ask me about ", "presents" },
+  { "very end of Candy Cane Lane. Get them and bring them to me. 2 of 3 are back.'", "presents" },
+  { "Krillin says to you, 'Goku found Piccolo in the Stall at the top of the Reindeer Run: east from the ", "corner" },
+  { "Gohan says to you, 'Piccolo is sitting on Santa's sack in the wilds northwest of Roshi Island on Earth. ", "grinch" },
+  { "[OOC: Someone] Piccolo's snowmen are hard", "grinch" },
+}) do xmas.line(q[1]); assert(xmas._run().quest == q[2], q[1]) end
+ok(true, "every step's line from the logs is understood; chat isn't")
+xmas.stop(true)
+respond = modelled; W.speak, W.real = nil, nil
 
 -- a custom moon attack
 xmas.command("set", "moon kamehameha moon")

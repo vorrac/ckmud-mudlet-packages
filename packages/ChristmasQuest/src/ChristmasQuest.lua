@@ -130,6 +130,18 @@ X.LANE_ROOMS = {
 X.LANE_PRESENT = "-3,2"
 X.KEYPAD_HERE = "A Magical Keypad is affixed to the locked door."
 X.STAGES = { "gift", "ticket", "moon", "lookout", "presents", "bulma", "snowmen", "santa", "deer", "corner", "grinch", "robot" }
+-- the North Pole's own steps, in order (Santa's house and the deer don't count), and what Bulma, Gohan,
+-- Krillin, Vegeta and Goku say to you while each one is on
+X.STEP = { moon = 1, lookout = 2, presents = 3, bulma = 3, snowmen = 4, corner = 5, grinch = 6 }
+X.SAYS = {
+  { "Winter Moon has to go first", "moon" },
+  { "He left a snowman lookout on the", "lookout" },
+  { "Santa's stolen presents are o", "presents" }, { "Santa's stolen presents: on", "presents" }, { "%d of 3 are", "presents" },
+  { "Piccolo's snowmen are ", "snowmen" }, { "Piccolo's snowmen think they", "snowmen" }, { "%d of 4 are", "snowmen" },
+  { "found Piccolo in the Stall", "corner" },
+  { "Piccolo is sitting on Santa's sack", "grinch" },
+}
+X.MOON_GONE = "There is nothing left of the Winter Moon to hit."
 X.AT_POLE = { moon = true, lookout = true, presents = true, bulma = true, snowmen = true, santa = true, deer = true, corner = true }
 
 local function anyMatch(l, list) for _, p in ipairs(list) do if l:find(p) then return true end end end
@@ -159,6 +171,9 @@ end
 
 -- the stages, in order; each ends with nextStage()
 local STAGE = {}
+local function pastStep(stage)   -- the North Pole is past this step already
+  return run.quest and X.STEP[stage] and X.STEP[stage] < X.STEP[run.quest] or false
+end
 local function nextStage()
   stopBeat()
   run.fight, run.room, run.handler, run.retry = nil, nil, nil, nil
@@ -168,6 +183,9 @@ local function nextStage()
     run.resumeAt = nil
   end
   run.at = run.at + 1
+  local from = run.at
+  while X.STAGES[run.at] and pastStep(X.STAGES[run.at]) do run.at = run.at + 1 end
+  if run.at > from and X.STAGES[from] ~= "bulma" then info("white", "Already done at the North Pole: on to " .. X.STAGES[run.at]) end
   local name = X.STAGES[run.at]
   if not name then
     local santa = run.santaDead
@@ -314,7 +332,12 @@ end
 local function board()
   send("board")
   waitFor("the train", 15, function(l)
-    if l == X.BOARDED then info("green", "On the Polar Express to the North Pole"); nextStage(); return true end
+    if l == X.BOARDED then 
+      info("green", "On the Polar Express to the North Pole")
+      run.handler = nil
+      setTimer(2, nextStage)   -- Bulma's welcome says which step it's at
+      return true
+    end
   end)
 end
 -- someone else called the train (the Conductor's call goes out to everyone): their North Pole
@@ -376,6 +399,7 @@ STAGE.moon = function()
     run.retry = shoot
     send(S.moon)
     waitFor("the Winter Moon", 8, function(l)
+      if l:find(X.MOON_GONE, 1, true) then info("green", "The Winter Moon is gone already"); nextStage(); return true end
       if anyMatch(l, { "shatters into glowing debris!" }) or l:find(X.MOON_DOWN[2], 1, true) then
         info("green", "The Winter Moon is down"); nextStage(); return true
       end
@@ -610,7 +634,10 @@ toSummit = function(arrived, lost)
     seek(X.SUMMIT, { [X.SNOWY] = true, [X.CENTRAL] = true }, { "up", "west", "north", "east", "south", "down" }, arrived, lost, 150)
   end
   if r and (r.title == X.CENTRAL or r.title == X.PEAK) then return climb() end
-  pursue("gohan", function() follow(X.ROUTE.summit, X.SUMMIT, arrived, climb) end, function(l) lost("can't find Gohan: " .. l) end)
+  pursue("gohan", function()
+    if pastStep(run.stage) then return nextStage() end   -- Gohan says we're further along
+    follow(X.ROUTE.summit, X.SUMMIT, arrived, climb)
+  end, function(l) lost("can't find Gohan: " .. l) end)
 end
 -- the lane's present, walking there from `from` ("office" or "bulma"); if that goes wrong, again from
 -- Krillin, then by the exits, and last by tracking the candy
@@ -685,6 +712,7 @@ STAGE.bulma = function()
       local kind, n = bulmaSaid(l)
       if kind then bulmaAnswer(kind, n); return true end
     end, function()
+      if pastStep("bulma") then info("green", "Bulma has all of Santa's presents already"); return nextStage() end
       -- nothing to hand in: she took them earlier (we walked past her) and says how many are back
       if run.back and run.back > 0 then return bulmaAnswer(run.back >= 3 and "all" or "some", run.back) end
       fail("Bulma didn't take the presents (" .. (run.presents or 0) .. " of 3 found): get the rest and `xmas from bulma`")
@@ -695,8 +723,10 @@ end
 -- ---- the snowman guards at the Toy Workshop door
 STAGE.snowmen = function()
   info("white", "Piccolo's snowman guards at the Toy Workshop")
-  run.guards = 0
+  run.guards, run.guardsDown = 0, nil
   pursue("krillin", function()
+    if pastStep("snowmen") then info("green", "The snowmen are slush already"); return nextStage() end
+    run.guards = run.guardsDown or 0   -- "2 of 4 are down"
     local function hit()
       fight("snowman", "a snowman guard", function()
         run.guards = run.guards + 1
@@ -805,6 +835,21 @@ STAGE.robot = function()
   travel("Iceria", hunt)
 end
 
+-- no stage named: already at the North Pole, ask Bulma (then Gohan) which step it's at and go on from there
+function X.resume()
+  local function on() run.at = 2; nextStage() end   -- from the moon, past whatever is done
+  local function ask(who, after) pursue(who, function() if run.quest then on() else after() end end, after, 60) end
+  run.room = nil
+  send("look")
+  waitFor("a look around", 5, function(l)
+    if l:find("^Santa's Village: ") then
+      run.handler = nil
+      info("white", "At the North Pole already: asking Bulma how far it is")
+      setTimer(1, function() ask("bulma", function() ask("gohan", on) end) end); return true
+    end
+    if l:find("^Status:%s") then nextStage(); return true end
+  end, nextStage)
+end
 function X.start(from)
   X.stop(true)
   local at = 0
@@ -816,7 +861,8 @@ function X.start(from)
   -- started past Santa's house: Robot Santa's Iceria fights only if asked for by name
   if from == "robot" then run.santaFled = true end
   info("green", "Christmas: " .. (from and ("from " .. from) or "Roshi Clause to Grinch Piccolo"))
-  if not X.AT_POLE[from or ""] then return nextStage() end
+  if not from then return X.resume() end
+  if not X.AT_POLE[from] then return nextStage() end
   -- these stages are at the North Pole: elsewhere, take the Polar Express first
   run.room = nil
   send("look")
@@ -860,6 +906,17 @@ function X.line(l)
   -- Bulma (or Gohan) counting: "... Get them and bring them to me. 2 of 3 are back.'"
   local back = l:match("(%d) of 3")
   if back then run.back = tonumber(back) end
+  local down = l:match("(%d) of 4 are")
+  if down then run.guardsDown = tonumber(down) end
+  -- which step the North Pole is at ([Quest: ...] lines go out to everyone, for any train)
+  if l:sub(1, 1) ~= "[" then
+    for _, q in ipairs(X.SAYS) do 
+      if l:find(q[1]) then   -- it only ever goes forward
+        if not run.quest or X.STEP[q[2]] > X.STEP[run.quest] then run.quest = q[2] end
+        break
+      end
+    end
+  end
   -- the room: title, exits, what's in it
   if l:find("^Santa's Village: ") then run.room = { title = l, exits = {}, map = {} }; run.exitsOpen = false; run.mapAt = 0
   elseif run.room and run.mapAt and run.mapAt < 2 and l:find("^o%-%-%-") then run.mapAt = run.mapAt + 1
@@ -905,7 +962,7 @@ local function onoff(v) return v and "on" or "off" end
 function X.help()
   cecho("\n<cyan>Christmas: Roshi Clause, the Polar Express, the North Pole and Grinch Piccolo (xmas):\n")
   local rows = {
-    { "xmas start", "The whole event: gift, train, North Pole, Grinch Piccolo, then Robot Santa" },
+    { "xmas start", "The whole event: gift, train, North Pole, Grinch Piccolo, then Robot Santa (at the North Pole: on from where it is)" },
     { "xmas from <stage>", table.concat(X.STAGES, ", ") },
     { "xmas set attack <cmd>", "Attack (now: " .. S.attack .. ")" },
     { "xmas set moon <cmd>", "Any ki attack at the Winter Moon (now: " .. S.moon .. ")" },
