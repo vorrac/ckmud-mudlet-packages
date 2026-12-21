@@ -122,12 +122,15 @@ local fullname_to_cmd = {
     ["quantum cannon"] = "quantum",
     ["purification"] = "purification",
     ["iron will"] = "iron will",
+    ["heavenly cannon"] = "hcannon",
+    ["god slicer"] = "godslicer",
+    ["heaven splitter"] = "hsplitter",
 }
 
 local known_buffs = { "demonic will", "energy shield", "barrier", "hasshuken", "herculean force", "resonance",
     "zanzoken", "kino tsurugi", "regenerate", "forcefield", "infravision", "celestial shield",
     "celestial drain", "invigorate", "swiftness", "gigantification", "wrathful fury",
-    "divine judgement", "hakai barrier", "tremor pulse", "kenjutsu" }
+    "divine judgement", "hakai barrier", "tremor pulse", "kenjutsu", "radiant aegis" }
 
 local learnable_aoe = { "final", "scatter", "whirl" }
 
@@ -223,6 +226,12 @@ function Skills:learnable()
         adict["hakai"] = { "finalk", "hakai barrier" }
         adict["critical"] = { "supergodfist", "tailwhip" }
         adict["chaos"] = { "dsphere", "hakai" }
+    end
+
+    if race == "Kaio" then
+        adict["hcannon"] = { "finalk", "spiritcannon" }
+        adict["godslicer"] = { "supergodfist", "resonance", "energy shield" }
+        adict["hsplitter"] = { "kiai", "godslicer", "hcannon" }
     end
 
     local Mastered = Data.Mastered

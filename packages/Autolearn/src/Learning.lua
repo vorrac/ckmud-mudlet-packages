@@ -256,6 +256,10 @@ function learn:candidates(target, to_learn)
     if target ~= "self" and mastering("unravel defense") then
         add("unravel defense", { "focus 'unravel' " .. target }, status_ok)
     end
+    -- Malaise cuts the target's healing (250 ki): on the training mob, like unravel defense
+    if target ~= "self" and mastering("malaise") then
+        add("malaise", { "focus 'malaise' " .. target }, affordable_ki(250))
+    end
     if mastering("scan") then add("scan", { "scan" }, status_ok) end
     if mastering("taiyoken") then
         add("taiyoken", { "focus 'taiyoken' " .. target }, function()

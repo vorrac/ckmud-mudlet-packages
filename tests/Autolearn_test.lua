@@ -894,6 +894,34 @@ do
   AL.API:can_use_melee_attack(AL.API.Skills:translate("super dragon fist"))
   check(not logged("Unknown Melee"), "no more 'Unknown Melee super dragon fist' error")
 
+  -- Kaio racials from the 2026-12-21 help pages
+  local hc, gs = AL.Player.Attacks["hcannon"], AL.Player.Attacks["godslicer"]
+  check(AL.API.Skills:translate("heavenly cannon") == "hcannon" and AL.API.Skills:translate("god slicer") == "godslicer",
+        "'heavenly cannon' is hcannon, 'god slicer' is godslicer")
+  check(hc and hc[1] == 500 and hc[2] == 1.75 and hc[3] == nil and hc[4] == 2 and hc[6][X.heal] and hc[6][X.shock],
+        "hcannon: 500 Ki, 175% ki damage, 2 rounds, heals and shocks")
+  check(gs and gs[1] == 8 and gs[2] == 1.0 and gs[3] == false and gs[4] == 1 and gs[6][X.bleed] and gs[6][X.deep_penetration],
+        "godslicer: 8 fatigue, 100% on LBS, 1 round, bleeds, bypasses armor 30/35/40%")
+  local hs, ki = AL.Player.Attacks["hsplitter"], AL.Player.Attacks["kiai"]
+  check(AL.API.Skills:translate("heaven splitter") == "hsplitter", "'heaven splitter' is hsplitter")
+  check(hs and hs[1] == 250 and hs[2] == 0.80 and hs[4] == 2 and hs[5] == 5, "hsplitter: 250 Ki, 80%, 2 rounds, up to 5 hits")
+  check(ki and ki[1] == 100 and ki[2] == 0.80 and ki[4] == 1 and ki[6][X.fast], "kiai: 100 Ki, 80%, 1 round, 20% no cooldown")
+  LOG = {}
+  local kept = AL.API.Learning:known_attacks({ "hcannon", "godslicer", "hsplitter", "kiai" })
+  check(#kept == 4 and not logged("Skipping"), "  all four trained, no more skipping")
+  local race, M, Ld = AL.API:getRace(), AL.Player.Skills.Mastered, AL.Player.Skills.Learned
+  AL.API:setRace("Kaio")
+  AL.Player.Skills.Mastered = { kiai = true, godslicer = true, hcannon = true, finalk = true, spiritcannon = true,
+    supergodfist = true, resonance = true, ["energy shield"] = true }
+  AL.Player.Skills.Learned = { kiai = true, godslicer = true, hcannon = true }
+  local cmds = table.concat(AL.API.Skills:learnable(), ",")
+  check(cmds:find("kiai", 1, true) and not cmds:find("finalk", 1, true), "a Kaio learns Heaven Splitter by using kiai (got " .. cmds .. ")")
+  AL.Player.Skills.Learned = { kiai = true }
+  cmds = table.concat(AL.API.Skills:learnable(), ",")
+  check(cmds:find("finalk", 1, true) and cmds:find("supergodfist", 1, true), "  Heavenly Cannon from finalk, God Slicer from supergodfist (got " .. cmds .. ")")
+  AL.Player.Skills.Mastered, AL.Player.Skills.Learned = M, Ld
+  AL.API:setRace(race)
+
   -- A skill the MUD adds later: skipped (once warned), the rest still gets trained
   LOG = {}
   local L = AL.API.Learning
@@ -979,6 +1007,14 @@ do
   ck:set_constant("learning.priority", "moonburst")
   check(first() == "focus 'moonburst' | orevert", "moonburst trained, Oozaru reverted right away (got " .. first() .. ")")
   Lr["moonburst"], Lv["moonburst"] = nil, nil
+  Lr["malaise"], Lv["malaise"] = true, 20
+  ck:set_constant("learning.priority", "malaise")
+  check(first() == "focus 'malaise' troll", "malaise trained on the mob (got " .. first() .. ")")
+  check(first("self") ~= "focus 'malaise' self", "  not on yourself")
+  Lr["malaise"], Lv["malaise"] = nil, nil
+  Lr["radiant aegis"] = true
+  check(table.contains(AL.API.Skills:buffs(), "radiant aegis"), "radiant aegis is a buff to master")
+  Lr["radiant aegis"] = nil
   ck:set_constant("learning.priority", "multiform")
   local AT = AL.Player.Attacks
   check(AT["machpunch"] and AT["machpunch"][3] == true and AT["machkick"] and AT["machkick"][3] == false, "Mach Punch (UBS) and Mach Kick (LBS) attacks exist")

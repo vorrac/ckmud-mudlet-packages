@@ -176,6 +176,20 @@ add_energy("doublesunday", 30, 0.6, 1, 1, { Extras.daze })
 -- Half-Breed Racial (finishbuster: up to 4 hits, armor bypass 30/35/40; Masenko is AoE, so it needs no entry)
 add_energy("finishbuster", 200, 0.75, 2, 4, { Extras.piercing, Extras.piercing_major, Extras.deep_penetration })
 
+-- Kaio Racial
+-- help heavenlycannon: 500 Ki, 175% KI_DAM, 2 rounds, can heal, can shock, bypasses armor 20/25/30%;
+-- learned from Final Kamehameha once it and Spirit Cannon are mastered
+add_energy("hcannon", 500, 1.75, 2, 1, { Extras.heal, Extras.shock, Extras.piercing, Extras.piercing_major })
+-- help godslicer: 8 fatigue, 100% PHY_DAM on LBS, 1 round, can bleed, bypasses armor 30/35/40%;
+-- learned from Super Godfist once it, Resonance and Energy Shield are mastered
+add_melee("godslicer", 8, 1.0, LBS, 1, 1, { Extras.bleed, Extras.piercing, Extras.piercing_major, Extras.deep_penetration })
+-- help heavensplitter: 250 Ki, 80% KI_DAM, 2 rounds, up to 5 hits, bypasses armor 25/30/35%;
+-- learned from Kiai once Kiai, God Slicer and Heavenly Cannon are mastered
+add_energy("hsplitter", 250, 0.80, 2, 5, { Extras.piercing, Extras.deep_penetration })
+-- help kiai (Kaio-shin, 1,750 favor): 100 Ki, 80% KI_DAM, 1 round, 20% no cooldown,
+-- bypasses armor 35/40/45% (more than the bypass extras go)
+add_energy("kiai", 100, 0.80, 1, 1, { Extras.fast, Extras.piercing, Extras.piercing_major, Extras.deep_penetration })
+
 -- Human Racial
 add_energy("neotri", 250, 3, 2, 1, {Extras.burn})
 
