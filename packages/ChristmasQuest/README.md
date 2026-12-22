@@ -5,7 +5,7 @@ Runs the **Christmas event**, from Roshi Clause's daily present to beating **Gri
 | Command | What it does |
 |---|---|
 | `xmas start` | The whole event, in order (below). Already at the North Pole: asks Bulma how far it is and goes on from there. `xmas from` without a stage does the same |
-| `xmas from <stage>` | Start at a stage: `gift`, `ticket`, `moon`, `lookout`, `presents`, `bulma`, `snowmen`, `santa`, `deer`, `corner`, `grinch`, `robot`. From `moon` to `corner`, away from the North Pole, it takes the Polar Express first |
+| `xmas from <stage>` | Start at a stage: `gift`, `ticket`, `moon`, `lookout`, `presents`, `bulma`, `snowmen`, `santa`, `deer`, `corner`, `robot`, `grinch`. From `moon` to `corner`, away from the North Pole, it takes the Polar Express first |
 | `xmas set attack <cmd>` | Attack used on everything that fights back (default `kill`) |
 | `xmas set moon <cmd>` | Any ki attack at the Winter Moon (default `finalk moon`) |
 | `xmas set bag <container>` | Where you keep the Polar Express ticket (default: carried) |
@@ -55,10 +55,11 @@ repeat waits for it (instant transmission doesn't work in Santa's Village anyway
 9. **Reindeer** (optional): Mechanoid Dasher, Dancer, Prancer, Vixen, Comet, Cupid, Donner, Blitzen
    and Rudolph, each by name.
 10. **Corner Piccolo** in the Stall at the top of the Reindeer Run: he flies to Earth with Santa's sack.
-11. **Grinch Piccolo:** to Earth, `pursue grinch` (the wilds south of Roshi Island) and fight him.
-    He's a raid boss (20 trillion PL): bring friends.
-12. **Robot Santa on Iceria** (optional): his death closes the North Pole, so he's last. To Iceria,
-    `pursue santa`, and after him again each time he flies off.
+11. **Robot Santa on Iceria** (optional): to Iceria, `pursue santa`, and after him again each time he
+    flies off. His death closes the North Pole, so he waits until Piccolo is cornered. If he can't be
+    found or the fight takes too long, it goes on to Grinch Piccolo.
+12. **Grinch Piccolo:** to Earth, `pursue grinch` (the wilds south of Roshi Island) and fight him.
+    He stays there after Robot Santa dies. He's a raid boss (20 trillion PL): bring friends.
 
 To get to a planet it uses the Zeno Button (`recall`, `press button`, the walk to the vortex,
 `enter vortex`): pursue doesn't pick up a trail from space. You need the Zeno Button.

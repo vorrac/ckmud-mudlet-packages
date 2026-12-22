@@ -320,13 +320,28 @@ ok(s:find("pursue bulma|pursue krillin|kill snowman", 1, true) and W.guards == 0
 ok(s:find("n|e|e|e|say buns|n|get all safe|pursue jingle|kill jingle", 1, true), "Santa's house: the keypad, the safe's key, the elves")
 ok(s:find("pursue elfie|kill elfie|get all|pursue santa|kill santa|pursue dasher", 1, true), "Robot Santa until he flies off, then the reindeer")
 ok(W.deerAt == 10, "all nine reindeer")
-ok(s:find("pursue rudolph|kill rudolph|get all|pursue piccolo|corner|recall|press button|s|s|enter vortex|pursue grinch|kill grinch", 1, true), "corner Piccolo, then Grinch Piccolo on Earth")
+ok(s:find("pursue rudolph|kill rudolph|get all|pursue piccolo|corner|recall|press button|n|w|w|enter vortex|pursue santa", 1, true), "corner Piccolo, then Robot Santa on Iceria")
 ok(count("kill grinch") >= 3, "the raid: the attack goes out again while it drags on")
-ok(W.santaHp == 0 and s:find("pursue grinch.*recall|press button|n|w|w|enter vortex|pursue santa"), "Robot Santa last, on Iceria, followed each time he flies off")
+ok(W.santaHp == 0 and s:find("kill santa|get all|recall|press button|s|s|enter vortex|pursue grinch|kill grinch", 1, true), "Robot Santa followed until he's dead, then Grinch Piccolo on Earth")
+ok(not s:find("pursue grinch.*pursue santa"), "Grinch Piccolo is last")
 ok(LOG:find("Christmas done: Grinch Piccolo is beaten and Robot Santa too", 1, true), "ends saying so")
 ok(not xmas._run().active and next(timers) == nil, "nothing left running")
 
 -- ---------------------------------------------------------------- options and the odd cases
+-- Robot Santa can't be reached or won't die: still on to Grinch Piccolo
+do
+  local base = respond
+  fresh(); sent, LOG = {}, ""
+  respond = function(c) if c == "pursue santa" then return end base(c) end
+  xmas.start("robot"); run(400)
+  ok(LOG:find("leaving Robot Santa", 1, true) and has("kill grinch") and LOG:find("Christmas done", 1, true), "stuck on the way to Robot Santa: on to Grinch Piccolo")
+  fresh(); sent, LOG = {}, ""
+  respond = function(c) if c == "kill santa" then say("[Target: Robot Santa] [Rage: 0%]"); return end base(c) end
+  xmas.start("robot"); run(2400)
+  ok(LOG:find("leaving Robot Santa", 1, true) and has("kill grinch") and LOG:find("Christmas done", 1, true), "Robot Santa's fight drags on: on to Grinch Piccolo")
+  respond = base
+end
+
 -- nothing optional: no gift, no Santa, no reindeer; the ticket comes out of a bag
 fresh(); sent, LOG = {}, ""
 W.ticket, W.bagTicket = false, true

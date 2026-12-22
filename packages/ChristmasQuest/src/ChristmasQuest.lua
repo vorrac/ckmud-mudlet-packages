@@ -2,7 +2,7 @@
 -- Roshi Clause's daily present (a Ticket to the Polar Express), the Conductor in King Cold Square,
 -- the train to the North Pole, the Winter Moon, Piccolo's snowman lookout, Santa's three stolen
 -- presents, the snowman guards, Santa's house and Robot Santa, the mechanoid reindeer, cornering
--- Piccolo, then Grinch Piccolo on Earth and Robot Santa's last fights on Iceria.
+-- Piccolo, then Robot Santa's last fights on Iceria and Grinch Piccolo on Earth.
 -- The gift, Robot Santa and the reindeer can be turned off; Grinch Piccolo is the point.
 -- Routes and lines from Vorricer's logs (December 2026).
 local function fileExists(path)
@@ -129,7 +129,7 @@ X.LANE_ROOMS = {
 }
 X.LANE_PRESENT = "-3,2"
 X.KEYPAD_HERE = "A Magical Keypad is affixed to the locked door."
-X.STAGES = { "gift", "ticket", "moon", "lookout", "presents", "bulma", "snowmen", "santa", "deer", "corner", "grinch", "robot" }
+X.STAGES = { "gift", "ticket", "moon", "lookout", "presents", "bulma", "snowmen", "santa", "deer", "corner", "robot", "grinch" }
 -- the North Pole's own steps, in order (Santa's house and the deer don't count), and what Bulma, Gohan,
 -- Krillin, Vegeta and Goku say to you while each one is on
 X.STEP = { moon = 1, lookout = 2, presents = 3, bulma = 3, snowmen = 4, corner = 5, grinch = 6 }
@@ -163,7 +163,12 @@ function X.stop(quiet)
   run = {}
   if was and not quiet then info("yellow", "Stopped") end
 end
-local function fail(msg) X.stop(true); info("red", msg .. " - stopped") end
+local skip
+local function fail(msg)
+  -- Robot Santa going wrong mustn't cost you Grinch Piccolo
+  if run.stage == "robot" then run.rival = nil; return skip(msg .. ": leaving Robot Santa") end
+  X.stop(true); info("red", msg .. " - stopped")
+end
 local function waitFor(what, secs, handler, onTimeout)
   run.wait, run.handler = what, handler
   setTimer(secs, onTimeout or function() fail("Timed out waiting for " .. what) end)
@@ -195,7 +200,7 @@ local function nextStage()
   run.stage = name
   setTimer(1.5, STAGE[name])
 end
-local function skip(msg) info("yellow", msg); nextStage() end
+skip = function(msg) info("yellow", msg); nextStage() end
 
 -- to `planet` through its Zeno Button vortex, then `then_` (pursue there)
 local function travel(planet, then_)
@@ -742,7 +747,7 @@ end
 local function robotFirst(after)
   pursue("santa", function()
     fight("santa", "Robot Santa", function() run.santaDead = true; looted(after) end,
-      { handler = function(l) if l == X.FLED then run.santaFled = true; run.fight = nil; info("green", "Robot Santa flew off to Iceria: he's left for after Grinch Piccolo"); stopBeat(); setTimer(2, after); return true end end })
+      { handler = function(l) if l == X.FLED then run.santaFled = true; run.fight = nil; info("green", "Robot Santa flew off to Iceria: he's next once Piccolo is cornered"); stopBeat(); setTimer(2, after); return true end end })
   end, function(l) info("yellow", "Can't find Robot Santa (" .. l .. ")"); after() end)
 end
 STAGE.santa = function()
@@ -807,17 +812,8 @@ STAGE.corner = function()
   end)
 end
 
--- ---- Grinch Piccolo in the wilds south of Roshi Island, Earth
-STAGE.grinch = function()
-  info("white", "Off to Grinch Piccolo on Earth")
-  travel("Earth", function()
-    pursue("grinch", function()
-      fight("grinch", "Grinch Piccolo", function() info("green", "Grinch Piccolo is beaten!"); looted(nextStage) end, { secs = 2700 })
-    end, nil, 300)
-  end)
-end
-
--- ---- Robot Santa's last fights on Iceria (his death closes the North Pole, so he's last)
+-- ---- Robot Santa's last fights on Iceria (his death closes the North Pole, so only once
+-- Piccolo is cornered; Grinch Piccolo stays on Earth until he's beaten)
 STAGE.robot = function()
   if not S.santa or run.santaDead or not run.santaFled then return nextStage() end
   info("white", "Robot Santa on Iceria")
@@ -833,6 +829,16 @@ STAGE.robot = function()
     end)
   end
   travel("Iceria", hunt)
+end
+
+-- ---- Grinch Piccolo in the wilds south of Roshi Island, Earth
+STAGE.grinch = function()
+  info("white", "Off to Grinch Piccolo on Earth")
+  travel("Earth", function()
+    pursue("grinch", function()
+      fight("grinch", "Grinch Piccolo", function() info("green", "Grinch Piccolo is beaten!"); looted(nextStage) end, { secs = 2700 })
+    end, nil, 300)
+  end)
 end
 
 -- no stage named: already at the North Pole, ask Bulma (then Gohan) which step it's at and go on from there
@@ -962,7 +968,7 @@ local function onoff(v) return v and "on" or "off" end
 function X.help()
   cecho("\n<cyan>Christmas: Roshi Clause, the Polar Express, the North Pole and Grinch Piccolo (xmas):\n")
   local rows = {
-    { "xmas start", "The whole event: gift, train, North Pole, Grinch Piccolo, then Robot Santa (at the North Pole: on from where it is)" },
+    { "xmas start", "The whole event: gift, train, North Pole, Robot Santa, then Grinch Piccolo (at the North Pole: on from where it is)" },
     { "xmas from <stage>", table.concat(X.STAGES, ", ") },
     { "xmas set attack <cmd>", "Attack (now: " .. S.attack .. ")" },
     { "xmas set moon <cmd>", "Any ki attack at the Winter Moon (now: " .. S.moon .. ")" },
