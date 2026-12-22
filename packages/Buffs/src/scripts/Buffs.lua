@@ -27,8 +27,10 @@ AutoBuff.gearBack     = AutoBuff.gearBack     or nil   -- set to go back to; nil
 AutoBuff.gearNow      = AutoBuff.gearNow      or nil   -- the last set loaded ("Loaded wis(#2) Gear"), as a number
 AutoBuff.since        = AutoBuff.since        or {}    -- skill -> castAt, kept across Mudlet restarts
 
--- focus 'all' never casts these (opposing stances, you hold one), so they are always focused by hand
-AutoBuff.SWEEP_SKIPS = { ["kenjutsu"] = true, ["iron will"] = true }
+-- Always focused by hand: focus 'all' never casts the stances (you hold one of them), and hasn't
+-- been seen casting radiant aegis (takes a target) or purification (a cleanse)
+AutoBuff.SWEEP_SKIPS = { ["kenjutsu"] = true, ["iron will"] = true,
+    ["radiant aegis"] = true, ["purification"] = true }
 AutoBuff.STANCES     = { ["kenjutsu"] = "iron will", ["iron will"] = "kenjutsu" }
 AutoBuff.GEAR_QUIET  = 8    -- seconds with nothing landing before the buff gear comes off
 AutoBuff.GEAR_MAX    = 180  -- never stay in the buff gear longer than this
@@ -51,10 +53,13 @@ AutoBuff.known = {
     ["invigorate"]       = "You suddenly feel exceptionally tired...",
     ["kenjutsu"]         = "Your focus wanes, the clarity of your technique fading as your stance relaxes.",
     ["kino tsurugi"]     = "Your ki blades fade into nothing.",
+    ["purification"]     = "The tranquil cleansing energy fades away leaving your body susceptible again.",
+    ["radiant aegis"]    = "Your radiant aura dims and dissolves.",
     ["regenerate"]       = "Your regenerative abilities slowly fade away.",
     ["protection ballad"] = "You feel vulnerable as your protection ballad wears away.",
     ["resonance"]        = "The harmonious aura of resonance dissipates.",
     ["swiftness"]        = "You are no longer masking your movement.",
+    ["thunderstrike rhapsody"] = "The intensity raging inside you seems to subside.",
     ["tremor"]           = "You feel unease as your body loses sync with time.",
     ["wrath"]            = "Your aura subsides as your destructive wrath wanes.",
     ["zanzoken"]         = "You slow down.",
@@ -63,17 +68,24 @@ AutoBuff.known = {
 -- Default cast (activation) messages. User additions via 'autobuff setcast' are merged on top.
 AutoBuff._defaultCastMsgs = {
     ["barrier"]          = "You are engulfed in a globe of energy.",
+    ["celestial drain"]  = "A divine aura envelopes your body.",
     ["celestial shield"] = "A shimmering barrier of divine energy surrounds you.",
+    ["divine judgement"] = "Your body begins to radiate with divine energy.",
     ["energy shield"]    = "You start glowing with a blue outline of ki.",
     ["hakai barrier"]    = "An impenetrable barrier of god ki forms around you.",
     ["hasshuken"]        = "You move your arms at such speed they look like 8 arms.",
     ["herculean force"]  = "Your muscles almost instantly double in size.",
+    ["infravision"]      = "Your eyes glow red.",
     ["invigorate"]       = "You feel refreshed and full of vigor.",
     ["iron will"]        = "Your mind sharpens as an unyielding resolve takes hold",
     ["kenjutsu"]         = "Your stance shifts as you focus, an aura of precision and discipline sharpening your every move.",
     ["protection ballad"] = "You feel an aura of protection wash over you.",
     ["kino tsurugi"]     = "Your hands begin to glow yellow as ki blades form around them.",
+    -- these two wrap at your screen width: only the start of the line
+    ["purification"]     = "You quell your rage and channel your ki inward",
+    ["radiant aegis"]    = "A radiant protective aura envelops you",
     ["resonance"]        = "Your mind and spirit harmonize, forming a protective aura around you.",
+    ["thunderstrike rhapsody"] = "You feel as if nothing can withstand your attacks.",
     ["zanzoken"]         = "You begin moving at unbelievable speeds.",
 }
 
@@ -81,6 +93,7 @@ AutoBuff._defaultCastMsgs = {
 -- User overrides via 'autobuff setcmd' are merged on top.
 AutoBuff._defaultCastCmds = {
     ["protection ballad"] = "play sheet ballad",
+    ["thunderstrike rhapsody"] = "play sheet thunderstrike",
 }
 
 -- Race/availability tags. Anything not listed is assumed universal.
@@ -94,6 +107,7 @@ AutoBuff.tags = {
     ["hasshuken"]        = "?",
     ["herc"]             = "?",
     ["kenjutsu"]         = "?",
+    ["radiant aegis"]    = "Kaio",
     ["tremor"]           = "?",
     ["wrath"]            = "?",
 }

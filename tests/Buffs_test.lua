@@ -198,4 +198,29 @@ A.healTickAt = 9000; T = 10360; A:_onGameHour(21); T = 10400; A:_onGameHour(22)
 ok(A.healTickAt == 10400, "a 40 s quiet spell the countdown has no tick in: the new hour is used")
 os.time = realTime
 
+-- 26.12.22: radiant aegis, purification and thunderstrike rhapsody
+do
+  for _, k in ipairs({ "radiant aegis", "purification", "thunderstrike rhapsody" }) do
+    ok(A.known[k] and A.castMsgs[k], k .. " is built in, with its cast line")
+  end
+  -- game lines as they come, wrapped at the screen width
+  local lines = {
+    ["radiant aegis"] = "A radiant protective aura envelops you, bolstering your defenses against physical",
+    ["purification"] = "You quell your rage and channel your ki inward, a serene cleansing energy flowing through your body ",
+  }
+  for k, l in pairs(lines) do ok(l:find(A.castMsgs[k], 1, true), k .. "'s cast line matches a wrapped line") end
+  A.enabled, A.gearBuff, A.status, A.desired = true, nil, {}, {}
+  msdp = { LEARNED_SKILLS = "radiant aegis,purification,barrier", AFFECTS = "", OPPONENT_LEVEL = "0" }
+  A:add("radiant aegis"); A:add("purification"); A:add("thunderstrike rhapsody"); A:add("barrier")
+  A.focusAll, A._sweepAt, sent = true, nil, {}
+  A:castAll()
+  ok(table.concat(sent, "|") == "focus 'radiant aegis'|focus 'purification'|play sheet thunderstrike|focus 'all'",
+    "with the Focus Sweep on, the new ones are still cast by hand")
+  A:onActivate("radiant aegis")
+  msdp.AFFECTS = "radiant aegis"; handlers["msdp.AFFECTS"]()
+  sent = {}; msdp.AFFECTS = ""; handlers["msdp.AFFECTS"]()
+  ok(sent[1] == "focus 'radiant aegis'", "radiant aegis gone from AFFECTS: recast on yourself")
+  sent = {}; A:rebuff("radiant aegis"); ok(#sent == 0, "its fade line right after doesn't cast it twice")
+end
+
 print("\nBuffs: ALL PASSED")

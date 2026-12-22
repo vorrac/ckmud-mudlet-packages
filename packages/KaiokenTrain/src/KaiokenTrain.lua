@@ -246,7 +246,8 @@ end
 
 function K.line(l)
   if type(l) ~= "string" then return end
-  local cur, mastered = l:match("^%[Kaioken: (%d+)/(%d+) %]")
+  -- Ascended Kaios have their divine energy first: "[Divine Energy: 5000] [Kaioken: 10/2 ]"
+  local cur, mastered = l:gsub("^%[Divine Energy: [%d,]+%]%s*", ""):match("^%[Kaioken: (%d+)/(%d+) %]")
   if cur then
     K.kaioken, K.mastery, seenKaioken = tonumber(cur), tonumber(mastered), true
     return

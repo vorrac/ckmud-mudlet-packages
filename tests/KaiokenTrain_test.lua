@@ -181,4 +181,24 @@ ok(kt.on, "and on again")
 handlers["sysUninstallPackage:kt uninstall"](nil, "KaiokenTrain")
 ok(not kt.on and next(timers) == nil, "uninstalling stops it")
 
+-- 2026-12-22: a Kaio's prompt has the divine energy before the kaioken; it was read as kaioken x0,
+-- so "kaioken 10" was sent every 4 s and the level kept "not holding"
+kt.stop(); kt.command("room", "2"); kt.start()
+kt.kaioken = 0
+local function kaioPrompt(cur, mastery)
+  kt.line("[Time: 4:00]")
+  kt.line(string.format("[Divine Energy: 5000] [Kaioken: %d/%d ]", cur, mastery))
+  kt.line("[Pl: 41,663,691,961 | Ki: 100% | GK: 100% | Fatigue: 24%] [SP][1/20411x G]")
+end
+kaioPrompt(12, 1)
+ok(kt.kaioken == 12 and kt.mastery == 1, "kaioken read after the divine energy")
+kaioPrompt(12, 2)
+ok(kt.mastery == 2, "and mastery as it goes up")
+P.Fatigue = 900
+kaioPrompt(13, 2); tick()
+ok(#sent == 0, "already at the level it wants (x13): nothing sent again")
+kt.line("[Divine Energy: 5000] ")
+kt.line("[Pl: 41,663,691,961 | Ki: 100% | GK: 100% | Fatigue: 24%] [SP][1/20411x G]")
+ok(kt.kaioken == 0, "divine energy alone: kaioken is off")
+
 print("All KaiokenTrain tests passed")
