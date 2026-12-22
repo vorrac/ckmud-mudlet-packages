@@ -1,0 +1,48 @@
+{
+  "name": "GomahQuest",
+  "version": "1.2.3",
+  "title": "Glorio's quest against King Gomah",
+  "description": "Does Glorio's quest in the Third Demon Realm (Rust Market): five demon thieves, Neva's spectacles, the Three-Star Ball from Tamagami Number Three, Majin Kuu, the three seal fragments and the palace seal, the palace hatch and the three Third Eye conduits, Majin Duu (with chocolate) and Dr. Arinsu, the three pieces of the gallery key. The blacksmith, Degesu and King Gomah are unconfirmed. Asks Glorio where you are, so it carries on from any step. Type `gom help`.",
+  "author": "Vorrac",
+  "scripts": [
+    {
+      "name": "GomahQuest",
+      "file": "src/GomahQuest.lua"
+    }
+  ],
+  "aliases": [
+    {
+      "name": "gom",
+      "regex": "^gom(?:\\s+(\\w+)(?:\\s+(.+))?)?$",
+      "script": "if matches[2] == \"update\" then return CKMudUpdate(\"GomahQuest\") end\nlocal function arg(s) if s and s ~= \"\" then return s end end\ngomah.command(arg(matches[2]), arg(matches[3]))"
+    }
+  ],
+  "triggers": [
+    {
+      "name": "GomahQuest",
+      "folder": true,
+      "children": [
+        {
+          "name": "gom Every line",
+          "patterns": [
+            {
+              "type": "regex",
+              "pattern": "^.*$"
+            }
+          ],
+          "script": "gomah.line(type(matches) == \"table\" and matches[1] or line)"
+        }
+      ]
+    }
+  ],
+  "plugin": {
+    "id": "gomah-quest",
+    "name": "Glorio's quest against King Gomah",
+    "help": "gom help",
+    "stop": "gom stop",
+    "control": [
+      "movement",
+      "combat"
+    ]
+  }
+}
