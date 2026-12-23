@@ -171,7 +171,7 @@ Tip: bind a key to `hs go` (Toolbox → Keys) so playing the suggestion is one k
 | `hs auto on\|off` | Play the suggestion by itself at the dealer's ten seconds warning (default on) |
 | `hs go` | Send the suggested move (`ccall`, `craise 450m`, `cbet all`, `cfold`...) |
 | `hs on` / `hs off` | Show advice on your turns (default on) |
-| `hs sims <n>` | Simulated deals per decision (default 3000) |
+| `hs sims <n>` | Simulated deals per decision (default 3000, or 1000 on the CKMud apps, where the advice takes a few seconds) |
 | `hs players` | How often each player went all in, and their last shown hands |
 | `hs status` | Hands seen, pots won, and where you finished |
 | `hs reset` | Clear stats and player notes |

@@ -9,7 +9,11 @@ local HS = hs
 -- ---------------------------------------------------------------- settings
 HS.enabled = (HS.enabled == nil) and true or HS.enabled   -- show advice on your turn
 HS.autoGo  = (HS.autoGo == nil) and true or HS.autoGo    -- play the suggestion at the ten seconds warning
-HS.sims    = HS.sims or 3000      -- simulated deals per decision (more = steadier %, slower)
+-- simulated deals per decision (more = steadier %, slower); fewer on the CKMud clients (no
+-- color_table), where they're spread over time and have to beat the ten seconds warning
+HS.sims    = HS.sims or (type(color_table) == "table" and 3000 or 1000)
+HS.PAUSE   = 0.02                 -- seconds between steps of the odds on the CKMud clients
+HS.STEP    = 70000                -- about how many Lua instructions a step runs there
 
 -- ---------------------------------------------------------------- state
 local function newHand()
@@ -23,6 +27,9 @@ HS.early   = HS.early or false    -- first 10 hands: fixed bets, no all in
 HS.players = HS.players or {}     -- name -> { allins = n, shows = { "6H 9D: Two Pair", ... } }
 local function newStats() return { hands = 0, won = 0, wonZenni = 0 } end
 HS.stats   = HS.stats or newStats()
+-- reinstalled in the middle of a turn: the old copy's odds stop here (the next TOURNEY line starts them again)
+if HS._timer then pcall(killTimer, HS._timer); HS._timer = nil end
+if HS.hand.turn then HS.hand.turn.job = nil end
 
 local info = casino.logger("hs")
 local num = casino.num
@@ -259,18 +266,28 @@ local function chen(a, b)
   return math.ceil(pts)
 end
 
--- The Chen score that the top `pct` (0..1) of all 1326 starting hands reach
-local chenSorted
+-- The Chen score that the top `pct` (0..1) of all 1326 starting hands reach. Counted by kind of
+-- hand (a pair is 6 of the 1326, suited 4, offsuit 12), which is far less work than listing them all.
+local chenCount
 local function rangeThreshold(pct)
   if pct >= 1 then return -99 end
-  if not chenSorted then
-    chenSorted = {}
-    local deck = {}
-    for r = 2, 14 do for s = 1, 4 do deck[#deck + 1] = { r = r, s = s } end end
-    for i = 1, 52 do for j = i + 1, 52 do chenSorted[#chenSorted + 1] = chen(deck[i], deck[j]) end end
-    table.sort(chenSorted, function(x, y) return x > y end)
+  if not chenCount then
+    chenCount = {}
+    local function add(a, b, n) local c = chen(a, b); chenCount[c] = (chenCount[c] or 0) + n end
+    for hi = 2, 14 do
+      add({ r = hi, s = 1 }, { r = hi, s = 2 }, 6)
+      for lo = 2, hi - 1 do
+        add({ r = hi, s = 1 }, { r = lo, s = 1 }, 4)
+        add({ r = hi, s = 1 }, { r = lo, s = 2 }, 12)
+      end
+    end
   end
-  return chenSorted[math.max(1, math.ceil(pct * #chenSorted))]
+  local want, got = math.max(1, math.ceil(pct * 1326)), 0
+  for score = 20, -10, -1 do
+    got = got + (chenCount[score] or 0)
+    if got >= want then return score end
+  end
+  return -99
 end
 
 -- ---------------------------------------------------------------- equity
@@ -278,7 +295,12 @@ end
 -- random finishes. Each opponent holds a hand from the top `range` (0..1) of starting
 -- hands that, with the board so far, is at least mins[o] on the HS.strength scale: a
 -- player who bet and re-raised has something, not any two cards.
-function HS.equity(hole, board, nOpp, range, sims, mins)
+--
+-- Returns step(work): each call does about `work` Lua instructions' worth and returns nil
+-- until it's done, then the chance. The CKMud clients stop every plugin when one call runs
+-- more than 200,000 instructions, and this takes millions (no coroutines on the web client).
+local PAIR, STRENGTH, SIM, SIM_OPP = 90, 1500, 900, 1300    -- rough cost of each part
+function HS.equityJob(hole, board, nOpp, range, sims, mins)
   local dead = {}
   for _, c in ipairs(hole) do dead[c.r * 4 + c.s] = true end
   for _, c in ipairs(board) do dead[c.r * 4 + c.s] = true end
@@ -289,45 +311,63 @@ function HS.equity(hole, board, nOpp, range, sims, mins)
     end
   end
   local thr = rangeThreshold(range or 1)
-  local lists = {}
-  local function combos(min)
-    if lists[min] then return lists[min] end
-    local out, any = {}, {}
-    for i = 1, #deck do
-      for j = i + 1, #deck do
-        local x, y = deck[i], deck[j]
-        if chen(x, y) >= thr then
-          any[#any + 1] = { x, y }
-          if min == 0 or HS.strength({ x, y }, board) >= min then out[#out + 1] = { x, y } end
+
+  -- the hands each opponent can hold: one list per minimum strength
+  local any, lists, wanted, need = {}, {}, {}, {}
+  for o = 1, nOpp do
+    local min = #board >= 3 and mins and mins[o] or 0
+    need[o] = min
+    if min > 0 and not lists[min] then lists[min] = {}; wanted[#wanted + 1] = min end
+  end
+  local ranges
+  local pi, pj = 1, 2                                -- the next two cards of the deck to look at
+  local function combos(work)
+    local n = #deck
+    while pi < n do
+      if work <= 0 then return nil end
+      local x, y = deck[pi], deck[pj]
+      work = work - PAIR
+      if chen(x, y) >= thr then
+        local h = { x, y }
+        any[#any + 1] = h
+        if #wanted > 0 then
+          work = work - STRENGTH
+          local st = HS.strength(h, board)
+          for _, min in ipairs(wanted) do
+            if st >= min then lists[min][#lists[min] + 1] = h end
+          end
         end
       end
+      pj = pj + 1
+      if pj > n then pi = pi + 1; pj = pi + 1 end
     end
-    lists[min] = #out > 0 and out or any            -- nothing fits: their range was a guess anyway
-    return lists[min]
+    ranges = {}
+    for o = 1, nOpp do
+      local list = lists[need[o]]
+      ranges[o] = list and #list > 0 and list or any  -- nothing fits: their range was a guess anyway
+    end
+    return work
   end
-  local ranges = {}
-  for o = 1, nOpp do ranges[o] = combos(#board >= 3 and mins and mins[o] or 0) end
 
   local used, mine, theirs = {}, { hole[1], hole[2] }, {}
   for o = 1, nOpp do theirs[o] = {} end
-  local nb, won = #board, 0
-  local function free(c, sim) return used[c.r * 4 + c.s] ~= sim end
-  local function use(c, sim) used[c.r * 4 + c.s] = sim; return c end
-  local function draw(sim)
+  local nb, won, sim = #board, 0, 0
+  local function free(c) return used[c.r * 4 + c.s] ~= sim end
+  local function use(c) used[c.r * 4 + c.s] = sim; return c end
+  local function draw()
     while true do
       local c = deck[math.random(#deck)]
-      if free(c, sim) then return use(c, sim) end
+      if free(c) then return use(c) end
     end
   end
-
-  for sim = 1, sims do
+  local function deal()
     for o = 1, nOpp do
       local list, a, b = ranges[o], nil, nil
       for _ = 1, 30 do
         local h = list[math.random(#list)]
-        if free(h[1], sim) and free(h[2], sim) then a, b = use(h[1], sim), use(h[2], sim); break end
+        if free(h[1]) and free(h[2]) then a, b = use(h[1]), use(h[2]); break end
       end
-      if not a then a, b = draw(sim), draw(sim) end
+      if not a then a, b = draw(), draw() end
       theirs[o][1], theirs[o][2] = a, b
     end
     for i = 1, nb do
@@ -335,21 +375,36 @@ function HS.equity(hole, board, nOpp, range, sims, mins)
       for o = 1, nOpp do theirs[o][i + 2] = board[i] end
     end
     for i = nb + 1, 5 do
-      local c = draw(sim)
+      local c = draw()
       mine[i + 2] = c
       for o = 1, nOpp do theirs[o][i + 2] = c end
     end
     local best, ties = HS.eval(mine, 7), 1
-    local lost = false
     for o = 1, nOpp do
       local sc = HS.eval(theirs[o], 7)
-      if sc > best then lost = true; break end
+      if sc > best then return end
       if sc == best then ties = ties + 1 end
     end
-    if not lost then won = won + 1 / ties end
+    won = won + 1 / ties
   end
-  return won / sims
+
+  return function(work)
+    if not ranges then
+      work = combos(work)
+      if not work then return nil end
+    end
+    while sim < sims do
+      if work <= 0 then return nil end
+      work = work - SIM - SIM_OPP * nOpp
+      sim = sim + 1
+      deal()
+    end
+    return won / sims
+  end
 end
+
+-- The same, all at once
+function HS.equity(...) return HS.equityJob(...)(math.huge) end
 
 -- ---------------------------------------------------------------- the decision
 -- ctx: hole, board, toCall, pot, stack, bb, nOpp, minRaise (total), betOffer, canCheck,
@@ -398,6 +453,16 @@ function HS.completes(hole)
   return hole[1].s == hole[2].s or hi >= 13 or (hi - lo <= 2 and lo >= 5)
 end
 
+-- The chance to win for a decision. With ctx.defer it only leaves the sums in ctx.job, for
+-- HS.advise to work out in steps and decide again with the answer in ctx.equity.
+local function odds(ctx, nOpp, range, mins)
+  if ctx.equity then return ctx.equity end
+  local job = HS.equityJob(ctx.hole, ctx.board, nOpp, range, ctx.sims, mins)
+  if ctx.defer then ctx.job = job; return nil end
+  return job(math.huge)
+end
+
+-- (nil when ctx.job has to be worked out first)
 function HS.decide(ctx)
   local bigBet = ctx.facingAllin or ctx.toCall >= ctx.stack / 3
   local need = potOdds(ctx)
@@ -407,7 +472,8 @@ function HS.decide(ctx)
     local class = HS.classOf(ctx.hole[1], ctx.hole[2])
     if bigBet then
       -- an all in or a huge bet: they're strong (top 25%) - call only with the odds or a premium hand
-      local eq = HS.equity(ctx.hole, ctx.board, 1, 0.25, ctx.sims)
+      local eq = odds(ctx, 1, 0.25)
+      if not eq then return nil end
       if tier == 1 and ctx.noLimit and ctx.minRaise and not ctx.facingAllin then
         return { command = "craise all", action = "all in", why = "premium " .. class .. " vs a big bet: all in",
                  equity = eq, need = need }
@@ -444,7 +510,8 @@ function HS.decide(ctx)
     if tier <= 3 and ctx.toCall <= ctx.stack * 0.1 then return call(ctx, tname .. " " .. class .. " vs a raise", nil, need) end
     -- a playable hand calls a small raise when the pot pays for it (against a raiser's range)
     if tier == 4 and ctx.toCall <= ctx.stack * 0.1 then
-      local eq = HS.equity(ctx.hole, ctx.board, ctx.nOpp, 0.3, ctx.sims)
+      local eq = odds(ctx, ctx.nOpp, 0.3)
+      if not eq then return nil end
       if eq >= need + 0.03 then return call(ctx, tname .. " " .. class .. " vs a raise: the pot odds say call", eq, need) end
       return passive(ctx, tname .. " " .. class .. " vs a raise: not the odds", eq, need)
     end
@@ -459,7 +526,8 @@ function HS.decide(ctx)
     range = (ctx.facingAllin or ratio >= 1) and 0.25 or ratio >= 0.5 and 0.4 or 0.6
   end
   local mins = ctx.oppMins or {}
-  local eq = HS.equity(ctx.hole, ctx.board, ctx.nOpp, range, ctx.sims, mins)
+  local eq = odds(ctx, ctx.nOpp, range, mins)
+  if not eq then return nil end
   local all = { ctx.hole[1], ctx.hole[2] }
   for _, c in ipairs(ctx.board) do all[#all + 1] = c end
   local made, mine = HS.handName(all), HS.strength(ctx.hole, ctx.board)
@@ -662,8 +730,26 @@ function HS.onTourneyTurn(text)
   if not t then return end
   t.pot = HS.short(text:match("Pot ([%d%.]+[KMB]?)") or "") or t.pot
   t.stack = HS.short(text:match("Stack ([%d%.]+[KMB]?)") or "") or t.stack
-  if t.advice or not HS.enabled then return end
+  if t.advice or t.job or not HS.enabled then return end
   HS.advise()
+end
+
+-- The CKMud clients (no color_table; Mudlet has it) limit how much one game line or timer may do
+local function onClient() return type(color_table) ~= "table" and type(tempTimer) == "function" end
+
+local function advised(t, advice)
+  t.advice, t.job = advice, nil
+  if t.urgent then HS.playUrgent(t) else HS.show() end
+end
+
+-- A step of the odds, then a short wait. A move, a new turn or a new hand drops the rest.
+local function work(t, ctx)
+  HS._timer = tempTimer(HS.PAUSE, function()
+    HS._timer = nil
+    if HS.hand.turn ~= t or t.job ~= ctx then return end
+    ctx.equity = ctx.job(HS.STEP)
+    if ctx.equity then advised(t, HS.decide(ctx)) else work(t, ctx) end
+  end)
 end
 
 function HS.advise()
@@ -678,16 +764,20 @@ function HS.advise()
     bb = HS.bb, nOpp = HS.opponents(), minRaise = t.minRaise, betOffer = t.betOffer,
     canCheck = t.canCheck, noLimit = t.noLimit, facingAllin = facingAllin, sims = HS.sims,
     players = #HS.seats > 0 and #HS.seats or nil, button = HS.button ~= nil and isMe(HS.button),
-    raised = HS.hand.preRaise,
+    raised = HS.hand.preRaise, defer = onClient(),
   }
   ctx.oppMins = {}
   for i, name in ipairs(HS.opponentNames()) do ctx.oppMins[i] = HS.minStrength(name) end
-  t.advice = HS.decide(ctx)
-  HS.show()
+  local advice = HS.decide(ctx)
+  if advice then return advised(t, advice) end
+  t.job = ctx
+  if HS._timer then killTimer(HS._timer) end         -- sums left from an earlier turn
+  work(t, ctx)
 end
 
 function HS.show(urgent)
   local t, h = HS.hand.turn, HS.hand
+  if t and t.job then return info("white", "Still working out the odds...") end
   if not (t and t.advice) then return info("white", "No advice yet (it shows on your turn)") end
   local a = t.advice
   local cards = cardsText(h.hole)
@@ -711,8 +801,12 @@ end
 function HS.onTenSeconds(name)
   local t = HS.hand.turn
   if not (isMe(name) and t) then return end
-  if not t.advice and HS.hand.hole then HS.advise() end   -- (advice off: work it out now)
-  if not t.advice then return end
+  if t.advice then return HS.playUrgent(t) end
+  t.urgent = true                                          -- played as soon as the odds are in
+  if not t.job and HS.hand.hole then HS.advise() end       -- (advice off: work it out now)
+end
+
+function HS.playUrgent(t)
   HS.show(true)
   if HS.autoGo and not t.sent then
     t.sent = true
@@ -727,7 +821,7 @@ HS.HELP = {
   { "hs go",           "Send the suggested move (ccall, craise 450m, cfold...)" },
   { "hs on|off",       "Show advice on your turns (default on)" },
   { "hs auto on|off",  "At the dealer's ten seconds warning, play the suggestion for you (default on)" },
-  { "hs sims <n>",     "Simulated deals per decision (default 3000; fewer is faster)" },
+  { "hs sims <n>",     "Simulated deals per decision (default 3000, 1000 on the CKMud apps; fewer is faster)" },
   { "hs players",      "How often each player went all in, and what they showed" },
   { "hs status",       "Hands seen and pots won" },
   { "hs reset",        "Clear stats and player notes" },
@@ -743,6 +837,7 @@ function HS.command(cmd, arg)
     cecho("  <white>It only moves by itself at the ten seconds warning (<yellow>hs auto off<white> to stop that).\n")
   elseif cmd == "go" then
     local t = HS.hand.turn
+    if t and t.job then return info("white", "Still working out the odds, try again in a moment") end
     if not (t and t.advice) then return info("yellow", "No move to send - it isn't your turn") end
     t.sent = true
     send(t.advice.command)

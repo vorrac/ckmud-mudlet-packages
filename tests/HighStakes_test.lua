@@ -2,6 +2,7 @@
 -- Run from the repo root: lua tests/HighStakes_test.lua
 math.randomseed(7)
 local sent = {}
+color_table = {}   -- Mudlet: the advice comes at once (the clients: HighStakesClient_test.lua)
 function send(c) sent[#sent + 1] = c end
 function cecho(s) LOG = (LOG or "") .. s end
 local function ok(cond, what) assert(cond, what); print("OK  " .. what) end
