@@ -328,6 +328,38 @@ ok(LOG:find("Christmas done: Grinch Piccolo is beaten and Robot Santa too", 1, t
 ok(not xmas._run().active and next(timers) == nil, "nothing left running")
 
 -- ---------------------------------------------------------------- options and the odd cases
+-- Vixen walks off before the attack lands (2026-12-21 live run); a pursue refused mid-fight; a trail gone cold
+do
+  local base = respond
+  local walked, busy = false, false
+  fresh(); sent, LOG = {}, ""; W.planet, W.room = "North Pole", V .. "Snowy Path"
+  respond = function(c)
+    if c == "kill vixen" and not walked then walked = true; say("Mechanoid Vixen leaves north."); say(xmas.WALKED); return end
+    if c == "pursue comet" and not busy then busy = true; say(xmas.FIGHTING); return end
+    base(c)
+  end
+  xmas.start("deer"); run(60)
+  ok(count("pursue vixen") == 2 and count("kill vixen") == 2 and count("pursue comet") == 2 and has("kill rudolph"), "Vixen walks off: pursued again at once, then the rest")
+  fresh(); sent, LOG = {}, ""; W.planet, W.room = "North Pole", V .. "Snowy Path"
+  local gone = false
+  respond = function(c)
+    if c == "kill vixen" then gone = true; say(xmas.WALKED); return end
+    if gone and c == "pursue vixen" then say("No one is around by that name."); W.deerAt = 5; return end
+    base(c)
+  end
+  xmas.start("deer"); run(60)
+  ok(count("kill vixen") == 1 and has("kill comet"), "Vixen walked off and no trail: on to the next one")
+  fresh(); sent, LOG = {}, ""
+  respond = function(c) if c == "kill grinch" then say(xmas.WALKED); return end base(c) end
+  xmas.start("grinch"); run(200)
+  ok(count("kill grinch") == 11 and LOG:find("keeps walking off", 1, true) and not xmas._run().active, "never there: gives up after 10 chases")
+  respond = base
+  xmas.stop(true); xmas.set.giftAt = nil
+  xmas.line("Roshi Clause gives you A beautifully wrapped christmas present.")
+  ok(xmas.set.giftAt ~= nil, "a present collected by hand counts")
+  xmas.set.giftAt = nil
+end
+
 -- Robot Santa can't be reached or won't die: still on to Grinch Piccolo
 do
   local base = respond
@@ -446,6 +478,18 @@ do
   s1 = lanePresents(function() end)
   xmas.ROUTE.krillin, xmas.ROUTE.office = keep, keepOffice
   ok(W.got.lane and LOG:find("following the exits", 1, true) and not s1:find("pursue candy", 1, true), "following the exits finds the lane too, up the stairs")
+end
+-- a rival in the middle of the walk: after the fight we could be anywhere, so again from Krillin
+do
+  local base, jumped = respond, false
+  respond = function(c)
+    if c == "up" and not jumped and W.at then jumped = true; base(c); say("Tavon the Human flies out of nowhere and attacks you!"); return end
+    if c == "kill tavon" then say("Tavon the Human is dead!  R.I.P."); return end
+    base(c)
+  end
+  s1 = lanePresents(function() end)
+  respond = base
+  ok(jumped and W.got.lane and LOG:find("attacked on the way): again from Krillin", 1, true), "a rival on the way to the lane: fought, then again from Krillin")
 end
 W.real, W.noMap, W.presentAt, W.laneStart = nil, nil, nil, nil
 

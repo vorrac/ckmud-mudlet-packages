@@ -23,7 +23,7 @@ repeat waits for it (instant transmission doesn't work in Santa's Village anyway
 ## How it works
 
 1. **Gift** (optional): Roshi Clause gives one present a day, so it only goes to him when 24 hours
-   have passed since the last one (it remembers, and if he says it's too soon it remembers when the
+   have passed since the last one (it remembers, also when you collect it by hand, and if he says it's too soon it remembers when the
    next is due). To Earth, `pursue roshi clause`, `say yes`, `unwrap`: the present has a Ticket to
    the Polar Express.
 2. **Ticket:** looks in your `inventory` for a Ticket to the Polar Express (then your bag, if set).
@@ -64,7 +64,7 @@ repeat waits for it (instant transmission doesn't work in Santa's Village anyway
 To get to a planet it uses the Zeno Button (`recall`, `press button`, the walk to the vortex,
 `enter vortex`): pursue doesn't pick up a trail from space. You need the Zeno Button.
 
-A rival that jumps you is fought, then the step starts again.
+A rival that jumps you is fought, then the step starts again. A boss that walks off is pursued again.
 
 Unconfirmed: what the game says to `give` without a ticket, a moon that's already broken (it
 carries on after 3 tries with no hit), whether the reindeer are there before Robot Santa's first

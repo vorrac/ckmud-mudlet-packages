@@ -59,6 +59,9 @@ X.NO_TRAIL  = { "^You can't seem to sense .+'s ki from here%.$", "^You lose .+'s
                 "^No one is around by that name%.$", "^You sense no ki%.$" }
 X.PORTAL    = "You step through the portal."
 X.JUMPED    = "You are attacked and lose the trail!"
+X.FIGHTING  = "You can not concentrate while fighting."
+X.WALKED    = "They don't seem to be here."   -- the target left the room before the attack
+X.GIFT_GOT  = "^Roshi Clause gives you A beautifully wrapped christmas present"
 -- the Zeno Button: recall to King Kai's Planet, press button to the Grand Atrium, walk to the
 -- planet's vortex (pursue doesn't follow a trail from space, so land on the planet first)
 X.ZENO = { Earth = { "s", "s" }, Iceria = { "n", "w", "w" } }
@@ -198,7 +201,7 @@ local function nextStage()
     return info("green", "Christmas done: Grinch Piccolo is beaten" .. (santa and " and Robot Santa too" or ""))
   end
   run.stage = name
-  setTimer(1.5, STAGE[name])
+  setTimer(0.3, STAGE[name])
 end
 skip = function(msg) info("yellow", msg); nextStage() end
 
@@ -208,7 +211,7 @@ local function travel(planet, then_)
   send("recall"); send("press button")
   for _, d in ipairs(X.ZENO[planet]) do send(d) end
   send("enter vortex")
-  waitFor(planet, 20, function(l) if l == X.PORTAL then setTimer(1, then_); return true end end,
+  waitFor(planet, 20, function(l) if l == X.PORTAL then setTimer(0.3, then_); return true end end,
     function() fail("Didn't get through the " .. planet .. " vortex (no Zeno Button?)") end)
 end
 
@@ -218,7 +221,9 @@ local function pursue(who, arrived, lost, secs)
   run.room = nil
   send("pursue " .. who)
   waitFor(who, secs or 120, function(l)
-    if l:find(X.TRACKED) or l == X.HERE then setTimer(1, arrived); return true end
+    -- whoever is there has spoken and the room is all in by now
+    if l:find(X.TRACKED) or l == X.HERE then setTimer(0.2, arrived); return true end
+    if l == X.FIGHTING then setTimer(2, function() pursue(who, arrived, lost, secs) end); return true end
     -- jumped by something on the way (a rival we didn't spot): after it dies, pursue again
     if l == X.JUMPED then
       info("yellow", "Attacked on the way to " .. who .. ": after the fight, again")
@@ -235,11 +240,12 @@ local function pursue(who, arrived, lost, secs)
 end
 
 -- fight `name` (attacked as `kw`) until "<name> is dead!"; the attack goes out again when nothing
--- has happened for a while ([Target: ...] on the prompt says the fight is on)
+-- has happened for a while ([Target: ...] on the prompt says the fight is on). A target that walks off is
+-- pursued again; opts.gone(line) when there's no trail (otherwise it stops), opts.stay: it never moves
 local function fight(kw, name, done, opts)
   opts = opts or {}
   run.retry = function() fight(kw, name, done, opts) end
-  run.fight = { kw = kw, name = name, done = done, opts = opts, seen = now() }
+  run.fight = { kw = kw, name = name, done = done, opts = opts, seen = now(), chases = opts.chases }
   send(S.attack .. " " .. kw)
   stopBeat()
   local function beat()
@@ -253,12 +259,21 @@ local function fight(kw, name, done, opts)
   run.wait, run.handler = name .. " to die", opts.handler
   setTimer(opts.secs or 900, function() fail("The fight with " .. name .. " is taking too long") end)
 end
+local function chase(f)
+  f.chases = (f.chases or 0) + 1
+  run.fight = nil; stopBeat()
+  if f.chases > 10 then return fail(f.name .. " keeps walking off") end
+  info("yellow", f.name .. " walked off: after them")
+  f.opts.chases = f.chases
+  setTimer(0.3, function() pursue(f.kw, function() fight(f.kw, f.name, f.done, f.opts) end, f.opts.gone) end)
+end
 local function dead(l, name)
   return l:lower():find(name:lower() .. " is dead!", 1, true) == 1
 end
 -- after a kill: pick up the drops, then on
 local function looted(after)
-  if S.loot then setTimer(1, function() send("get all"); setTimer(1.5, after) end) else setTimer(1, after) end
+  if S.loot then send("get all") end
+  setTimer(0.3, after)
 end
 
 -- walk `steps` ({ dir, room }...), then done()
@@ -361,7 +376,7 @@ local function giveTicket()
   run.giving = true
   send("give polar conductor")
   waitFor("the Conductor", 10, function(l)
-    if l:find(X.ABOARD) or l:find("You give " .. X.TICKET .. " to Conductor", 1, true) then run.giving = false; setTimer(1, board); return true end
+    if l:find(X.ABOARD) or l:find("You give " .. X.TICKET .. " to Conductor", 1, true) then run.giving = false; setTimer(0.3, board); return true end
     if l:find("^You don't seem to have") then fail("The Conductor didn't get the ticket: " .. l); return true end
   end)
 end
@@ -419,7 +434,7 @@ local toSummit   -- on foot to the Hot Chocolate Summit (below, with the other w
 STAGE.lookout = function()
   info("white", "Piccolo's snowman lookout")
   local function onPeak()
-    if run.room and run.room.lookout then return fight("lookout", "a snowman lookout", function() nextStage() end) end
+    if run.room and run.room.lookout then return fight("lookout", "a snowman lookout", function() nextStage() end, { stay = true }) end
     skip("No snowman lookout on the Hot Chocolate Peak: on to the presents")
   end
   pursue("lookout", function()
@@ -584,38 +599,47 @@ local function seek(goal, through, order, arrived, lost, most)
   end
   look()
 end
--- walk a known route ("n e2 u": letters, a number repeats), one room at a time; arrived() when it ends
--- in the room titled `goal`, otherwise lost(why)
+-- walk a known route ("n e2 u": letters, a number repeats), a batch of moves at a time; arrived() when it
+-- ends in the room titled `goal`, otherwise lost(why)
 local WORD = { n = "north", s = "south", e = "east", w = "west", u = "up", d = "down" }
 function X.steps(route)
   local out = {}
   for d, n in route:gmatch("([nsewud])(%d*)") do for _ = 1, tonumber(n) or 1 do out[#out + 1] = WORD[d] end end
   return out
 end
+local FOLLOW_BATCH = 15   -- moves sent at once
 local function follow(route, goal, arrived, lost)
   local steps, i = X.steps(route), 0
-  local function step()
-    i = i + 1
-    local dir = steps[i]
-    if not dir then
+  local function batch()
+    if i >= #steps then
       if run.room and run.room.title == goal then return arrived() end
       return lost("the usual way ended somewhere else")
     end
-    local was = run.room
+    local want = math.min(FOLLOW_BATCH, #steps - i)
+    local got, blocked = 0, false   -- answers: a room, or no way
     run.room = nil
-    send(dir)
-    local got = false
-    waitFor("the next room", 15, function(l)
-      if l:find("^Santa's Village: ") and not got then
-        got = true
-        setTimer(1, step)   -- in case no prompt shows
-        return
+    -- jumped on the way: no telling which room we're in
+    run.retry = function() lost("attacked on the way") end
+    for k = i + 1, i + want do send(steps[k]) end
+    i = i + want
+    waitFor("the next rooms", 15, function(l)
+      if l:find("^Santa's Village: ") then
+        got = got + 1
+        if got == want then   -- in case no prompt shows
+          setTimer(1, function() if blocked then lost("no way through on the usual way") else batch() end end)
+        end
+      elseif l == "Alas, you cannot go that way..." then
+        -- the moves behind it still run: wait for them all before trying another way
+        got, blocked = got + 1, true
+        if got == want then stopTimer(); lost("no way through on the usual way"); return true end
+      elseif got == want and l:find("^%[Time: ") then
+        stopTimer()
+        if blocked then lost("no way through on the usual way") else batch() end
+        return true
       end
-      if got and l:find("^%[Time: ") then stopTimer(); step(); return true end
-      if l == "Alas, you cannot go that way..." then run.room = was; lost("no way " .. dir .. " on the usual way"); return true end
-    end, function() lost("no answer going " .. dir) end)
+    end, function() lost("no answer on the usual way") end)
   end
-  step()
+  batch()
 end
 -- The North Pole is always the same (stitched from the 2026-11-26 to 2026-12-20 logs). Candy Cane Lane is a
 -- floor up: the Snowy Path climbs at its north-west end, past the turn to Reindeer Run.
@@ -641,7 +665,7 @@ toSummit = function(arrived, lost)
   if r and (r.title == X.CENTRAL or r.title == X.PEAK) then return climb() end
   pursue("gohan", function()
     if pastStep(run.stage) then return nextStage() end   -- Gohan says we're further along
-    follow(X.ROUTE.summit, X.SUMMIT, arrived, climb)
+    follow(X.ROUTE.summit, X.SUMMIT, arrived, function() pursue("gohan", climb, function(l) lost("can't find Gohan: " .. l) end) end)
   end, function(l) lost("can't find Gohan: " .. l) end)
 end
 -- the lane's present, walking there from `from` ("office" or "bulma"); if that goes wrong, again from
@@ -659,7 +683,7 @@ local function laneFetch(done, from)
     pursue("krillin", function()
       follow(X.ROUTE.krillin, X.LANE, inLane, function(why)
         info("yellow", "Not at Candy Cane Lane (" .. why .. "): following the exits")
-        toLane(inLane, candy)
+        pursue("krillin", function() toLane(inLane, candy) end, function(l) candy("can't find Krillin: " .. l) end)
       end)
     end, function(l) candy("can't find Krillin: " .. l) end)
   end
@@ -736,8 +760,8 @@ STAGE.snowmen = function()
       fight("snowman", "a snowman guard", function()
         run.guards = run.guards + 1
         if run.guards >= 4 or run.slush then info("green", "The snowmen are slush"); return nextStage() end
-        setTimer(1, hit)
-      end, { handler = function(l) if l:find(X.SLUSH, 1, true) then run.slush = true end end })
+        setTimer(0.3, hit)
+      end, { stay = true, handler = function(l) if l:find(X.SLUSH, 1, true) then run.slush = true end end })
     end
     hit()
   end)
@@ -747,7 +771,7 @@ end
 local function robotFirst(after)
   pursue("santa", function()
     fight("santa", "Robot Santa", function() run.santaDead = true; looted(after) end,
-      { handler = function(l) if l == X.FLED then run.santaFled = true; run.fight = nil; info("green", "Robot Santa flew off to Iceria: he's next once Piccolo is cornered"); stopBeat(); setTimer(2, after); return true end end })
+      { gone = after, handler = function(l) if l == X.FLED then run.santaFled = true; run.fight = nil; info("green", "Robot Santa flew off to Iceria: he's next once Piccolo is cornered"); stopBeat(); setTimer(0.5, after); return true end end })
   end, function(l) info("yellow", "Can't find Robot Santa (" .. l .. ")"); after() end)
 end
 STAGE.santa = function()
@@ -762,7 +786,7 @@ STAGE.santa = function()
       waitFor("the keypad door", 5, function(l) if l == "The door slides open." then
         walk({ { "n", "Santa's Village: Back Office" } }, function()
           send("get all safe")
-          setTimer(1.5, function()
+          setTimer(0.5, function()
             local i = 0
             local function elf()
               i = i + 1
@@ -770,7 +794,7 @@ STAGE.santa = function()
               if not e then
                 return robotFirst(nextStage)
               end
-              pursue(e[1], function() fight(e[1], e[2], function() looted(elf) end) end,
+              pursue(e[1], function() fight(e[1], e[2], function() looted(elf) end, { gone = elf }) end,
                 function(l2) info("yellow", "Can't find " .. e[2] .. " (" .. l2 .. ")"); elf() end)
             end
             elf()
@@ -792,7 +816,7 @@ STAGE.deer = function()
     local name = X.DEER[i]
     if not name then info("green", "All nine reindeer down"); return nextStage() end
     pursue(name:lower(), function()
-      fight(name:lower(), "Mechanoid " .. name, function() looted(deer) end)
+      fight(name:lower(), "Mechanoid " .. name, function() looted(deer) end, { gone = deer })
     end, function(l)
       if i == 1 then skip("No mechanoid reindeer around (" .. l .. ")")
       else info("yellow", "Can't find Mechanoid " .. name .. ": trying the next one"); deer() end
@@ -906,6 +930,8 @@ local function trainWatch(l)
 end
 function X.line(l)
   if type(l) ~= "string" then return end
+  -- today's present, collected by hand too: no trip to Roshi Clause for nothing
+  if l:find(X.GIFT_GOT) then S.giftAt = now(); save() end
   -- the Conductor's calls reach everyone: keep track even between runs
   if l:find("^%[Quest: Conductor%]") then trainWatch(l) end
   if not run.active then return end
@@ -958,6 +984,7 @@ function X.line(l)
     local f = run.fight
     if f.opts.handler and f.opts.handler(l) then return end
     if dead(l, f.name) then run.fight = nil; stopBeat(); stopTimer(); return f.done() end
+    if l == X.WALKED and not f.opts.stay then return chase(f) end
     return
   end
   if run.handler and run.handler(l) then return end
