@@ -157,12 +157,13 @@ local function setTimer(secs, fn)
   run.timer = tempTimer(secs, function() run.timer = nil; if run.active then fn() end end)
 end
 local function stopTimer() if run.timer then killTimer(run.timer); run.timer = nil end end
+local function stopList() if run.list then run.list.stop(); run.list = nil end end
 local function stopBeat() if run.beat then killTimer(run.beat); run.beat = nil end end
-function X._kill() stopTimer(); stopBeat(); run.active = false end
+function X._kill() stopTimer(); stopBeat(); stopList(); run.active = false end
 
 function X.stop(quiet)
   local was = run.active
-  stopTimer(); stopBeat()
+  stopTimer(); stopBeat(); stopList()
   run = {}
   if was and not quiet then info("yellow", "Stopped") end
 end
@@ -333,21 +334,24 @@ end
 
 -- ---- the ticket: in the inventory (or the bag, if set), then the Conductor and the train
 local function findTicket(done)
-  local open, found = false, false
-  send("inventory")
-  waitFor("the inventory", 10, function(l)
-    if l == X.INV_START then open = true
-    elseif open and l:find(X.TICKET, 1, true) then found = true
-    elseif open and l:find(X.INV_END, 1, true) then
-      open = false
-      if found or S.bag == "" then done(found); return true end
-      send("get polar " .. S.bag)
-      waitFor("the " .. S.bag, 6, function(t)
-        if t:find("You get " .. X.TICKET, 1, true) then done(true); return true end
-      end, function() done(false) end)
-      return true
+  run.retry = function() findTicket(done) end   -- a rival jumped in: read it again after
+  stopTimer()
+  run.wait, run.handler = "the inventory", nil
+  -- every page of it (tools/shared/CKMudPager.lua)
+  run.list = CKMudPager({ cmd = "inventory", tempTimer = tempTimer, killTimer = killTimer, done = function(lines)
+    run.list = nil
+    local open, found = false, false
+    for _, l in ipairs(lines) do
+      if l == X.INV_START then open = true
+      elseif l:find(X.INV_END, 1, true) then open = false
+      elseif open and l:find(X.TICKET, 1, true) then found = true end
     end
-  end, function() done(found) end)
+    if found or S.bag == "" then return done(found) end
+    send("get polar " .. S.bag)
+    waitFor("the " .. S.bag, 6, function(t)
+      if t:find("You get " .. X.TICKET, 1, true) then done(true); return true end
+    end, function() done(false) end)
+  end })
 end
 local function board()
   send("board")
@@ -912,7 +916,7 @@ function X.rival(name)
   if run.rival then return end
   run.rival = { name = name, fight = run.fight }
   run.fight = nil
-  stopTimer(); stopBeat()
+  stopTimer(); stopBeat(); stopList()
   info("yellow", "Rival: " .. name .. " - fighting back")
   send(S.attack .. " " .. name:match("^(%S+)"):lower())
   run.wait, run.handler = name .. " to die", nil
@@ -987,6 +991,7 @@ function X.line(l)
     if l == X.WALKED and not f.opts.stay then return chase(f) end
     return
   end
+  if run.list then run.list.line(l) end
   if run.handler and run.handler(l) then return end
 end
 

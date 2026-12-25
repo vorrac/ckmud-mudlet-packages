@@ -397,6 +397,7 @@ local function clearAll()
   for _, t in pairs(run.timers or {}) do killTimer(t) end
   run.timers = {}
   run.onRoom, run.looking = nil, nil
+  if run.list then run.list.stop(); run.list = nil end
 end
 local function after(key, secs, fn)
   run.timers = run.timers or {}
@@ -624,17 +625,15 @@ end
 local CARRY = { "Three Star Dragonball", "Neva's spectacles", "slab of Demon Realm chocolate", "Gendarmerie collar",
   "visor", "Arinsu's lab keycard", PIECES[1], PIECES[2], PIECES[3] }
 local function inventory(done)
-  run.looking = {}
-  send("inventory")
-  after("inv", 2, function()
-    local lines = run.looking or {}
-    run.looking = nil
+  -- every page of it (tools/shared/CKMudPager.lua)
+  run.list = CKMudPager({ cmd = "inventory", tempTimer = tempTimer, killTimer = killTimer, done = function(lines)
+    run.list = nil
     G.held = {}
     for _, l in ipairs(lines) do
       for _, s in ipairs(CARRY) do if has(l, s) then G.held[s] = true end end
     end
     done()
-  end)
+  end })
 end
 
 -- pursue someone: done() once we are with them (lines heard on the way go to cb too)
@@ -1291,6 +1290,7 @@ function G.line(l)
   G.prev = l
   if not run.active then return end
   if run.looking then run.looking[#run.looking + 1] = l end
+  if run.list then run.list.line(l) end
   if run.heard then run.heard[#run.heard + 1] = l end
   if l == "You are dead!  You are sent to the Next Dimension." then return fail("You died") end
   if has(l, "The Magic Collar tightens around your neck! Type struggle to break free!") then send("struggle") end

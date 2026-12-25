@@ -424,17 +424,93 @@ function G.resume()
   elseif p == "chase" then G.travel(G.target or "gogeta") end   -- after a rival they may be far: pursue
 end
 
+-- ---------------------------------------------------------------- reading a list, page by page
+-- With `pager on` (or a very long list) the game stops after each page:
+--   [ Return to continue, (q)uit, (r)efresh, (b)ack, or page number (1/3) ]
+-- and refuses every other command until the last page is out. So one list is read at a time and its
+-- pages are turned by number. The prompt comes back whenever something else is printed (chat, a
+-- fight), so each page is answered once. (0/3) shows up while page 1 is still being printed.
+-- A list's last line can come with a page still to go: G.SETTLE seconds of peace end the list.
+G.SETTLE, G.PAGE_WAIT, G.PAGE_TRIES = 0.5, 3, 3
+
+local function listTimer(secs, fn)
+  local l = G.list
+  if l.timer then killTimer(l.timer) end
+  l.timer = tempTimer(secs, function() if G.list == l then l.timer = nil; fn(l) end end)
+end
+local function closeList(l, ok)
+  G.list = nil
+  l.done(ok)
+end
+local listWait
+-- Nothing new for a while. The CKMud clients may not show a prompt to the plugins until the next line,
+-- so a Return turns the page we can't see (and does nothing when there isn't one).
+local function listQuiet(l)
+  if l.tries >= G.PAGE_TRIES then return closeList(l, false) end
+  l.tries, l.page = l.tries + 1, l.page + 1
+  send("")
+  listWait()
+end
+listWait = function()
+  if G.list.ended then listTimer(G.SETTLE, function(l) closeList(l, true) end)
+  else listTimer(G.PAGE_WAIT, listQuiet) end
+end
+
+-- send `cmd`; done(true) once its last line (G.listEnd) and all its pages are out, done(false) if they never come
+local function readList(cmd, done)
+  if G.list and G.list.timer then killTimer(G.list.timer) end
+  G.list = { cmd = cmd, done = done, page = 0, tries = 0, skip = 0 }
+  send(cmd)
+  listWait()
+end
+
+function G.listEnd(cmd)
+  local l = G.list
+  if not l or (cmd and l.cmd ~= cmd) then return end
+  l.ended = true
+  listWait()
+end
+
+-- "[ Return to continue, ... or page number (1/3) ]"
+function G.pagePrompt(page, pages)
+  local l = G.list
+  if not l then return end   -- a list you are reading yourself
+  page, pages = tonumber(page), tonumber(pages)
+  if l.skip > 0 then l.skip = l.skip - 1; return end
+  if page <= l.page then return end
+  l.page, l.tries = page, 0
+  if page < pages then send(tostring(page + 1)) end
+  listWait()
+end
+
+-- "Valid commands while paging are RETURN, Q, R, B, or a numeric value.": another list was still open and
+-- took our command. Close it and ask again (the open list's prompt is printed once more: not ours).
+function G.pageRefused()
+  local l = G.list
+  if not l or l.page > 0 or l.retried then return end
+  l.retried, l.skip = true, 1
+  send("q")
+  send(l.cmd)
+  listWait()
+end
+
 -- ---------------------------------------------------------------- materials
 -- `inventory` lists "(19) Essence from a Dying Star", `materials` "(19) a Celestial Diamond Gemstone (Tier 6)".
 -- Both end with "To see additional inventory use:".
 function G.count(done)
-  G.counting = { essence = 0, diamond = 0, ends = 0, done = done }
-  send("inventory")
-  send("materials")
-  G.counting.timer = tempTimer(8, function()
-    local c = G.counting
+  local c = { essence = 0, diamond = 0, done = done }
+  G.counting = c
+  local function failed()
     G.counting = nil
-    if c then info("red", "Couldn't read inventory and materials"); if c.done then c.done(nil) end end
+    info("red", "Couldn't read inventory and materials")
+    if done then done(nil) end
+  end
+  readList("inventory", function(ok)
+    if not ok then return failed() end
+    readList("materials", function(ok2)
+      if not ok2 then return failed() end
+      G.counted()
+    end)
   end)
 end
 
@@ -442,12 +518,13 @@ function G.countItem(kind, n)
   if G.counting then G.counting[kind] = G.counting[kind] + (tonumber(n) or 1) end
 end
 
+-- "To see additional inventory use:"
 function G.countEnd()
+  if G.counting then G.listEnd() end
+end
+
+function G.counted()
   local c = G.counting
-  if not c then return end
-  c.ends = c.ends + 1
-  if c.ends < 2 then return end
-  killTimer(c.timer)
   G.counting = nil
   G.mats = { essence = c.essence, diamond = c.diamond }
   local rounds = math.min(c.essence, c.diamond)
@@ -488,22 +565,18 @@ end
 
 function G.readStatus(done)
   G.reading = { seen = {}, done = done }
-  send("status")
-  G.reading.timer = tempTimer(8, function()
+  readList("status", function(ok)
     local r = G.reading
     G.reading = nil
-    if r then info("red", "Couldn't read status"); if r.done then r.done(false) end end
+    if not ok then info("red", "Couldn't read status")
+    else for kind in pairs(G.BUFFS) do if not r.seen[kind] then G.buffEnd[kind] = nil end end end
+    if r.done then r.done(ok) end
   end)
 end
 
 -- "[Ki Tab Bonus]: 0 / 50,000": the end of `status`; a buff it didn't list is off
 function G.statusEnd()
-  local r = G.reading
-  if not r then return end
-  killTimer(r.timer)
-  G.reading = nil
-  for kind in pairs(G.BUFFS) do if not r.seen[kind] then G.buffEnd[kind] = nil end end
-  if r.done then r.done(true) end
+  G.listEnd("status")
 end
 
 local function left(kind)
@@ -522,13 +595,11 @@ end
 G.shop = G.shop or {}
 function G.buy(n, done)
   G.shop = { want = n, done = done }
-  send("eshop")
-  G.shop.timer = tempTimer(8, function()
-    if G.shop.want then
-      local d = G.shop.done
-      info("red", "Couldn't read the event shop"); G.shop = {}
-      if d then d(0) end
-    end
+  readList("eshop", function(ok)
+    if ok then return G.shopRead() end
+    G.shop = {}
+    info("red", "Couldn't read the event shop")
+    if done then done(0) end
   end)
 end
 
@@ -540,13 +611,17 @@ end
 
 -- " You currently have 251,468 event points."
 function G.shopPoints(points)
+  if not G.shop.want then return end
+  G.shop.points = points
+  G.listEnd("eshop")
+end
+
+function G.shopRead()
   local sh = G.shop
-  if not sh.want then return end
-  if sh.timer then killTimer(sh.timer) end
   G.shop = {}
   local function finish(got) if sh.done then sh.done(got) end end
   if not sh.num then info("red", "No Essence from a Dying Star in the event shop right now"); return finish(0) end
-  local have = tonumber((points:gsub(",", ""))) or 0
+  local have = tonumber((sh.points:gsub(",", ""))) or 0
   local n = math.min(sh.want, math.floor(have / sh.cost))
   if n < 1 then
     info("red", ("Not enough event points: an Essence costs %d, you have %d"):format(sh.cost, have))

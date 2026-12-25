@@ -26,7 +26,7 @@ repeat waits for it (instant transmission doesn't work in Santa's Village anyway
    have passed since the last one (it remembers, also when you collect it by hand, and if he says it's too soon it remembers when the
    next is due). To Earth, `pursue roshi clause`, `say yes`, `unwrap`: the present has a Ticket to
    the Polar Express.
-2. **Ticket:** looks in your `inventory` for a Ticket to the Polar Express (then your bag, if set).
+2. **Ticket:** looks in your `inventory` for a Ticket to the Polar Express, every page of it if your `pager` is on (then your bag, if set).
    None: it stops and says why (present already collected and when the next one is, or the gift
    off). Then to Iceria, `pursue conductor`, `give polar conductor`, `board`. The train runs for
    60 minutes. Someone else's train is left alone: if their Conductor call was heard (it goes out

@@ -1,10 +1,14 @@
 {
   "name": "GomahQuest",
-  "version": "1.2.3",
+  "version": "1.2.4",
   "title": "Glorio's quest against King Gomah",
   "description": "Does Glorio's quest in the Third Demon Realm (Rust Market): five demon thieves, Neva's spectacles, the Three-Star Ball from Tamagami Number Three, Majin Kuu, the three seal fragments and the palace seal, the palace hatch and the three Third Eye conduits, Majin Duu (with chocolate) and Dr. Arinsu, the three pieces of the gallery key. The blacksmith, Degesu and King Gomah are unconfirmed. Asks Glorio where you are, so it carries on from any step. Type `gom help`.",
   "author": "Vorrac",
   "scripts": [
+    {
+      "name": "CKMud pager",
+      "file": "../../tools/shared/CKMudPager.lua"
+    },
     {
       "name": "GomahQuest",
       "file": "src/GomahQuest.lua"

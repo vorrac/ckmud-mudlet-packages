@@ -6,7 +6,7 @@ Farms the **Confession of Cryon Frigidus** from the hidden lab under the Zero Ne
 
 ## Before the run
 
-It first reads `inventory`, `materials`, `weapons` and `equipment`:
+It first reads `inventory`, `materials`, `weapons` and `equipment` (every page of them, if your `pager` is on):
 
 - **Justice weapon**: one of General Celcius's Frostbane ... of Justice weapons (carried or wielded) skips the samples. It goes straight to the Genetic chamber.
 - **Glacier glass**: the frozen citizen needs a piece. With none, it buys one at SubZero Supplies (`e n e` from the Inn, 36,000 zenni in our log). If you can't afford it, it stops.

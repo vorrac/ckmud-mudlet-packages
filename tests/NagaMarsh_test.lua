@@ -31,6 +31,7 @@ local function run(secs)
   end
 end
 local function ok(c, what) assert(c, what); print("OK  " .. what) end
+dofile("tools/shared/CKMudPager.lua")
 dofile("packages/NagaMarsh/src/NagaMarsh.lua")
 local N = naga
 ok(N.attack == "kill", "default attack is kill"); N.attack = "de"   -- the model answers `de <target>`
@@ -192,6 +193,7 @@ respond = function(c)
   if c == "inventory" then
     say("You are carrying:")
     for item in pairs(W.carry) do say(item) end
+    say("To see additional inventory use:")
     return
   end
   local key = c:match("^kill (%S+)$")
@@ -405,6 +407,22 @@ run(5)
 say("You are dead!  You are sent to the Next Dimension.")
 run(2)
 ok(LOG:find("You died") ~= nil and not N.run().active, "dying stops the run")
+
+-- the pager on: the inventory in two pages, the seals on the second
+do
+  local plain, seen = respond, nil
+  respond, seen = dofile("tests/paged_model.lua")(plain, inbox, { inventory = true })
+  N.stop(true); sent = {}
+  reset({ guards = { pell = true, kalo = true, torin = true, naava = true, rek = true } })
+  for _, s in ipairs(N.SEALS) do W.carry[s] = true end
+  N.held = {}
+  N.command("start"); run(3)
+  local all = true
+  for _, s in ipairs(N.SEALS) do all = all and N.held[s] end
+  ok(all and seen.paged == 1 and seen.refused == 0 and sent[1] == "inventory" and sent[2] == "2" and N.run().active,
+    "pager on: the seals on page 2 are seen, nothing refused, the run goes on")
+  N.stop(true); respond = plain
+end
 
 -- ---------------------------------------------------------------- settings
 N.command("attack", "unravel")

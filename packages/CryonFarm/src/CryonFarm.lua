@@ -75,7 +75,6 @@ end
 C.attack = C.attack:gsub("%s+f$", "")  -- an older setting carried the keyword: "fg f" -> "fg"
 C.stepTimeout = C.stepTimeout or 8   -- seconds to wait for each room
 C.fightTimeout = C.fightTimeout or 90
-C.checkTime = C.checkTime or 3       -- seconds to read inventory, materials, weapons and equipment
 C.runs = C.runs or 0                 -- confessions this session
 
 local function info(color, msg) cecho("\n<" .. color .. ">[cryon] " .. msg .. "\n") end
@@ -199,7 +198,7 @@ function C.line(l)
   end
   if l:find("^An Electromagnetic Field is blocking the path") then C.fieldHere = true end
   if l:find("gives you Confession of Cryon Frigidus") then C.got = true end
-  if C.checking then C.checking[#C.checking + 1] = l:lower() end
+  if C.list then C.list.line(l) end
   prev = l
   check(l)
 end
@@ -209,6 +208,7 @@ local function stop(why, color)
   C.active = false
   C.gen = C.gen + 1
   clearWait()
+  if C.list then C.list.stop(); C.list = nil end
   info(color or "red", why .. (C.step <= #C.ROUTE and (" (at step " .. C.step .. ")") or ""))
 end
 
@@ -272,14 +272,33 @@ function C.carrying(lines)
   return have
 end
 
+-- One list after the other, every page of each (tools/shared/CKMudPager.lua): done(all the lines, lower case)
+local FOOT = "^To see additional inventory use:"
+C.LISTS = { { "inventory", { FOOT } }, { "materials", { FOOT } },
+            { "weapons", { FOOT, "^Weapons you are carrying" }, 1 }, { "equipment", { "^You are using:" }, 1 } }
+local function readLists(done)
+  local all, gen = {}, C.gen
+  local function read(i)
+    local list = C.LISTS[i]
+    if not list then return done(all) end
+    C.list = CKMudPager({ cmd = list[1], last = list[2], settle = list[3], tempTimer = tempTimer, killTimer = killTimer,
+      send = function(c) send(c, false) end,
+      done = function(lines)
+        C.list = nil
+        if not C.active or C.gen ~= gen then return end
+        for _, l in ipairs(lines) do all[#all + 1] = l:lower() end
+        read(i + 1)
+      end })
+  end
+  if C.list then C.list.stop() end
+  read(1)
+end
+
 local function runStep(step)
   if step.label then info("cyan", step.label) end
   if step.check then
-    C.checking = {}
-    for _, c in ipairs({ "inventory", "materials", "weapons", "equipment" }) do send(c, false) end
-    return later(C.checkTime, function()
-      local have = C.carrying(C.checking)
-      C.checking = nil
+    return readLists(function(lines)
+      local have = C.carrying(lines)
       C.have = have
       if not have.emblem then
         info("yellow", "No FrostBite Gang Emblem in your inventory. AutoQuest carries it loose to get in: " ..

@@ -1,10 +1,14 @@
 {
   "name": "CryonFarm",
-  "version": "1.5.2",
+  "version": "1.5.3",
   "title": "Confession of Cryon Frigidus farm",
   "description": "Farms the Confession of Cryon Frigidus: from the Blizzards Edge Inn on Iceria to the hidden lab, the four DNA samples (killing the Electromagnetic Fields on the way) and the kidnapped citizen's smack. Buys glacier glass and asks for a new syringe when needed; a justice weapon skips the samples. Type `cryon help` for commands.",
   "author": "Vorrac",
   "scripts": [
+    {
+      "name": "CKMud pager",
+      "file": "../../tools/shared/CKMudPager.lua"
+    },
     {
       "name": "CryonFarm",
       "file": "src/CryonFarm.lua"

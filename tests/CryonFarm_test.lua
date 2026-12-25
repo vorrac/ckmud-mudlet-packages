@@ -28,6 +28,7 @@ local function wait(secs)
   now = target
 end
 
+dofile("tools/shared/CKMudPager.lua")
 dofile("packages/CryonFarm/src/CryonFarm.lua")
 local C = cryon
 local function out(lines, delay) tempTimer(delay or 0.1, function() for _, l in ipairs(lines) do C.line(l) end end) end
@@ -315,6 +316,29 @@ reset(); LOG = ""; W.emblem = false
 C.start(true); run()
 ok(W.confessions == 1 and LOG:find("No FrostBite Gang Emblem", 1, true), "no emblem in the inventory: warns and carries on")
 W.emblem = true
+
+-- The pager on: all four lists in two pages, the glass and the syringe on the second ones
+do
+  local plain, inbox, seen = respond, {}, nil
+  local lines = { inventory = { "You are carrying:", "A Needleless Syringe", "FrostBite Gang Emblem", "To see additional inventory use:" },
+    materials = { "Materials you are carrying:", "a piece of glacier glass [300]", "To see additional inventory use:" },
+    weapons = { "Weapons you are carrying:", "( 9) Battle Hardened Cestus (Tier 7)", "To see additional inventory use:" },
+    equipment = { "You are using:", "[Wielded  Mainhand  ]     Frostbane Whip of Justice (Tier 6) (Legendary)" } }
+  local paged
+  paged, seen = dofile("tests/paged_model.lua")(function(c)
+    if lines[c] then for _, l in ipairs(lines[c]) do inbox[#inbox + 1] = l end else plain(c) end
+  end, inbox, { inventory = true, materials = true, weapons = true, equipment = true })
+  respond = function(c) paged(c); if #inbox > 0 then local l = {}; for i, x in ipairs(inbox) do l[i] = x; end; for i = #inbox, 1, -1 do inbox[i] = nil end; out(l) end end
+  reset(); LOG = ""; C.have = nil
+  C.start(true); run()
+  ok(seen.paged == 4 and seen.refused == 0 and C.have.syringe and C.have.emblem and C.have.glass and C.have.justice and W.confessions == 1,
+    "pager on: all four lists read to the end, nothing refused, the run finishes")
+  -- stopped in the middle of the lists: nothing more is sent
+  reset(); respond = function() end
+  C.start(true); C.stop(); sent = {}; wait(30)
+  ok(#sent == 0 and not C.list, "stopped while reading: silence")
+  respond = plain
+end
 
 -- a Kaio-shin opens a portal to the innkeeper instead (tools/shared/CKMudTravel.lua)
 dofile("tools/shared/CKMudTravel.lua"); CKMudTravel.race = "Kaio-shin"

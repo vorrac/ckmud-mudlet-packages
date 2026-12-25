@@ -24,6 +24,7 @@ local function ok(c, what) assert(c, what); print("OK  " .. what) end
 local function has(c) for _, s in ipairs(sent) do if s == c then return true end end end
 local function count(c) local n = 0; for _, s in ipairs(sent) do if s == c then n = n + 1 end end; return n end
 
+dofile("tools/shared/CKMudPager.lua")
 dofile("packages/ChristmasQuest/src/ChristmasQuest.lua")
 local S = xmas.set
 ok(S.attack == "kill" and S.moon == "finalk moon" and S.gift and S.santa and S.deer, "defaults: kill, finalk moon, everything on")
@@ -679,6 +680,26 @@ xmas.start("grinch"); run(400)
 respond = base
 ok(not LOG:find("Timed out waiting for grinch", 1, true) and xmas._run().active and xmas._run().fight, "reinstalled mid-run: the old timer is gone, the new fight goes on")
 xmas.stop(true)
+
+-- the pager on: the ticket on the inventory's second page
+do
+  local plain, seen = respond, nil
+  respond, seen = dofile("tests/paged_model.lua")(plain, inbox, { inventory = true })
+  fresh(); sent, LOG = {}, ""
+  xmas.set.giftAt = getEpoch() - 3600
+  xmas.start(); run(60)
+  ok(seen.paged == 1 and seen.refused == 0 and has("give polar conductor"), "pager on: the ticket on page 2 is found, on to the Conductor")
+  xmas.stop(true)
+  -- a rival in the middle of the list: fought first, then the inventory is read again
+  fresh(); sent, LOG = {}, ""
+  xmas.set.giftAt = getEpoch() - 3600
+  respond = function(c) if c == "inventory" and W.first == nil then W.first = true; say("Rivalo flies out of nowhere and attacks you!"); return end; plain(c) end
+  xmas.start(); run(20)
+  ok(count("inventory") == 1 and count("") == 0 and has("kill rivalo"), "a rival during the list: the list is dropped")
+  say("Rivalo is dead!  R.I.P."); run(60)
+  ok(count("inventory") == 2 and has("give polar conductor"), "  and read again once the rival is dead")
+  xmas.stop(true); respond = plain
+end
 
 -- Gumshoe waits while a run is going (CKMudBusy)
 local holds = {}

@@ -33,6 +33,7 @@ end
 local function ok(c, what) assert(c, what); print("OK  " .. what) end
 local function sentHas(s) for _, c in ipairs(sent) do if c == s then return true end end end
 local function count(s) local n = 0 for _, c in ipairs(sent) do if c == s then n = n + 1 end end return n end
+dofile("tools/shared/CKMudPager.lua")
 dofile("packages/GomahQuest/src/GomahQuest.lua")
 local G = gomah
 local MAP = G.MAP
@@ -227,6 +228,7 @@ respond = function(c)
   if c == "inventory" then
     say("You are carrying in your Inventory:")
     for k in pairs(W.carry) do say(k) end
+    say("To see additional inventory use:")
     return
   end
   -- suppress: the first try fails now and then, like the game
@@ -500,6 +502,19 @@ G.command("attack", "unravel")
 ok(G.attack == "unravel", "gom attack sets the attack")
 G.command("chocolate", "off")
 ok(G.chocolate == false, "gom chocolate off")
+-- the pager on: the inventory in two pages
+do
+  local plain, seen = respond, nil
+  respond, seen = dofile("tests/paged_model.lua")(plain, inbox, { inventory = true })
+  G.stop(true); reset(); sent = {}
+  W.carry["Neva's spectacles"], W.carry["Arinsu's lab keycard"] = true, true
+  G.held = {}
+  G.command("start"); run(3)
+  ok(G.held["Neva's spectacles"] and G.held["Arinsu's lab keycard"] and seen.paged >= 1 and seen.refused == 0 and G.run().active,
+    "pager on: what's on page 2 is seen, nothing refused, the run goes on")
+  G.stop(true); respond = plain
+end
+
 -- ---------------------------------------------------------------- colours on the CKMud clients
 local E = "\27["
 ok(G.toAnsi("<grey>hi\n") == E .. "38;2;190;190;190mhi" .. E .. "0m\n", "<grey> becomes ANSI grey, reset before the newline")

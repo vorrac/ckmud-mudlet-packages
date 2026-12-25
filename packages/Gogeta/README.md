@@ -6,6 +6,8 @@ Command: `gog`
 
 `gog start` first runs `inventory` and `materials` and counts your **Essences from a Dying Star** and **Celestial Diamond Gemstones**. Each round uses one of each, so it runs as many rounds as the smaller count allows (or fewer, with `gog start <n>`). With fewer Essences than Diamonds it first buys the difference from the event shop (as `gog buy` does) and counts again; `gog autobuy off` turns that off. With no Diamonds it doesn't start. Each finished round shows what's left, and it stops by itself when you run out. `gog check` only counts.
 
+**Pager on?** Leave it on. If `inventory`, `materials`, `status` or `eshop` stops at *[ Return to continue … page number (1/3) ]*, it turns the pages by itself until the whole list is read, then carries on.
+
 ## Each round
 
 1. `pursue kami`, then `say yes`. Kami takes one Essence and one Diamond and opens the portal.

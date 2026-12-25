@@ -372,6 +372,7 @@ local function clearAll()
   for _, t in pairs(run.timers or {}) do killTimer(t) end
   run.timers = {}
   run.onRoom, run.looking = nil, nil
+  if run.list then run.list.stop(); run.list = nil end
 end
 local function after(key, secs, fn)
   run.timers = run.timers or {}
@@ -548,18 +549,16 @@ N.travel = travel
 
 -- What you carry: the five seals, the relic, the tablet, the crest
 local function inventory(done)
-  run.looking = {}
-  send("inventory")
-  after("inv", 2, function()
-    local lines = run.looking or {}
-    run.looking = nil
+  -- every page of it (tools/shared/CKMudPager.lua)
+  run.list = CKMudPager({ cmd = "inventory", tempTimer = tempTimer, killTimer = killTimer, done = function(lines)
+    run.list = nil
     N.held = {}
     for _, l in ipairs(lines) do
       for _, s in ipairs(N.SEALS) do if has(l, s) then N.held[s] = true end end
       for _, s in ipairs({ RELIC, "Ritual Tablet", "Fallen Namekian Crest" }) do if has(l, s) then N.held[s] = true end end
     end
     done()
-  end)
+  end })
 end
 
 -- ---------------------------------------------------------------- the guardians
@@ -1100,6 +1099,7 @@ N.begin = begin
 function N.line(l)
   if not run.active then return end
   if run.looking then run.looking[#run.looking + 1] = l end
+  if run.list then run.list.line(l) end
   if l == DEAD_ME then return fail("You died") end
   local get = l:match("^You get (Seal of [%a ]+)%.$")
   if get then N.held[get] = true end

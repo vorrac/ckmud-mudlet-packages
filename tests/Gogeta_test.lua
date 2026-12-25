@@ -56,6 +56,8 @@ local TRIG = {
   { "^%((%s*%d+)%) a Celestial Diamond Gemstone", function(m) gog.countItem("diamond", m) end },
   { "^a Celestial Diamond Gemstone", function() gog.countItem("diamond", "") end },
   { "^To see additional inventory use:", function() gog.countEnd() end },
+  { "%[ Return to continue, .*page number %((%d+)/(%d+)%) %]", function(a, b) gog.pagePrompt(a, b) end },
+  { "Valid commands while paging are", function() gog.pageRefused() end, plain = true },
   { "^%(%s*(%d+)%)%s+(%d+)%s+Essence from a Dying Star%s*$", function(a, b) gog.shopItem(a, b) end },
   { "You currently have ([%d,]+) event points%.", function(m) gog.shopPoints(m) end },
   { "^You spend %d+ epoints for Essence from a Dying Star%.$", function() gog.spent() end },
@@ -79,21 +81,23 @@ local GOGETA = "You concentrate and sense SSJ Gogeta's ki."
 local FUSE = "When the light fades, standing before you is SSJ Gogeta!"
 local function mats(e, d)
   feed("You are carrying in your Inventory:\n( 2) a return capsule to the Briefs mansion (Tier 6)\n" ..
-       (e and ("(" .. e .. ") Essence from a Dying Star\n") or "") .. "To see additional inventory use:\n" ..
-       "Materials you are carrying:\n( 2) some silicone polymer [300]\n" ..
+       (e and ("(" .. e .. ") Essence from a Dying Star\n") or "") .. "To see additional inventory use:")
+  wait(gog.SETTLE)
+  feed("Materials you are carrying:\n( 2) some silicone polymer [300]\n" ..
        (d and ("(" .. d .. ") a Celestial Diamond Gemstone (Tier 6)\n") or "") .. "To see additional inventory use:")
+  wait(gog.SETTLE)
 end
 
 assert(gog.attack == "de")   -- (set above; the default is kill)
 -- gog check: counts both
-gog.command("check"); expect("inventory | materials")
-mats(19, "3"); ok(gog.mats.essence == 19 and gog.mats.diamond == 3 and LOG:find("3 rounds"), "materials counted: 3 rounds")
+gog.command("check"); expect("inventory")
+mats(19, "3"); expect("materials"); ok(gog.mats.essence == 19 and gog.mats.diamond == 3 and LOG:find("3 rounds"), "materials counted: 3 rounds")
 -- nothing to give: not started
-gog.command("start"); sent = {}; mats(19, nil)
+gog.command("start"); sent = {}; mats(19, nil); sent = {}
 ok(not gog.active and LOG:find("not started"), "no Diamonds: not started")
 
-gog.command("start"); expect("inventory | materials")
-mats(19, 3); expect("pursue kami")
+gog.command("start"); expect("inventory")
+mats(19, 3); expect("materials | pursue kami")
 ok(gog.limit == 3, "runs as many rounds as the Diamonds allow")
 -- Round 1: Goku dies first, then Vegeta (whose death line comes after the fusion); Gogeta walks off
 feed(KAMI); expect("say yes")
@@ -184,10 +188,10 @@ o------------------------------------------------------------o
 sent = {}
 local BOUGHT = "You spend 500 epoints for Essence from a Dying Star."
 gog.command("buy", "3"); expect("eshop")
-feed(SHOP); wait(1); expect("eshop buy 19 | eshop buy 19 | eshop buy 19")
+feed(SHOP); wait(1.5); expect("eshop buy 19 | eshop buy 19 | eshop buy 19")
 feed(BOUGHT .. "\n" .. BOUGHT .. "\n" .. BOUGHT); wait(5)
 ok(LOG:find("Bought 3 Essences"), "every purchase confirmed")
-gog.command("buy", "2"); feed(SHOP); wait(1); sent = {}
+gog.command("buy", "2"); feed(SHOP); wait(1.5); sent = {}
 feed(BOUGHT); wait(5)
 ok(LOG:find("Only 1 of 2 Essences were bought"), "a purchase without its reply is reported")
 gog.command("buy", "10"); sent = {}
@@ -196,23 +200,23 @@ ok(LOG:find("all you can afford"), "capped by the event points")
 gog.command("buy", "1"); sent = {}
 feed((SHOP:gsub("%(19%)%s+500%s+Essence from a Dying Star\n", ""))); wait(1); expect("")
 ok(LOG:find("No Essence from a Dying Star"), "no Essence in the shop: buys nothing")
-feed(SHOP); wait(1); expect("")   -- a later eshop by hand buys nothing
+feed(SHOP); wait(1.5); expect("")   -- a later eshop by hand buys nothing
 
 -- gog start with fewer Essences than Diamonds: buys the difference first, then starts
-gog.command("start"); expect("inventory | materials")
-mats(nil, 100); expect("eshop")
+gog.command("start"); expect("inventory")
+mats(nil, 100); expect("materials | eshop")
 ok(LOG:find("Buying 100 Essences to match the Diamonds"), "no Essences: buys as many as the Diamonds")
 feed(SHOP); wait(31); sent = {}
 for _ = 1, 100 do feed(BOUGHT) end
-wait(5); expect("inventory | materials")
-mats(100, 100); expect("pursue kami")
+wait(5); expect("inventory")
+mats(100, 100); expect("materials | pursue kami")
 ok(gog.active and gog.limit == 100, "then starts for the 100 rounds")
 gog.command("stop"); sent = {}
-gog.command("start", "5"); expect("inventory | materials")
-mats(2, 100); expect("eshop")
+gog.command("start", "5"); expect("inventory")
+mats(2, 100); expect("materials | eshop")
 ok(LOG:find("Buying 3 Essences"), "gog start 5 with 2 Essences buys 3")
-feed(SHOP); wait(1); sent = {}; feed(BOUGHT .. "\n" .. BOUGHT .. "\n" .. BOUGHT); wait(5); expect("inventory | materials")
-mats(5, 100); expect("pursue kami")
+feed(SHOP); wait(1.5); sent = {}; feed(BOUGHT .. "\n" .. BOUGHT .. "\n" .. BOUGHT); wait(5); expect("inventory")
+mats(5, 100); expect("materials | pursue kami")
 gog.command("stop"); sent = {}
 gog.command("autobuy", "off")
 gog.command("start"); mats(nil, 100); expect("inventory | materials")
@@ -276,13 +280,13 @@ local function status(boost, temp)
 end
 ok(gog.duration("2h 04m") == 7440 and gog.duration("4 minutes") == 240 and gog.duration("1 hour") == 3600, "durations")
 gog.command("start"); mats(5, 5); expect("inventory | materials | status")
-feed(status(nil, "2h 04m")); expect("")
+feed(status(nil, "2h 04m")); wait(gog.SETTLE); expect("")
 ok(not gog.active and LOG:find("the Zenni Boost is off"), "no Zenni Boost: not started")
 gog.command("start"); mats(5, 5); expect("inventory | materials | status")
-feed(status("4 minutes", nil)); expect("")
+feed(status("4 minutes", nil)); wait(gog.SETTLE); expect("")
 ok(not gog.active and LOG:find("Temp: Zenni is off"), "no Temp: Zenni: not started")
 gog.command("start"); mats(5, 5); expect("inventory | materials | status")
-feed(status("4 minutes", "2h 04m")); expect("pursue kami")
+feed(status("4 minutes", "2h 04m")); wait(gog.SETTLE); expect("pursue kami")
 ok(gog.active and LOG:find("Zenni Boost 4m, Temp: Zenni 2h 4m"), "both on: started")
 local function round()
   feed(KAMI); feed(PAID); feed(LANDED); feed(TRACKED); feed("SSJ4 Goku is dead!  R.I.P.")
@@ -292,13 +296,68 @@ end
 round(); wait(2); expect("pursue kami")          -- still on
 gog.buffEnd.boost = now                         -- (time passes: the 4 minutes are up)
 round(); expect("status")                        -- the boost looks over: check
-feed(status("30 minutes", "1h 58m")); wait(2); expect("pursue kami")   -- renewed: carry on
+feed(status("30 minutes", "1h 58m")); wait(gog.SETTLE); wait(2); expect("pursue kami")   -- renewed: carry on
 ok(gog.active, "a renewed boost keeps the farm going")
 feed("Your zenni boost will expire in 1 minutes!")
 ok(gog.buffEnd.boost == now + 60, "the expiry warning updates the boost's end")
 gog.buffEnd.boost = now
 round(); expect("status")
-feed(status(nil, "1h 50m")); wait(2); expect("")
+feed(status(nil, "1h 50m")); wait(gog.SETTLE); wait(2); expect("")
 ok(not gog.active and LOG:find("the Zenni Boost ran out"), "stops when the boost runs out")
 gog.needBuffs = false
+
+-- The pager (Vorricer's log, 20 December): the game stops after each page and refuses other commands
+local function page(a, b) return "\n[ Return to continue, (q)uit, (r)efresh, (b)ack, or page number (" .. a .. "/" .. b .. ") ]" end
+local END = "To see additional inventory use:"
+local REFUSED = "Valid commands while paging are RETURN, Q, R, B, or a numeric value."
+gog.mats, LOG = nil, ""
+gog.command("start"); expect("inventory")
+feed(page(0, 3)); expect("")                              -- page 1 comes by itself
+feed("You are carrying in your Inventory:\n( 6) a 10x Gauntlet Ticket" .. page(1, 3)); expect("2")
+feed("[OOC: Tester] hi" .. page(1, 3)); expect("")        -- the prompt again after chat: answered already
+feed("(24) Essence from a Dying Star" .. page(2, 3)); expect("3")
+wait(1); feed("Zeno Button (Tier 6)\n" .. END); expect("")
+wait(gog.SETTLE); expect("materials")
+-- the last line on page 1 of 2: the second page still has to be turned before the next command
+feed("Materials you are carrying:\n( 8) a Celestial Diamond Gemstone (Tier 6)\n" .. END .. "\n'Inventory', 'Armor'," .. page(1, 2)); expect("2")
+feed("'Food', 'Healing' and 'Keys'"); expect("")
+wait(gog.SETTLE); expect("pursue kami")
+ok(gog.mats.essence == 24 and gog.mats.diamond == 8 and gog.limit == 8, "paged inventory and materials: all counted, then starts")
+gog.command("stop"); sent = {}
+feed(page(1, 3)); wait(10); expect("")                    -- your own paged list is left alone
+
+-- another list was open: its pager took our command
+gog.command("check"); expect("inventory")
+feed(REFUSED .. "\n" .. page(1, 2)); expect("q | inventory")
+feed("( 2) Essence from a Dying Star" .. page(1, 2)); expect("2")
+feed(END); wait(gog.SETTLE); expect("materials")
+feed("a Celestial Diamond Gemstone (Tier 6)\n" .. END); wait(gog.SETTLE)
+ok(gog.mats.essence == 2 and gog.mats.diamond == 1, "closes a list left open and asks again")
+
+-- a client that holds the prompt back until the next line: a Return turns the page
+gog.command("check"); expect("inventory")
+feed("( 3) a dragon radar"); wait(gog.PAGE_WAIT); assert(#sent == 1); expect("")
+feed(page(1, 3)); expect("")                              -- the late prompt: that page is turned already
+feed("( 7) Essence from a Dying Star"); wait(gog.PAGE_WAIT); assert(#sent == 1); expect("")
+feed(page(2, 3) .. "\n" .. END); wait(gog.SETTLE); expect("materials")
+feed("( 4) a Celestial Diamond Gemstone (Tier 6)\n" .. END); wait(gog.SETTLE)
+ok(gog.mats.essence == 7 and gog.mats.diamond == 4, "unseen page prompts: still counts everything")
+
+-- status and eshop paged too
+gog.needBuffs = true
+gog.command("buffs"); expect("status")
+feed(" Status:" .. page(1, 2)); expect("2")
+feed(status("9 minutes", "1h 00m")); wait(gog.SETTLE)
+ok(LOG:find("Zenni Boost [89]m, Temp: Zenni"), "paged status read")
+gog.needBuffs = false
+gog.command("buy", "1"); expect("eshop")
+feed(" Event Shop:" .. page(1, 2)); expect("2")
+feed(SHOP); wait(1); expect("eshop buy 19")
+feed(BOUGHT); wait(5); sent = {}
+
+-- no answer at all: gives up, starts nothing
+LOG = ""
+gog.command("start"); wait(30)
+ok(not gog.active and not gog.list and LOG:find("Couldn't read inventory"), "no list: gives up")
+sent = {}; feed(END); wait(5); expect("")
 print("gog: ALL PASSED")
