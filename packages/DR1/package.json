@@ -1,0 +1,48 @@
+{
+  "name": "DR1",
+  "version": "1.0.1",
+  "title": "First Demon Realm quests: Cinderfall, Nera's investigation, Tamagami Number One, side and city jobs",
+  "description": "Does the quests of the First Demon Realm. `dr1 start`: Registrar Nera's investigation in Cinderfall (the missing convoy, the water, the road, the relief launch, the rescue at the Crown Works, Forgemaster Draz, Anise), then Odo's portal pin. Reads the docket and the fieldbooks, so it carries on from any step, and stops to ask at the two permanent choices. `dr1 tamagami`: the guardian's trial and Tamagami Number One, for the One-Star Dragon Ball. `dr1 side`: the fourteen side jobs; `dr1 city`: the city's paid jobs; `dr1 boss <name>`: a boss again. Answers the bosses' announced blows. Type `dr1 help`.",
+  "author": "Vorrac",
+  "scripts": [
+    {
+      "name": "DR1",
+      "file": "src/DR1.lua"
+    }
+  ],
+  "aliases": [
+    {
+      "name": "dr1",
+      "regex": "^dr1(?:\\s+(\\w+)(?:\\s+(.+))?)?$",
+      "script": "if matches[2] == \"update\" then return CKMudUpdate(\"DR1\") end\nlocal function arg(s) if s and s ~= \"\" then return s end end\ndr1.command(arg(matches[2]), arg(matches[3]))"
+    }
+  ],
+  "triggers": [
+    {
+      "name": "DR1",
+      "folder": true,
+      "children": [
+        {
+          "name": "dr1 Every line",
+          "patterns": [
+            {
+              "type": "regex",
+              "pattern": "^.*$"
+            }
+          ],
+          "script": "dr1.line(type(matches) == \"table\" and matches[1] or line)"
+        }
+      ]
+    }
+  ],
+  "plugin": {
+    "id": "dr1-quests",
+    "name": "First Demon Realm quests",
+    "help": "dr1 help",
+    "stop": "dr1 stop",
+    "control": [
+      "movement",
+      "combat"
+    ]
+  }
+}

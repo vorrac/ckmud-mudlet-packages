@@ -1,0 +1,52 @@
+{
+  "name": "DR2",
+  "version": "1.1.0",
+  "title": "Second Demon Realm quests: the seed bell, The Empty Cradle and Camp Blackgut",
+  "description": "Does the quests of the Second Demon Realm. `dr2 bell`: the young Kaioshin woman's seed bell, which opens Sir Warp's wormhole. `dr2 start`: the temple keeper's quest, The Empty Cradle (the vault, Nalen, the Kraken's bell, the Grove's cutting, the fort ledger, the boathouse, the old reader and Gaharu). Reads the temple token and the keeper, so it carries on from any step. `dr2 camp`: Camp Blackgut, the five captains' favours up to Gubb's discharge; `dr2 stu`: Majin Stu and the last report. `dr2 fisher` does the old fisher's side quest. Type `dr2 help`.",
+  "author": "Vorrac",
+  "scripts": [
+    {
+      "name": "CKMud pager",
+      "file": "../../tools/shared/CKMudPager.lua"
+    },
+    {
+      "name": "DR2",
+      "file": "src/DR2.lua"
+    }
+  ],
+  "aliases": [
+    {
+      "name": "dr2",
+      "regex": "^dr2(?:\\s+(\\w+)(?:\\s+(.+))?)?$",
+      "script": "if matches[2] == \"update\" then return CKMudUpdate(\"DR2\") end\nlocal function arg(s) if s and s ~= \"\" then return s end end\ndr2.command(arg(matches[2]), arg(matches[3]))"
+    }
+  ],
+  "triggers": [
+    {
+      "name": "DR2",
+      "folder": true,
+      "children": [
+        {
+          "name": "dr2 Every line",
+          "patterns": [
+            {
+              "type": "regex",
+              "pattern": "^.*$"
+            }
+          ],
+          "script": "dr2.line(type(matches) == \"table\" and matches[1] or line)"
+        }
+      ]
+    }
+  ],
+  "plugin": {
+    "id": "dr2-quests",
+    "name": "Second Demon Realm quests",
+    "help": "dr2 help",
+    "stop": "dr2 stop",
+    "control": [
+      "movement",
+      "combat"
+    ]
+  }
+}

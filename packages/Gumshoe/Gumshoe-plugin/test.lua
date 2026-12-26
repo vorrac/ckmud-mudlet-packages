@@ -122,7 +122,7 @@ check('loads without os/require/io.open', ok, err)
 if not ok then realExit(1) end
 local reg = effects[1]
 check('registers gumshoe', reg and reg[1] == 'register' and reg[2].id == 'gumshoe')
-check('help lists the 15 gum commands, gum set repeat among the settings', reg and #reg[2].help.commands == 15 and reg[2].help.commands[11].command:find('gum set repeat') ~= nil and reg[2].help.commands[1].command == 'gum')
+check('help lists the 16 gum commands, gum set repeat among the settings', reg and #reg[2].help.commands == 16 and reg[2].help.commands[12].command:find('gum set repeat') ~= nil and reg[2].help.commands[1].command == 'gum')
 check('repeat setting on the dashboard, off by default', reg and reg[2].settings[3].key == 'repeat' and reg[2].settings[3].default == false)
 check('trigger and alias recreated', next(triggers) ~= nil and next(aliases) ~= nil)
 

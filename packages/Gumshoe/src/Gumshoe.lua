@@ -890,6 +890,10 @@ function G.line(l)
   -- a shop's list: which number the Prestige Point is, and how many are left today
   local pn = l:match("^%s*(%d+)%[prestige")
   if pn then G.shopItem = pn end
+  local num, tag, price = l:match("^%s*(%d+)%[(%a+)%s*%]%[%s*(%d+)%]")
+  if num and G.shopList then G.shopList[tag] = { item = num, price = tonumber(price) } end
+  local paid = l:match("^You trade ([%d,]+) vouchers for ")
+  if paid then G.shopPrice = tonumber((paid:gsub(",", ""))) end
   local left = l:match("^You may buy (%d+) of %d+ Prestige Points? here today")
   if left then G.shopLeft = tonumber(left); G.emit("shoplist") end
 
@@ -1716,35 +1720,68 @@ end
 function DO.visit(_, cb) cb() end
 
 -- The daily Prestige Points: list the shop (its number for them, and how many are left today),
--- then buy that many. Done for the server day once none are left (or the shop has none); short of
--- Favours/vouchers or no answer: try again next case, since every solved case pays more in.
+-- then buy that many; at the cabinet, the extras after them. Done for the server day once there is
+-- nothing left to buy; short of Favours/vouchers or no answer: try again next case, since every
+-- solved case pays more in.
 function DO.shop(key, cb)
   local sh
   for _, x in ipairs(G.SHOPS) do if x.key == key then sh = x end end
-  G.shopItem, G.shopLeft = nil, nil
+  G.shopItem, G.shopLeft, G.shopList = nil, nil, {}
   cmd("list", { { "@shoplist", "ok" } }, G.stepTimeout, function(lk)
     local item, left, bought = G.shopItem, G.shopLeft or 0, 0
+    local list, got = G.shopList, {}
+    G.shopList = nil
     local function finish(retry, why)
-      if retry then G.shopTried[key] = G.case else G.shopDone[key] = G.shopDay(); G.saveShop() end
-      local got = bought > 0 and ("Bought %d Prestige Point%s at %s"):format(bought, bought == 1 and "" or "s", sh.name)
+      if bought > 0 then table.insert(got, 1, ("%d Prestige Point%s"):format(bought, bought == 1 and "" or "s")) end
+      if retry then G.shopTried[key] = G.case else G.shopDone[key] = G.shopDay() end
+      G.saveShop()
+      local said = #got > 0 and ("Bought %s at %s"):format(table.concat(got, ", "), sh.name)
       if retry then
-        info("yellow", (got and got .. "; " or ("No Prestige Points at " .. sh.name .. " yet: ")) .. why .. ", trying again next case")
-      elseif got then info("green", got)
+        info("yellow", (said and said .. "; " or ("Nothing bought at " .. sh.name .. " yet: ")) .. why .. ", trying again next case")
+      elseif said then info("green", said)
       elseif why then info("yellow", "No Prestige Points at " .. sh.name .. " today: " .. why) end
       cb()
     end
     if lk ~= "ok" then return finish(true, "no list") end
-    if not item then return finish(false, "not on its list") end
-    if left == 0 then return finish(false) end
+    local why = not item and "not on its list" or nil
+
+    local extras = G.extras and sh.extras or {}
+    local function extra(i)
+      local x = extras[i]
+      if not x then return finish(false, why) end
+      local on, n = list[x.tag], 0
+      local function done()
+        if n > 0 then got[#got + 1] = ("%d %s%s"):format(n, x.name, n == 1 and "" or "s") end
+      end
+      if not on or not G.extraWanted(x, on.price) then return extra(i + 1) end
+      local function buy()
+        G.shopPrice = nil
+        cmd("buy " .. on.item, { { "^You trade .* for a " .. x.line, "ok" }, { "^You have bought your", "limit" },
+          { "'Not enough", "poor" } }, G.stepTimeout, function(k)
+          if k == "ok" then
+            n = n + 1
+            local paid = G.shopPrice or x.last
+            G.shopPaid[x.tag] = { day = G.shopDay(), price = paid }
+            if paid < x.last and n < x.max then return buy() end
+          end
+          done()
+          if k == "ok" or k == "limit" then return extra(i + 1) end
+          finish(true, k == "poor" and "not enough to pay" or "no answer")
+        end)
+      end
+      buy()
+    end
+
     local function buy()
-      if bought >= left then return finish(false) end
+      if bought >= left then return extra(1) end
       cmd("buy " .. item, { { "^You trade .* for a Prestige Point", "ok" }, { "^You have bought your", "limit" },
         { "'Not enough", "poor" } }, G.stepTimeout, function(k)
         if k == "ok" then bought = bought + 1; return buy() end
-        if k == "limit" then return finish(false) end
+        if k == "limit" then return extra(1) end
         finish(true, k == "poor" and "not enough to pay" or "no answer")
       end)
     end
+    if not item then return extra(1) end
     buy()
   end)
 end
@@ -1935,8 +1972,23 @@ end
 -- server day (server midnight is EST: G.SERVER_UTC_OFFSET); gum pause holds the accusation.
 G.SHOPS = {
   { key = "stall", room = "Sun Porch", name = "the Sun Porch stall" },
-  { key = "cabinet", room = "Kitchen", name = "the Kitchen cabinet" },
+  -- extras: bought until the price paid reaches `last`. Coupons cost 5, 10, 20, then 40 vouchers (four a day);
+  -- an enhancer 25 for the first of the day and 50 for every one after it (one a day). Reset at server midnight.
+  { key = "cabinet", room = "Kitchen", name = "the Kitchen cabinet", extras = {
+    { tag = "hbtc", line = "Hyperbolic Coupon", name = "Hyperbolic Coupon", first = 5, last = 40, max = 4 },
+    { tag = "enhance", line = "Capsule Corp enhancement capsule", name = "enhancement capsule", first = 25, last = 25, max = 1 },
+  } },
 }
+G.shopPaid = G.shopPaid or {}   -- extra -> { day, price }: the last price we paid for it
+-- Whether to buy an extra at the price the list shows. At the last price the list looks the same before and
+-- after that purchase, so then only go on if our own last one was cheaper; otherwise it was bought by hand.
+function G.extraWanted(x, price)
+  if price > x.last then return false end
+  if price < x.last then return true end
+  local p = G.shopPaid[x.tag]
+  if p and p.day == G.shopDay() then return p.price < x.last end
+  return x.first == x.last
+end
 G.SERVER_UTC_OFFSET = G.SERVER_UTC_OFFSET or -5
 function G.shopDay() return os.date("!%Y-%m-%d", G.clock() + G.SERVER_UTC_OFFSET * 3600) end
 G.shopDone = G.shopDone or {}
@@ -1944,13 +1996,17 @@ G.shopTried = G.shopTried or {}   -- shop -> the case it last came up short in (
 local function shopFile() return getMudletHomeDir and (getMudletHomeDir() .. "/gumshoe_shop.lua") end
 function G.saveShop()
   local f = shopFile()
-  if f and table.save then pcall(table.save, f, { shop = G.shop, pause = G.pause, level = G.difficulty, done = G.shopDone }) end
+  if f and table.save then pcall(table.save, f, { shop = G.shop, pause = G.pause, level = G.difficulty, done = G.shopDone,
+    extras = G.extras, paid = G.shopPaid }) end
 end
 do
   local f, saved = shopFile(), {}
   if f and table.load and io.open(f) then pcall(table.load, f, saved) end
   if G.shop == nil then G.shop = saved.shop end
   if G.pause == nil then G.pause = saved.pause end
+  if G.extras == nil then G.extras = saved.extras end
+  if G.extras == nil then G.extras = false end
+  for k, v in pairs(saved.paid or {}) do G.shopPaid[k] = G.shopPaid[k] or v end
   if ({ easy = true, normal = true, hard = true })[saved.level or ""] then G.difficulty = saved.level end
   for k, v in pairs(saved.done or {}) do G.shopDone[k] = G.shopDone[k] or v end
 end
@@ -1966,6 +2022,7 @@ G.HELP = {
   { "gum set",          "Show every setting", "set" },
   { "gum set auto on|off", "After gum: run the case and accuse when sure (on by default)", "set" },
   { "gum set shop on|off", "Buy the daily Prestige Points during a case, until all are bought", "set" },
+  { "gum set extras on|off", "With shop on: also 4 Hyperbolic Coupons and 1 enhancer a day (100 vouchers; off by default)", "set" },
   { "gum set pause once|always|off", "Solved: don't accuse by itself, so you can shop; then gum accuse", "set" },
   { "gum set level easy|normal|hard", "Which case gum asks Jaco for (hard by default)", "set" },
   { "gum go <room>",    "Walk to a room in the house, e.g. gum go kitchen", "more" },
@@ -1978,6 +2035,7 @@ G.HELP = {
 G.SETTINGS = {
   { "auto",  "on|off", function() return G.auto and "on" or "off" end, "after gum: run the case and accuse when sure" },
   { "shop",  "on|off", function() return G.shop and "on" or "off" end, "daily Prestige Points during a case" },
+  { "extras", "on|off", function() return G.extras and "on" or "off" end, "with shop on: also 4 Hyperbolic Coupons and 1 enhancer a day" },
   { "pause", "once|always|off", function() return G.pause and "always" or G.pauseOnce and "once" or "off" end, "don't accuse by itself when solved" },
   { "level", "easy|normal|hard", function() return G.difficulty end, "the case gum asks Jaco for" },
 }
@@ -2290,6 +2348,12 @@ function G.command(c, arg)
     if G.shop then G.shopDone, G.shopTried = {}, {} end   -- turning it on checks both shops again (a list shows what's left)
     G.saveShop()
     info("white", "Daily Prestige Points during a case (Sun Porch stall, Kitchen cabinet): " .. (G.shop and "on" or "off"))
+  elseif c == "extras" then
+    if arg == "on" then G.extras = true elseif arg == "off" then G.extras = false elseif arg == nil then G.extras = not G.extras end
+    if G.extras then G.shopDone.cabinet, G.shopTried.cabinet = nil, nil end   -- look at the cabinet again today
+    G.saveShop()
+    info("white", "Daily extras at the Kitchen cabinet (4 Hyperbolic Coupons, 1 enhancer; 100 vouchers): " .. (G.extras and "on" or "off")
+      .. (G.extras and not G.shop and " (needs gum set shop on)" or ""))
   elseif c == "pause" then
     if arg == "always" then G.pause = true elseif arg == "off" then G.pause, G.pauseOnce = false, false
     else G.pauseOnce = true end

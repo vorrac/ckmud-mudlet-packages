@@ -24,10 +24,11 @@ Solves Jaco's party cases at the Briefs house (`help mansion`). Type `gum` and i
 | `repeat on\|off` | Fully auto: after each case, open the next one by itself when Jaco has it. See [Gumshoe-plugin](Gumshoe-plugin) |
 | `wait jaco\|<commands>` | What repeat does between cases: wait at Jaco, or send these commands from there (`;` between them) |
 | `shop on\|off` | The shops only serve during a case. On: the case's legwork includes the Sun Porch stall and the Kitchen cabinet: `list` there, then `buy <n>` for each Prestige Point still left today (5 a shop, reset at server midnight EST). If the Favours or vouchers run out it buys what it can and tries again next case (each solved case pays more in), until all 5 are bought that day. `gum set shop on` checks both shops again. Off by default |
+| `extras on\|off` | With `shop` on, the Kitchen cabinet visit also buys 4 Hyperbolic Coupons (5, 10, 20 and 40 vouchers) and 1 enhancement capsule (25; the next ones cost 50) each server day, after the Prestige Points: 100 vouchers in all. If you already bought some by hand it goes on from the price on the list; if coupons are already at 40, it leaves them. Off by default |
 | `pause once\|always\|off` | When the case is solved, don't accuse by itself, so you can shop by hand first; then `gum accuse` sends it and confirms. `once` is this case only, `always` every case |
 | `level easy\|normal\|hard` | Which case `gum` asks Jaco for. Hard by default; if Jaco says your rank is too low for Hard ("Hard cases go to Inspectors..."), it asks for a Normal one instead |
 
-Shop, pause and level are kept across restarts in `gumshoe_shop.lua`.
+Shop, extras, pause and level are kept across restarts in `gumshoe_shop.lua`.
 
 **More:**
 

@@ -424,6 +424,75 @@ do
   G.shopDone = { stall = G.shopDay() }; G.command("set", "shop on")
   t = G.todo()
   ok(has("Sun Porch", "shop"), "gum set shop on: checks the shops again today")
+  -- the extras: coupons up to the 40 one, one enhancer
+  local own, prestige = {}, true
+  local COUPON, ENH = { 5, 10, 20, 40 }, { 25, 50 }
+  local function cabinet(purse, c, e, pp)
+    own = { c = c or 0, e = e or 0 }
+    local function price(t, n) return t[math.min(n + 1, #t)] end
+    local function pay(p, what)
+      if purse < p then return gum.line("A stand-in of Trunks tells you, 'Not enough vouchers. Solve more cases.'") end
+      purse = purse - p
+      gum.line("You trade " .. p .. " vouchers for a " .. what .. ". You hold 8,322 vouchers.")
+      return true
+    end
+    respond = function(cmd)
+      tempTimer(0.2, function()
+        if cmd == "list" then
+          gum.line("17[capsule     ][20] a return capsule to the Briefs mansion")
+          if prestige then gum.line("18[prestige    ][ 5] a Prestige Point (prestiged players only)") end
+          gum.line(("19[hbtc        ][%2d] a Hyperbolic Coupon"):format(price(COUPON, own.c)))
+          gum.line(("20[enhance     ][%2d] a Capsule Corp enhancement capsule"):format(price(ENH, own.e)))
+          gum.line("You may buy " .. (pp or 0) .. " of 5 Prestige Points here today. Each shop has its own limit; both reset at server ")
+        elseif cmd == "buy 18" then pay(5, "Prestige Point (prestiged players only)")
+        elseif cmd == "buy 19" then if pay(price(COUPON, own.c), "Hyperbolic Coupon") then own.c = own.c + 1 end
+        elseif cmd == "buy 20" then if pay(price(ENH, own.e), "Capsule Corp enhancement capsule") then own.e = own.e + 1 end end
+      end)
+    end
+  end
+  local function visit()
+    sent, LOG, done = {}, "", nil
+    G.DO.shop("cabinet", function() done = true end); wait(15)
+    return joined()
+  end
+  local ALL = "buy 19 | buy 19 | buy 19 | buy 19 | buy 20"
+  G.shopDone, G.shopTried, G.shopPaid = {}, {}, {}
+  ok(G.extras == false, "the extras are off by default")
+  cabinet(999, 0, 0, 1)
+  ok(visit() == "list | buy 18" and done, "by default only the Prestige Point: " .. joined())
+  G.command("set", "extras on")
+  cabinet(999, 0, 0, 1)
+  ok(visit() == "list | buy 18 | " .. ALL and done and G.shopDone.cabinet == G.shopDay(), "Prestige Point, 4 coupons, 1 enhancer: " .. joined())
+  ok(LOG:find("Bought 1 Prestige Point, 4 Hyperbolic Coupons, 1 enhancement capsule at the Kitchen cabinet", 1, true), "says what it bought")
+  G.shopDone = {}
+  cabinet(999, 4, 1)
+  ok(visit() == "list" and done, "looking again the same day buys nothing more: " .. joined())
+  G.shopDone, G.shopPaid = {}, {}
+  cabinet(999, 2, 1)
+  ok(visit() == "list | buy 19 | buy 19", "two coupons and the enhancer bought by hand: the other two coupons: " .. joined())
+  G.shopDone, G.shopPaid = {}, {}
+  cabinet(999, 4, 0)
+  ok(visit() == "list | buy 20", "coupons already at 40 by hand: only the enhancer: " .. joined())
+  G.shopDone, G.shopPaid = {}, {}
+  cabinet(40, 0, 0)
+  ok(visit() == "list | buy 19 | buy 19 | buy 19 | buy 19" and own.c == 3 and G.shopDone.cabinet == nil and G.shopTried.cabinet == G.case,
+    "short of vouchers after three coupons: again next case: " .. joined())
+  cabinet(999, 3, 0)
+  ok(visit() == "list | buy 19 | buy 20" and own.c == 4, "the next case: the 40 coupon and the enhancer: " .. joined())
+  G.shopDone, G.shopPaid, prestige = {}, {}, false
+  cabinet(999, 0, 0)
+  ok(visit() == "list | " .. ALL, "no Prestige Points on the list: the extras anyway: " .. joined())
+  G.clock = function() return realClock() + 86400 end
+  cabinet(999, 0, 0)
+  ok(visit() == "list | " .. ALL, "the next server day: again: " .. joined())
+  G.clock = realClock
+  G.shopDone, G.shopPaid = {}, {}
+  G.command("set", "extras off")
+  cabinet(999, 0, 0)
+  ok(visit() == "list" and done, "gum set extras off: none: " .. joined())
+  G.command("set", "extras on")
+  ok(G.extras == true and G.shopDone.cabinet == nil, "gum set extras on: the cabinet is checked again today")
+  G.shopPaid = {}
   G.shop, G.shopDone, G.shopTried, respond = nil, {}, {}, nil
 end
 
