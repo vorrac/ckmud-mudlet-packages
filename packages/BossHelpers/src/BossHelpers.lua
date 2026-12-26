@@ -251,7 +251,7 @@ end
 
 -- ---------------------------------------------------------------- auto vitamin
 -- `boss vitamin on`: in a fight, when your powerlevel drops below `vitAt`% it swallows a
--- vitamin. The keywords in `vitItems` are tried in order ("swallow <keyword>"); one you
+-- senzu (always first, unless it's on cooldown), else a vitamin. The keywords in `vitItems` are tried in order ("swallow <keyword>"); one you
 -- don't have ("You don't seem to have a vitamin.") is skipped until the fight ends. It
 -- waits for "You feel healthier after eating ..." (or 3 seconds) before swallowing again.
 -- The powerlevel comes from MSDP (POWERLEVEL / POWERLEVEL_MAX), else from the prompt's
@@ -262,6 +262,12 @@ BT.vitItems = BT.vitItems or { "vitamin" }
 BT.vitWait  = 3                           -- seconds to wait for an answer before trying again
 BT._vitOut  = BT._vitOut or {}            -- keyword -> true: none left this fight
 
+-- Senzu: a cooldown of minutes ("You can not swallow a senzu bean again for 3 minutes.", then
+-- "You can now swallow senzu beans again."). Tracked even with auto vitamin off, so beans
+-- swallowed by hand count too.
+BT.senzuCooldown = 300                    -- seconds to leave it alone if the game never says it's ready
+BT.senzuUntil = BT.senzuUntil or 0
+
 local function msdpTable() local m = rawget(_G, "msdp"); return type(m) == "table" and m or nil end
 
 function BT.vitFighting()
@@ -271,25 +277,31 @@ function BT.vitFighting()
 end
 
 function BT.vitPick()
+  if not BT._vitOut.senzu and getEpoch() >= BT.senzuUntil then return "senzu" end
   for _, kw in ipairs(BT.vitItems) do
-    if not BT._vitOut[kw] then return kw end
+    if kw ~= "senzu" and not BT._vitOut[kw] then return kw end
   end
 end
 
 function BT.vitCheck(pct)
   if pct then BT.vitPct = pct end
   pct = BT.vitPct
-  if not (BT.vitAuto and pct and pct < BT.vitAt) or BT._vitPending or not BT.vitFighting() then return end
+  if not (BT.vitAuto and pct and pct < BT.vitAt) or BT._vitPending or getEpoch() < (BT._vitHold or 0)
+    or not BT.vitFighting() then return end
   local kw = BT.vitPick()
   if not kw then
     if not BT._vitWarned then
       BT._vitWarned = true
-      info("yellow", "Powerlevel " .. pct .. "% and no vitamins left (" .. table.concat(BT.vitItems, ", ") .. ")")
+      info("yellow", "Powerlevel " .. pct .. "%, no senzu ready and no vitamins left (" .. table.concat(BT.vitItems, ", ") .. ")")
     end
     return
   end
   BT._vitPending = kw
-  BT._vitTimer = tempTimer(BT.vitWait, function() BT._vitTimer = nil; BT._vitPending = nil; BT.vitCheck() end)
+  BT._vitTimer = tempTimer(BT.vitWait, function()
+    BT._vitTimer, BT._vitPending = nil, nil
+    if kw == "senzu" then BT.senzuUntil = getEpoch() + 30 end   -- no answer: a vitamin now, a senzu again later
+    BT.vitCheck()
+  end)
   send("swallow " .. kw, false)
 end
 
@@ -298,8 +310,25 @@ local function vitDone()
   BT._vitPending = nil
 end
 
+-- What the game says about senzus, whoever swallowed one (auto vitamin or you)
+local function senzuLine(l)
+  local mine = BT._vitPending == "senzu"
+  if l:find("^You can now swallow senzu beans again") then
+    BT.senzuUntil = 0
+  elseif l:find("^You pluck the bean from .* and swallow it") or l:find("^You swallow .*Senzu Bean") then
+    BT.senzuUntil = getEpoch() + BT.senzuCooldown
+    -- it heals fully, but the next prompt can still show the old %: wait for a fresh one
+    BT._vitHold, BT.vitPct = getEpoch() + 2, nil
+    if mine then vitDone() end
+  elseif l:find("^You can not swallow a senzu bean again") then
+    BT.senzuUntil = getEpoch() + (tonumber(l:match("for (%d+) minute")) or 1) * 60
+    if mine then vitDone(); BT.vitCheck() end   -- straight on to a vitamin
+  end
+end
+
 -- Lines that answer a swallow, and the prompt's powerlevel when there's no MSDP
 function BT.vitLine(l)
+  senzuLine(l)
   if not BT.vitAuto then return end
   if BT._vitPending then
     if l:find("^You feel healthier after eating") then
@@ -358,7 +387,7 @@ function BT.vitCommand(arg)
   end
   if sub ~= "" then BT.save() end
   info("white", "Auto vitamin " .. (BT.vitAuto and "on" or "off") .. ": below " .. BT.vitAt
-    .. "% powerlevel in a fight it swallows " .. table.concat(BT.vitItems, ", then ")
+    .. "% powerlevel in a fight it swallows a senzu if it's ready, else " .. table.concat(BT.vitItems, ", then ")
     .. (rawget(_G, "msdp") and "" or " (no MSDP: reads the prompt's Pl %)"))
 end
 
@@ -1263,9 +1292,9 @@ BT.HELP = {
   { "boss flash on|off",    "Flash Mudlet's taskbar icon at the respawn" },
   { "boss find",            "Walk to the nearest boss (👹) on the world map; none in sight: sweep the map with dash" },
   { "boss find stop",       "Stop walking" },
-  { "boss vitamin on|off",  "In a fight, swallow a vitamin when your powerlevel drops low" },
+  { "boss vitamin on|off",  "In a fight, swallow a senzu (else a vitamin) when your powerlevel drops low" },
   { "boss vitamin at <%>",  "How low, in percent of your max powerlevel (default 40)" },
-  { "boss vitamin use <kw,...>", "What to swallow, best first (default: vitamin); ones you're out of are skipped" },
+  { "boss vitamin use <kw,...>", "What to swallow when no senzu is ready, best first (default: vitamin); ones you're out of are skipped" },
   { "boss spawn <name|#> [runs]", "Summon a space boss (request boss), kill it and everything it brings; runs: that many times" },
   { "boss farm <name> [runs]", "The same again and again: that many runs, or until your tokens run out" },
   { "boss spawn list",      "The space boss list (request boss)" },

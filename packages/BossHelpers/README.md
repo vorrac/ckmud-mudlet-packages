@@ -26,9 +26,9 @@ Counts down to CKMud's boss respawn so you can be there first. With the **MSDP**
 | `boss flash on\|off` | Flash Mudlet's taskbar icon at the respawn |
 | `boss find` | Walk to the nearest boss (👹) on the world map, for bosses `pursue` can't reach. See below |
 | `boss find stop` | Stop walking |
-| `boss vitamin on\|off` | Swallow a vitamin in a fight when your powerlevel drops low. See below |
+| `boss vitamin on\|off` | Swallow a senzu, or a vitamin while that is on cooldown, in a fight when your powerlevel drops low. See below |
 | `boss vitamin at <percent>` | How low (default 40%) |
-| `boss vitamin use <keyword, ...>` | What to swallow, best first (default `vitamin`) |
+| `boss vitamin use <keyword, ...>` | What to swallow when no senzu is ready, best first (default `vitamin`) |
 | `boss spawn <name or #> [runs]` | Summon a space boss and kill it and everything it brings; with a number of runs, that many times (`boss spawn golden cell 5`, `boss spawn 10 5`). See below |
 | `boss farm <name> [runs]` | Again and again: that many runs, or until your tokens run out or you `boss stop` |
 | `boss spawn list` | Show the space boss list (`request boss`) |
@@ -77,7 +77,9 @@ It also stops after 40 moves towards a boss or 150 search dashes, when a step is
 
 ## Auto vitamin
 
-`boss vitamin on` watches your powerlevel during a fight. When it drops below the threshold (`boss vitamin at 40`), it sends `swallow <keyword>` and waits for *You feel healthier after eating ...* before swallowing another, so it never spams. If you're still low after one, it swallows the next.
+`boss vitamin on` watches your powerlevel during a fight. When it drops below the threshold (`boss vitamin at 40`), it sends `swallow senzu` first. If the senzu is on cooldown or you have none, it sends `swallow <keyword>` for a vitamin instead and waits for *You feel healthier after eating ...* before swallowing another, so it never spams. If you're still low after one, it swallows the next.
+
+It knows the senzu's cooldown from the game's own lines (*You can not swallow a senzu bean again for 3 minutes.*, *You can now swallow senzu beans again.*), beans you swallow by hand included, so it doesn't waste a command while it's cooling down. Korin's Sacred Sprout works too.
 
 `boss vitamin use rum, lotus, vitamin` sets the order: the first keyword you still have is used. On *You don't seem to have a rum.* it moves straight to the next one and skips rum until the fight ends (you may have restocked by the next one). With none left it warns once. A keyword that matches something you can't swallow is skipped too.
 
