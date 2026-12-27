@@ -14,6 +14,8 @@ Runs the **Christmas event**, from Roshi Clause's daily present to beating **Gri
 | `xmas set deer on\|off` | The nine mechanoid reindeer (default on) |
 | `xmas set join on\|off` | Board a Polar Express someone else called (default off) |
 | `xmas set loot on\|off` | `get all` after each boss (default on) |
+| `xmas set deaths <n>` | Killed by Grinch Piccolo: heal and go back this many times (default 3, `0` stops) |
+| `xmas set vitamin <keyword, ...>` | What to swallow for that after a senzu, best first (default `vitamin`). A container works too: `cig medicine, vitamin` sends `swallow cig medicine` |
 | `xmas stop` | Stop |
 | `xmas update` | Update ChristmasQuest to the latest release |
 
@@ -60,12 +62,16 @@ repeat waits for it (instant transmission doesn't work in Santa's Village anyway
     found or the fight takes too long, it goes on to Grinch Piccolo.
 12. **Grinch Piccolo:** to Earth, `pursue grinch` (the wilds south of Roshi Island) and fight him.
     He stays there after Robot Santa dies. He's a raid boss (20 trillion PL): bring friends.
+    If he kills you, it waits 10 seconds (for your own triggers to transform and buff), swallows a senzu
+    (unless it's on cooldown) and then vitamins in the Afterlife up to 90% powerlevel, and goes back to him.
+    Out of both, it rests there for up to 10 minutes. After 3 comebacks it stops (`xmas set deaths`).
+    He heals to full when nobody is left fighting him, so alone each comeback is a new fight.
 
 To get to a planet it uses the Zeno Button (`recall`, `press button`, the walk to the vortex,
 `enter vortex`): pursue doesn't pick up a trail from space. You need the Zeno Button.
 
 A rival that jumps you is fought, then the step starts again. A boss that walks off is pursued again.
 
-Unconfirmed: what the game says to `give` without a ticket, a moon that's already broken (it
+Unconfirmed: the comeback after a death as a whole (each step is from the logs), what the game says to `give` without a ticket, a moon that's already broken (it
 carries on after 3 tries with no hit), whether the reindeer are there before Robot Santa's first
 fight, and getting into Santa's house without the key.

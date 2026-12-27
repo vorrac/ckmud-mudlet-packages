@@ -681,6 +681,75 @@ respond = base
 ok(not LOG:find("Timed out waiting for grinch", 1, true) and xmas._run().active and xmas._run().fight, "reinstalled mid-run: the old timer is gone, the new fight goes on")
 xmas.stop(true)
 
+-- killed by Grinch Piccolo: heal in the Afterlife, then back to him
+do
+  local plain, P = respond, nil
+  local function prompt() say("[Pl: 206,132,943,370 " .. P.shown .. "% | Ki: 50% | Fatigue: 50%] [SP] [FLY][1/64214x G]"); P.shown = P.pl end
+  local function heal(n) P.pl = math.min(100, P.pl + n); prompt() end   -- this prompt still shows the old %
+  local function setup(o)
+    fresh(); sent, LOG = {}, ""
+    P = o; P.pl, P.shown, P.kills = 100, 100, 0
+    respond = function(c)
+      if c == "kill grinch" then
+        if P.dead then return say(xmas.WALKED) end
+        if P.kills < P.lives then
+          P.kills = P.kills + 1; P.dead, P.pl, P.shown = true, 3, 3; W.planet = nil
+          say("[Target: Grinch Piccolo] [Rage: 5%]"); say(" Grinch Piccolo killed Vorricer!"); say(xmas.DIED); say("Gateway to the Afterlife")
+          return prompt()
+        end
+        return say("Grinch Piccolo is dead!  R.I.P.")
+      end
+      if c == "recall" then P.dead = false; P.left = P.pl end
+      if c == "look" and P.dead then say("Gateway to the Afterlife"); if not P.noPrompt then if P.regen then P.pl = P.pl + P.regen; P.shown = P.pl end; prompt() end; return end
+      if c == "swallow senzu" then
+        if P.senzu == "wait" then return say("You can not swallow a senzu bean again for 2 minutes.") end
+        if P.senzu then P.senzu = "wait"; say("You pluck the bean from Korin's Sacred Sprout and swallow it."); return heal(50) end
+        return say("You don't seem to have a senzu.")
+      end
+      if c:find("^swallow ") then
+        if c ~= "swallow cig medicine" or (P.cigs or 0) <= 0 then return say("You don't seem to have a vitamin.") end
+        P.cigs = P.cigs - 1
+        say("You get Rum soaked Cigarettes from Medicine Cabinet."); say("You swallow Rum soaked Cigarettes.")
+        say("You feel healthier after eating Rum soaked Cigarettes. [79,474,637,209]"); return heal(20)
+      end
+      plain(c)
+    end
+  end
+  ok(xmas.set.deaths == 3 and xmas.set.vitamin == "vitamin", "a death at Grinch: 3 comebacks by default")
+  xmas.command("set", "vitamin vitamin, cig medicine")
+  setup({ lives = 1, senzu = true, cigs = 9 })
+  xmas.start("grinch"); run(200)
+  ok(count("swallow senzu") >= 1 and count("swallow cig medicine") == 2 and P.left == 93, "  a senzu first, then vitamins up to 90%, not one too many")
+  ok(count("swallow vitamin") == 1, "  a vitamin you don't have is asked for once")
+  ok(count("kill grinch") == 2 and count("enter vortex") == 2 and LOG:find("Christmas done", 1, true), "  then back to Earth and Grinch Piccolo beaten")
+  setup({ lives = 1, senzu = "wait", cigs = 9 })
+  xmas.start("grinch"); run(200)
+  ok(count("swallow senzu") == 1 and count("swallow cig medicine") == 5 and LOG:find("Christmas done", 1, true), "  senzu on cooldown: straight to the vitamins")
+  setup({ lives = 1, regen = 7 })
+  xmas.start("grinch"); run(600)
+  ok(LOG:find("resting until 90%", 1, true) and P.left >= 90 and LOG:find("Christmas done", 1, true), "  nothing to swallow: rests, then goes back")
+  setup({ lives = 1 })
+  xmas.start("grinch"); run(900)
+  ok(LOG:find("Out of vitamins and still at 3%", 1, true) and count("recall") == 1 and not xmas._run().active, "  never recovers: stops in the Afterlife")
+  setup({ lives = 1, cigs = 9, noPrompt = true })
+  xmas.start("grinch"); run(200)
+  ok(count("swallow cig medicine") == 3 and LOG:find("Christmas done", 1, true), "  no % to read: three vitamins and back")
+  setup({ lives = 99, cigs = 99 })
+  xmas.start("grinch"); run(900)
+  ok(P.kills == 4 and LOG:find("Killed at Grinch Piccolo 4 times", 1, true) and not xmas._run().active, "  after 3 comebacks it stops")
+  xmas.command("set", "deaths 0"); setup({ lives = 99, cigs = 99 })
+  xmas.start("grinch"); run(200)
+  ok(P.kills == 1 and count("swallow senzu") == 0 and not xmas._run().active, "  deaths 0: stops at the first")
+  xmas.command("set", "deaths lots"); ok(xmas.set.deaths == 0, "  deaths takes a number")
+  xmas.command("set", "deaths 3"); xmas.command("set", "vitamin vitamin")
+  setup({ lives = 0 }); local before = respond
+  respond = function(c) if c == "pursue grinch" and not P.jumped then P.jumped = true; W.planet = nil; P.dead, P.pl, P.shown = true, 95, 95
+    say("Rivalo flies out of nowhere and attacks you!"); say(xmas.DIED); return end before(c) end
+  xmas.start("grinch"); run(200)
+  ok(LOG:find("Christmas done", 1, true), "  killed by a rival on the way: back too")
+  xmas.stop(true); respond = plain
+end
+
 -- the pager on: the ticket on the inventory's second page
 do
   local plain, seen = respond, nil

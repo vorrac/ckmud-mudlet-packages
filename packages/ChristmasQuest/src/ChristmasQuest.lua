@@ -33,6 +33,8 @@ X.DEFAULTS = {
   deer   = true,                -- the nine mechanoid reindeer
   loot   = true,                -- `get all` after each boss
   join   = false,               -- board a Polar Express someone else called (their North Pole run)
+  deaths = 3,                   -- killed by Grinch Piccolo: heal and go back this many times (0: stop)
+  vitamin = "vitamin",          -- what to swallow after a senzu, best first ("cig medicine, vitamin")
 }
 X.set = X.set or {}
 for k, v in pairs(X.DEFAULTS) do if X.set[k] == nil then X.set[k] = v end end
@@ -90,6 +92,9 @@ X.PEAK      = "Santa's Village: Hot Chocolate Peak"
 X.SLUSH     = "[Quest: Vegeta] Piccolo's snowmen are nothing but slush now."
 X.FLED      = "Robot Santa hops on his sleigh and flies off."
 X.SUMMONED  = "[Quest: Robot Santa] Hoooo Hoooo Hoooo!"
+X.DIED      = "You are dead!  You are sent to the Next Dimension."
+X.HEAL_TO   = 90    -- % powerlevel to go back to Grinch Piccolo with
+X.HEAL_WAIT = 600   -- seconds to rest for it once the vitamins are gone
 X.GRINCH_UP = "[RAID: Grinch Piccolo] Noise, noise, NOISE!"
 X.DEER = { "Dasher", "Dancer", "Prancer", "Vixen", "Comet", "Cupid", "Donner", "Blitzen", "Rudolph" }
 X.ELVES = { { "jingle", "Jingle Twizzlestix" }, { "tinsel", "Tinsel Jollygood" }, { "elfie", "Elfie the Elf" } }
@@ -869,6 +874,69 @@ STAGE.grinch = function()
   end)
 end
 
+-- Killed by him: the Afterlife is safe, vitamins work there and so does recall. A senzu first unless it's
+-- on cooldown, then the vitamins, until the powerlevel is back up; out of both it rests. Then done()
+local function recover(done)
+  local out, senzuAt, blind, told, giveUp = {}, 0, 0, false, now() + X.HEAL_WAIT
+  local check
+  local function pick()
+    if not out.senzu and now() >= senzuAt then return "senzu" end
+    for piece in S.vitamin:gmatch("[^,]+") do
+      local kw = piece:match("^%s*(.-)%s*$")
+      if kw ~= "" and not out[kw] then return kw end
+    end
+  end
+  local function swallow(pct)
+    local kw = pick()
+    if not kw then
+      if not pct then return done() end
+      if now() >= giveUp then return fail("Out of vitamins and still at " .. pct .. "% powerlevel. Heal up, then `xmas from grinch`") end
+      if not told then told = true; info("yellow", "No senzu ready and no vitamins (" .. S.vitamin .. "): resting until " .. X.HEAL_TO .. "%") end
+      return setTimer(20, check)
+    end
+    local function without() out[kw] = true; run.handler = nil; swallow(pct) end
+    send("swallow " .. kw)
+    waitFor(kw, 4, function(l)
+      local mins = l:match("^You can not swallow a senzu bean again for (%d+) minute")
+      if mins then senzuAt = now() + tonumber(mins) * 60; run.handler = nil; swallow(pct); return true end
+      if l:find("^You don't seem to have") or l:find("^You can only swallow") then without(); return true end
+      if l:find("^You swallow ") or l:find("^You pluck the bean ") or l:find("^You feel healthier after eating") then
+        if kw == "senzu" then senzuAt = now() + 300 end
+        run.handler = nil; setTimer(1.5, check); return true
+      end
+    end, without)
+  end
+  local function judge(pct)
+    run.handler = nil
+    if not pct then blind = blind + 1 end   -- no % to read (own prompt, no MSDP): three swallows and go
+    if (pct and pct >= X.HEAL_TO) or blind > 3 then return done() end
+    swallow(pct)
+  end
+  -- the prompt after a swallow still shows the % from before it, so look and read the next one
+  check = function()
+    run.retry = check
+    send("look")
+    waitFor("your powerlevel", 4, function(l)
+      local pct = l:match("^%[Pl: [%d,]+ (%d+)%%")
+      if pct then judge(tonumber(pct)); return true end
+    end, function()
+      local m = rawget(_G, "msdp")
+      local c, x = tonumber(type(m) == "table" and m.POWERLEVEL), tonumber(type(m) == "table" and m.POWERLEVEL_MAX)
+      judge(c and x and x > 0 and math.floor(c / x * 100) or nil)
+    end)
+  end
+  check()
+end
+local function died()
+  stopTimer(); stopBeat(); stopList()
+  run.fight, run.rival, run.handler, run.retry = nil, nil, nil, nil
+  run.deaths = (run.deaths or 0) + 1
+  if run.deaths > S.deaths then return fail("Killed at Grinch Piccolo" .. (S.deaths > 0 and (" " .. run.deaths .. " times") or "")) end
+  info("yellow", "You died (" .. run.deaths .. " of " .. S.deaths .. " comebacks): healing up, then back to Grinch Piccolo")
+  -- a moment for your own triggers to transform and buff again
+  setTimer(10, function() recover(STAGE.grinch) end)
+end
+
 -- no stage named: already at the North Pole, ask Bulma (then Gohan) which step it's at and go on from there
 function X.resume()
   local function on() run.at = 2; nextStage() end   -- from the moon, past whatever is done
@@ -968,6 +1036,7 @@ function X.line(l)
   if l == X.TRAIN_UP then run.trainUp = true end
   if l:find("^%[Target: ") and run.fight then run.fight.seen = now() end
 
+  if l == X.DIED and run.stage == "grinch" then return died() end
   local rival = l:match("^(.-) flies out of nowhere and attacks you!")
     or l:match("^The sky splits open as (.-) crashes down upon you")
   if rival then return X.rival(rival) end
@@ -1010,10 +1079,12 @@ function X.help()
     { "xmas set deer on|off", "The nine mechanoid reindeer (now: " .. onoff(S.deer) .. ")" },
     { "xmas set join on|off", "Board a Polar Express someone else called (now: " .. onoff(S.join) .. ")" },
     { "xmas set loot on|off", "get all after each boss (now: " .. onoff(S.loot) .. ")" },
+    { "xmas set deaths <n>", "Killed by Grinch Piccolo: heal and go back this many times, 0 stops (now: " .. S.deaths .. ")" },
+    { "xmas set vitamin <kw,...>", "What to swallow for that after a senzu, best first (now: " .. S.vitamin .. ")" },
     { "xmas stop", "Stop" },
     { "xmas update", "Update ChristmasQuest to the latest release" },
   }
-  for _, h in ipairs(rows) do cecho(string.format("  <yellow>%-26s<white>%s\n", h[1], h[2])) end
+  for _, h in ipairs(rows) do cecho(string.format("  <yellow>%-27s<white>%s\n", h[1], h[2])) end
 end
 
 function X.setting(k, v)
@@ -1021,6 +1092,9 @@ function X.setting(k, v)
   if type(X.DEFAULTS[k]) == "boolean" then
     if v ~= "on" and v ~= "off" then return info("red", "xmas set " .. k .. " on|off") end
     S[k] = v == "on"
+  elseif type(X.DEFAULTS[k]) == "number" then
+    if not (v and v:find("^%d+$")) then return info("red", "xmas set " .. k .. " <number>") end
+    S[k] = tonumber(v)
   else
     if not v then return info("red", "xmas set " .. k .. " <value>") end
     S[k] = (k == "bag" and (v == "off" or v == "none")) and "" or v
