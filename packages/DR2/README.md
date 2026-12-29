@@ -10,6 +10,7 @@ The quests of the Second Demon Realm: the young Kaioshin woman's seed bell and t
 | `dr2 leads` | Only the three leads: the bell, the cutting and the ledger |
 | `dr2 camp` | Camp Blackgut, after The Empty Cradle: uniform, tag and the five captains' favours |
 | `dr2 stu` | After `dr2 camp`: Majin Stu, a **raid boss**, then the report to the keeper |
+| `dr2 gaharu` | Gaharu again, once the quest is done: a grafted cutting first, for a chance at celestial gear |
 | `dr2 fisher` | The old fisher's side quest (not needed for the temple) |
 | `dr2 stop` | Stop |
 | `dr2 status` | Quest pieces you carry and the settings |
@@ -81,12 +82,27 @@ If a fight or a shut door gets in the way it waits and tries again. If it stops,
 It stops there. `dr2 stu` goes back for Majin Stu, who fights in three shapes one after the other, and
 takes the report to the temple keeper. If a captain beats you, `dr2 camp` carries on from the tag's job.
 
+## Gaharu again
+
+After The Empty Cradle, `dr2 gaharu` fights him again without redoing the quest. The keeper's
+`say grafts` explains it: a prepared Gaharu may leave **celestial equipment** instead of the usual boss
+tokens and zenni.
+
+1. `say grafts` to the keeper, then through the vault to the Sap Pool.
+2. It waits there until `where` shows Gaharu is up: a cutting is only good for one Gaharu.
+3. `soak cutting`, then `graft cutting` at the nursery's graft wall inside three minutes.
+4. `look token`: unless it says the preparation is accepted, it stops **without** fighting him.
+5. The fight (three forms, a graft to cut down in each), then `get all` and a list of the loot. It does one fight each time; type it again for the next.
+
 ## The old fisher
 
 `dr2 fisher` mends the net, gets the bait from the smoker, dresses it in the four sea caves (waiting
 for the tide when it has to), casts it in the lair and kills the Kraken.
 
 ## Not confirmed
+
+`dr2 gaharu` prepared a real kill on 29 December 2026 (soak, graft, token). It has not dropped a
+celestial piece yet, and the whole run to the loot has not been seen in one go.
 
 It is built from one whole run of the quests (20 to 26 December 2026), played by hand: the package
 itself has not done them in the game yet. Not seen in that run: what

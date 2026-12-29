@@ -8,6 +8,7 @@
 --   dr2 camp   Camp Blackgut, after The Empty Cradle: the uniform and the tag, then the five captains'
 --              favours, to Gubb's discharge. The collar tag (look tag) says which job is on.
 --   dr2 stu    Majin Stu in the inner laboratory (a raid boss), then the report to the keeper.
+--   dr2 gaharu Gaharu again, after The Empty Cradle: a cutting soaked and grafted first, for celestial loot.
 --   dr2 fisher the old fisher's side of Brinemaw: the net, the bait and the Kraken once more.
 -- The temple token (look token) and the keeper say where the quest is, so `dr2 start` carries on from
 -- any step. Lines, commands and walks come from Vorricer's own run (20-26 December 2026 logs).
@@ -60,7 +61,7 @@ do
     timers, trigs = {}, {}
   end
 end
-G.VERSION = "1.1.0"
+G.VERSION = "1.2.2"
 
 G.attack = G.attack or "kill"                     -- starts each fight: `<attack> <keyword>`
 G.travel = G.travel or "use wrapper;w;enter"      -- from anywhere to the Second Demon Realm's map
@@ -255,6 +256,7 @@ local function stepTo(cmd, done, retry, secs)
     { "Alas, you cannot go that way...", no("shut") },
     { "The door seems to be closed.", no("shut") },
     { "No way!  You're fighting for your life!", no("fight") },
+    { "You are a little busy right now!", no("fight") },      -- the wrapper, in a fight
     { "You have not been authorized by Sir Warp to enter here.", no("warp") },
   }, secs or 15, no("timeout"))
   send(cmd)
@@ -386,7 +388,7 @@ local LANDING = { Collarhold = "Collarhold Landing", ["Feral Grove"] = "Rootfall
   Hollowroot = "Hollowroot Gate", Brinemaw = "Wrack Landing", ["Camp Blackgut"] = "Blackgut Gate" }
 local function travel(area, done)
   say("To " .. area)
-  local cmds, i, fights = {}, 0, 0
+  local cmds, i, fights, slow = {}, 0, 0, 0
   for c in G.travel:gmatch("[^;]+") do cmds[#cmds + 1] = c:match("^%s*(.-)%s*$") end
   local function enter()
     stepTo("enter", function(room)
@@ -415,6 +417,11 @@ local function travel(area, done)
         i = i - 1
         return after("walk", 3, nxt)
       end
+      -- no answer in time: a fight's commands can hold the first one back, so give it a few more goes
+      if why == "timeout" and i == 1 and slow < 4 then
+        slow, i = slow + 1, 0
+        return after("walk", 3, nxt)
+      end
       if why == "warp" then
         return fail("Sir Warp won't let you through yet: do dr2 bell first (in Hollowroot, by the Second Demon Realm Tunnel)")
       end
@@ -424,21 +431,36 @@ local function travel(area, done)
   nxt()
 end
 
+-- `pursue` goes to the nearest name that matches: these are the ones meant (and where they always are)
+local WANT = { keeper = { "the temple keeper", "Court of the Tree" }, kraken = { "the Kraken of the Brinemaw" } }
 -- pursue someone: done(lines heard on the way and on arrival); missing() when they can't be sensed
 -- (or a shut door is in the way)
 local function pursue(who, label, done, missing)
   local tries = 0
   missing = missing or function() fail("Can't sense " .. label) end
-  local function there()
-    listen(2, function(lines) done(lines) end)
-  end
+  local want, wrong = WANT[who], false
   local function try()
     tries = tries + 1
     if tries > 5 then return fail("Couldn't reach " .. label) end
     run.heard = {}
+    wrong = false
     local function gone() run.heard = nil; after("pursue", 0.5, missing) end
-    local function again(secs) return function() after("pursue", secs, try) end end
+    local function there(l)
+      if want then
+        if has(l, "tracked down") then wrong = not has(l, want[1])
+        elseif want[2] and G.where and G.where ~= want[2] then wrong = true end
+      end
+      if wrong then return gone() end   -- someone else of that name: the one meant isn't around here
+      listen(2, function(lines) done(lines) end)
+    end
+    local function again(secs)
+      return function() if wrong then return gone() end; after("pursue", secs, try) end
+    end
     watch("pursue", {
+      { "You begin tracking ", function(l)
+        if want and l:find("'s ki", 1, true) then wrong = not has(l, want[1]) end
+        return "keep"
+      end },
       { "You have successfully tracked down", there },
       { "You're already in the same room!!", there },
       { "Your path is blocked", gone },
@@ -465,8 +487,23 @@ local function toKeeper(done) reach("keeper", "the temple keeper", "Hollowroot",
 -- `<attack> <keyword>` until one of `names` is dead; absent() when nobody is there
 local function fight(key, names, done, absent)
   local pats = {}
-  for _, n in ipairs(names) do pats[#pats + 1] = { n .. " is dead!", function() after("fought", 1.5, done) end } end
-  local function gone() after("fought", 0.5, absent or done) end
+  local engaged, over = false, false
+  for _, n in ipairs(names) do
+    pats[#pats + 1] = { n .. " is dead!", function() over = true; after("fought", 1.5, done) end }
+  end
+  local function gone()
+    if not engaged then unwatch("fight"); after("fought", 0.5, absent or done); return end
+    -- the fight is on, so it was some other command that found nobody (a graft that fell first):
+    -- only believe it when no fight prompt comes any more
+    engaged = false
+    after("gone", 10, function()
+      if over or engaged then return end
+      unwatch("fight")
+      ;(absent or done)()
+    end)
+    return "keep"
+  end
+  pats[#pats + 1] = { "^%[Target: ", function() engaged = true; return "keep" end }
   pats[#pats + 1] = { "They aren't here.", gone }
   pats[#pats + 1] = { "They don't seem to be here.", gone }
   pats[#pats + 1] = { "^[%u][%a' %-]* who%?$", gone }
@@ -869,7 +906,7 @@ finished = function()
   local p = mine()
   p.done, p.grafts, p.cradles = true, {}, nil
   save()
-  info("green", "The Empty Cradle is done: the temple keeper has your report. dr2 camp goes on to Camp Blackgut")
+  info("green", "The Empty Cradle is done: the temple keeper has your report. dr2 camp does Camp Blackgut, dr2 gaharu fights Gaharu again")
 end
 report = function()
   say("Gaharu's papers to the keeper")
@@ -880,13 +917,80 @@ report = function()
   end)
 end
 
+-- Gaharu again, once the quest is done. A cutting soaked at the Sap Pool and grafted to the nursery wall
+-- within three minutes, before anyone fights him: the kill may then give celestial gear instead of
+-- the usual tokens and zenni. One cutting is good for one Gaharu, so he has to be up first.
+local function again()
+  run.stage = "gaharu"
+  local tries = 0
+  local function battle()
+    stepTo("s", function()
+      say("The cutting is grafted: Gaharu (3 trillion)")
+      watch("graft", { { "The new graft reaches its roots toward Gaharu", function() send(G.attack .. " grafted"); return "keep" end } })
+      watch("graftDead", { { "grafted Kaioshin is dead!", function() send(G.attack .. " gaharu"); return "keep" end } })
+      fight("gaharu", { "Gaharu the Rootfather" }, function()
+        listen(3, function(lines)
+          local loot = {}
+          for _, l in ipairs(lines) do
+            local it = l:match("^You get (.+)%.$")
+            if it then loot[#loot + 1] = it end
+          end
+          G.stop(true)
+          info("green", "Gaharu is dead. Loot: " .. (#loot > 0 and table.concat(loot, ", ") or "nothing picked up, look on the ground"))
+          info("white", "dr2 gaharu prepares the next one")
+        end)
+        send("get all")
+      end, function() fail("Gaharu is gone: someone else got to him, and the next one needs a new cutting") end)
+    end, function() fail("The way south to Gaharu is shut") end)
+  end
+  local function graft()
+    walk("grafts", function()
+      send("graft cutting")
+      after("graft", 2, function()
+        -- the token tells whether it took: never spend the fight on an unprepared Gaharu
+        listen(2, function(lines)
+          if not heard(lines, "Your preparation is accepted") then
+            return fail("The cutting didn't take (the token shows no preparation), so I left Gaharu alone")
+          end
+          battle()
+        end)
+        send("look token")
+      end)
+    end)
+  end
+  local function soak()
+    listen(2, function(lines)
+      if not heard(lines, "You soak the young roots") then return fail("The cutting didn't soak") end
+      graft()
+    end)
+    send("soak cutting")
+  end
+  local function up()
+    if G.where ~= "Sap Pool" then return fail("You left the Sap Pool: no longer waiting for Gaharu") end
+    tries = tries + 1
+    if tries > 90 then return fail("Gaharu didn't come back in an hour and a half") end
+    listen(2, function(lines)
+      for _, l in ipairs(lines) do if l:find("^%[.*%]%s*Gaharu.* %- ") then return soak() end end
+      if tries == 1 then say("Gaharu isn't up: waiting at the Sap Pool (looking every minute)") end
+      after("back", 60, up)
+    end)
+    send("where")
+  end
+  toKeeper(function()
+    ask("say grafts", "a fresh graft can hold what remains", 8, function()
+      say("The Sap Pool: soaking a cutting")
+      intoVault(function() walk("pool", up) end)
+    end, function() fail("The keeper said nothing of grafts: finish The Empty Cradle first (dr2 start)") end)
+  end)
+end
+
 -- Where the quest is: the token's leads from the flooded way on, the keeper's words before that
 local TOKEN = {
-  { "Temple inquiry: complete", "finished" }, { "Bring home the truth", "report" }, { "The hidden nursery", "nursery" },
+  { "Temple inquiry: complete", "finished" }, { "Laboratory confrontation: complete", "finished" }, { "Bring home the truth", "report" }, { "The hidden nursery", "nursery" },
   { "You have read the rim", "pool" }, { "The sleeping grafts", "fire" },
 }
 local KEEPER = {
-  { "This is the fruit I laid there", "finished" }, { "I have kept the pages", "finished" },
+  { "Your account is beside the cradle record", "finished" }, { "This is the fruit I laid there", "finished" }, { "I have kept the pages", "finished" },
   { "He used the nursery we trusted him to tend", "vault" }, { "Take the fort ledger to the old reader", "reader" },
   { "The officer counted our fruit", "boathouse" }, { "Read the officer's ledger first", "boathouse" },
   { "The ledger names the meeting", "boathouse" }, { "The three acolytes are in their hall", "acolytes" },
@@ -910,7 +1014,11 @@ end
 local function match(list, lines)
   for _, s in ipairs(list) do if heard(lines, s[1]) then return s[2] end end
 end
-local function askKeeper()
+local function askKeeper(token)
+  -- a page I don't know that ends something: never start over from the three leads
+  for _, l in ipairs(token) do
+    if l:find("^%u.*: complete") then return fail("The token says `" .. l .. "`, which I don't know (send Vorrac the page)") end
+  end
   toKeeper(function(lines)
     local s = match(KEEPER, lines)
     if s then return go(s) end
@@ -933,7 +1041,7 @@ check = function()
   listen(2, function(lines)
     local s = match(TOKEN, lines)
     if s then return go(s) end
-    askKeeper()
+    askKeeper(lines)
   end)
   send("look token")
 end
@@ -1326,7 +1434,7 @@ end
 
 -- ---------------------------------------------------------------- starting
 local JOBS = { start = function() check() end, bell = function() bell() end, fisher = fisher, leads = function() leads() end,
-  camp = camp, stu = stu }
+  camp = camp, stu = stu, gaharu = again }
 local function begin(job)
   G.stop(true)
   run.active, run.job = true, job
@@ -1381,6 +1489,7 @@ G.HELP = {
   { "dr2 leads",         "Only the three leads: the bell, the cutting and the ledger" },
   { "dr2 camp",          "Camp Blackgut, after The Empty Cradle: uniform, tag and the captains' favours" },
   { "dr2 stu",           "After dr2 camp: Majin Stu (raid boss), then the report to the keeper" },
+  { "dr2 gaharu",        "Gaharu again, once the quest is done: a grafted cutting first, for celestial loot" },
   { "dr2 fisher",        "The old fisher's side quest: net, bait and Kraken (not needed for the temple)" },
   { "dr2 stop",          "Stop" },
   { "dr2 status",        "Quest pieces you carry and the settings" },

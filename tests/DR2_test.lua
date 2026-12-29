@@ -2,6 +2,7 @@
 -- lua tests/DR2_test.lua
 -- The rooms are the ones Vorricer walked (tests/fixtures/dr2_map.lua) and the lines are the
 -- game's own (20-25 December 2026 logs), but for the shut doors and the tide, which are made up.
+table.unpack = table.unpack or unpack
 local now, id, timers, inbox, sent = 0, 0, {}, {}, {}
 local respond
 function send(c) sent[#sent + 1] = c; if respond then respond(c) end end
@@ -94,6 +95,7 @@ local TALK = {
   reader = { 'The keeper tells you, "Take the fort ledger to the old reader in his moss-covered dome."' },
   vault = { 'The keeper tells you, "He used the nursery we trusted him to tend.' },
   finished = { 'The keeper tells you, "I have kept the pages.' },
+  account = { 'The keeper tells you, "Your account is beside the cradle record. I check the remaining cradles ' },
 }
 local function carrying(s) return W.inv[s] end
 local function greet()
@@ -226,9 +228,15 @@ local function token()
   local T = { fire = { "Current lead: The sleeping grafts" },
     pool = { "Current lead: The sleeping grafts", "You have read the rim. Return to the sap pool and sink seed" },
     nursery = { "Current lead: The hidden nursery" }, report = { "Current lead: Bring home the truth" },
-    finished = { "Temple inquiry: complete" } }
+    finished = { "Temple inquiry: complete" },
+    account = { "Laboratory confrontation: complete", "You defeated Majin Stu. The grafted growth in the laboratory" },
+    odd = { "Second inquiry: complete" } }
   say("TEMPLE TOKEN | The Empty Cradle")
   say(table.unpack(T[W.stage] or { "Current lead: The keeper" }))
+  if W.prepared then say("Your preparation is accepted. Begin within 298 seconds; take part and survive.")
+  elseif W.stage == "account" or W.stage == "finished" then
+    say("No active preparation is attached to you. Optional Gaharu preparation: SAY GRAFTS to the keeper; ")
+  end
 end
 local function kill(k)
   if campKill(k) then return end
@@ -247,7 +255,16 @@ local function kill(k)
   if k == "gaharu" and not W.sap2 then
     -- halfway he calls a graft up: it has to die first
     W.sap2, W.sapling = true, true
-    return say("The new graft reaches its roots toward Gaharu")
+    say("[Target: Gaharu] [Rage: 25%]", "The new graft reaches its roots toward Gaharu")
+    -- 29 December 2026: a graft fell before the command did, and the fight went on
+    if W.stage == "account" then
+      say("They don't seem to be here.")
+      for t = 3, 30, 3 do later(t, function() if not W.dead.gaharu then say("[Target: Gaharu in Bloom] [Rage: 50%]") end end) end
+    end
+    return
+  end
+  if k == "gaharu" and W.stage == "account" then
+    return later(25, function() if not W.dead.gaharu then W.dead.gaharu, W.loot = true, true; dead(f[1]) end end)
   end
   W.dead[k] = true
   if k == "kraken" then
@@ -255,7 +272,7 @@ local function kill(k)
     if W.fisher == "cast" then W.fisher = "done" end
   elseif k == "warden" then W.inv["the sap soaked cutting"] = true
   elseif k == "kessick" then W.inv["the commander's ledger"] = true
-  elseif k == "gaharu" then W.stage = "report" end
+  elseif k == "gaharu" and W.stage ~= "account" then W.stage = "report" end
   dead(f[1])
 end
 respond = function(c)
@@ -269,7 +286,7 @@ respond = function(c)
     local to = MAP[W.at] and MAP[W.at].exits[c]
     if not to then return say("Alas, you cannot go that way...") end
     if W.shut[to] and W.shut[to] > 0 then W.shut[to] = W.shut[to] - 1; return say("The door seems to be closed.") end
-    if MAP[to].name == "The Nursery" and at == "The Nursery" and not (W.laid or W.stage == "nursery") then return say("Alas, you cannot go that way...") end
+    if MAP[to].name == "The Nursery" and at == "The Nursery" and not (W.laid or W.stage == "nursery" or W.stage == "account") then return say("Alas, you cannot go that way...") end
     local led = W.follow
     enter(to)
     if led then
@@ -286,6 +303,9 @@ respond = function(c)
         end
       end)
     end
+  elseif c == "get all" and W.loot then W.loot = nil; say("You get Saplight [Set].")
+  elseif c == "use wrapper" and (W.brawl or 0) > 0 then W.brawl = W.brawl - 1; say("You are a little busy right now!")
+  elseif c == "use wrapper" and (W.mute or 0) > 0 then W.mute = W.mute - 1
   elseif c == "use wrapper" then W.at = "Sir Warp's Tail"; room()
   elseif c == "enter" and at == "Wormhole" then
     if not W.warp then return say("You have not been authorized by Sir Warp to enter here.") end
@@ -302,6 +322,14 @@ respond = function(c)
   elseif c:match("^pursue ") then
     local who = c:match("^pursue (%w+)")
     local home = key(HOME[who])
+    if who == "kraken" and W.dead.kraken and W.stray then
+      return say("You begin tracking a Namekian Kraken's ki...", "You lose a Namekian Kraken's ki trail.")
+    end
+    if who == "keeper" and W.stray and not W.at:find("^[HQ]") then
+      say("You begin tracking a weathered groundskeeper's ki...")
+      W.at = "Arena"; room()
+      return say("You have successfully tracked down a weathered groundskeeper!")
+    end
     local under = at == "Fruit Vault" or at:find("Root") or at:find("Nursery") or at == "Sap Pool"
     say("You begin tracking " .. LABEL[who] .. "'s ki...")
     if W.at == home then return say("You're already in the same room!!") end
@@ -314,6 +342,16 @@ respond = function(c)
     for s in pairs(W.inv) do say(s) end
     say("To see additional inventory use: inventory <page>")
   elseif c == "look token" then token()
+  elseif c == "where" then
+    say("Hollowroot:", "[Q][1,000,000,001]  the temple keeper - Court of the Tree")
+    if not W.dead.gaharu then say("[B][3,000,000,000,001]Gaharu          - The Nursery") end
+  elseif c == "say grafts" and at == "Court of the Tree" and (W.stage == "account" or W.stage == "finished") then
+    say('The keeper tells you, "The stolen fruit cannot be restored. But a fresh graft can hold what remains ')
+  elseif c == "soak cutting" then
+    if at ~= "Sap Pool" then return say("Soak this cutting at the Sap Pool beneath the temple.") end
+    assert(not W.dead.gaharu, "soaked before Gaharu was up"); W.soaked = now
+    say("You soak the young roots in the amber sap. You have three minutes: reach the nursery graft wall and ")
+  elseif c == "graft cutting" and at == "The Nursery" and W.soaked and now - W.soaked < 180 and not W.dry then W.prepared = true
   elseif c == "say help" and at == "Court of the Tree" then say(table.unpack(TALK[W.stage] or {}))
   elseif c == "say nakoru" and at == "Before the Vault Door" then
     if W.unread then return say("You say, 'nakoru'") end
@@ -420,6 +458,48 @@ end
 world({ stage = "finished" })
 G.command("start"); run(60)
 ok(logged("The Empty Cradle is done") and count("say nakoru") == 0, "finished already: it says so and stops")
+
+-- 29 December 2026: Stu dead too, a page it didn't know, and `pursue keeper` found a groundskeeper
+world({ stage = "account" })
+G.command("start"); run(300)
+ok(logged("The Empty Cradle is done") and count("kill kraken") == 0 and count("use wrapper") == 0, "the token's page after Majin Stu: finished, no trip to the Kraken")
+world({ stage = "odd" })
+G.command("start"); run(300)
+ok(logged("Second inquiry: complete") and count("kill kraken") == 0 and not G.run().active, "a finished page it doesn't know: says so, never starts the leads over")
+world({ stage = "report", stray = true, at = "Arena" })
+G.command("start"); run(600)
+ok(W.stage == "finished" and count("use wrapper") == 1, "another keeper nearby: travels to Hollowroot for the temple's own")
+world({ stage = "leads", stray = true, dead = { kraken = true },
+  inv = { ["the sap soaked cutting"] = true, ["the commander's ledger"] = true } })
+G.command("leads"); later(400, function() W.dead.kraken = nil end); run(900)
+ok(carrying("the tide bell") and logged("The Kraken is out"), "an ordinary Kraken's trail is not the one: it waits for the lair's")
+
+-- ---------------------------------------------------------------- Gaharu again
+world({ stage = "account", stray = true, at = "Arena", brawl = 3 })
+G.command("gaharu"); run(900)
+ok(count("use wrapper") == 4, "in a fight the wrapper waits")
+ok(logged("Loot: Saplight [Set]") and not logged("Gaharu is gone"), "nobody by that name mid-fight is not the end of it: it stays and loots")
+ok(W.prepared and W.dead.gaharu and logged("Gaharu is dead"), "dr2 gaharu: soaked, grafted and killed")
+ok(count("kill grafted") == 1 and count("say report") == 0 and not G.run().active, "his new graft is cut down, and no report this time")
+world({ stage = "account", dead = { gaharu = true } })
+G.command("gaharu"); later(600, function() W.dead.gaharu = nil end); run(1500)
+ok(W.prepared and W.dead.gaharu and count("soak cutting") == 1, "Gaharu not up: waits at the pool and soaks only once he is")
+world({ stage = "account", dead = { gaharu = true } })
+G.command("gaharu"); run(200)
+W.at = "Arena"; respond("look"); G.line("Santa's Village"); G.line("Status:  Normal"); W.dead.gaharu = nil; run(200)
+ok(logged("no longer waiting for Gaharu") and count("soak cutting") == 0 and not G.run().active, "you leave the pool: it stops waiting")
+world({ stage = "account", mute = 2 })
+G.command("gaharu"); run(900)
+ok(count("use wrapper") == 3 and W.dead.gaharu, "a wrapper that isn't answered in time (a fight) is tried again")
+world({ stage = "account", mute = 99 })
+G.command("gaharu"); run(300)
+ok(count("use wrapper") == 5 and logged("took you nowhere"), "but not for ever")
+world({ stage = "account", dry = true })
+G.command("gaharu"); run(900)
+ok(count("kill gaharu") == 0 and logged("I left Gaharu alone"), "a cutting that didn't take: no fight")
+world({ stage = "leads" })
+G.command("gaharu"); run(300)
+ok(count("soak cutting") == 0 and logged("finish The Empty Cradle first"), "dr2 gaharu before the quest is done says so")
 
 world({ at = key("Hollowroot Gate"), warp = false, stage = "word" })
 W.at = "Somewhere else"
