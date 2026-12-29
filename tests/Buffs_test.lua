@@ -151,12 +151,12 @@ ok(AutoBuff.status.barrier == nil, "a cast time older than the buff lasts is dro
 
 -- dying wipes every buff at once: that's not how long they last
 AutoBuff = nil; saved["/profile/AutoBuff_data.lua"].durations = { barrier = 69, zanzoken = 1800, ["iron will"] = 68 }
-dofile("packages/Buffs/src/scripts/Buffs.lua"); A = AutoBuff; A.enabled = true
+dofile("packages/Buffs/src/scripts/Buffs.lua"); A = AutoBuff; A.enabled, A._waiting = true, nil  -- logged in
 ok(A.durations.barrier == nil and A.durations["iron will"] == nil and A.durations.zanzoken == 1800,
   "durations under 2 minutes saved by 26.12.3.1-3 are dropped on load")
 -- seen 2026-12-06: buffs learned as 9 hours (a fade seen long after the cast), the window showing 8 h left
 AutoBuff = nil; saved["/profile/AutoBuff_data.lua"].durations = { barrier = 32505, zanzoken = 1800, hasshuken = 9600 }
-dofile("packages/Buffs/src/scripts/Buffs.lua"); A = AutoBuff; A.enabled = true
+dofile("packages/Buffs/src/scripts/Buffs.lua"); A = AutoBuff; A.enabled, A._waiting = true, nil  -- logged in
 ok(A.durations.barrier == nil and A.durations.zanzoken == 1800 and A.durations.hasshuken == 9600,
   "durations over 4 hours are dropped on load (160 minutes is kept)")
 A.status = { barrier = { active = true, castAt = os.time() - 32505 } }
@@ -221,6 +221,77 @@ do
   sent = {}; msdp.AFFECTS = ""; handlers["msdp.AFFECTS"]()
   ok(sent[1] == "focus 'radiant aegis'", "radiant aegis gone from AFFECTS: recast on yourself")
   sent = {}; A:rebuff("radiant aegis"); ok(#sent == 0, "its fade line right after doesn't cast it twice")
+end
+
+-- 26.12.29: a stance that isn't on your list. Seen 2026-12-28: kenjutsu cast by hand, then wiped by a
+-- sacred ointment with no fade line; it stayed "up" here for good and iron will was never cast again
+do
+  local function affects(v) msdp.AFFECTS = v; handlers["msdp.AFFECTS"]() end
+  A.enabled, A.gearBuff, A.focusAll, A._sweepAt = true, nil, true, nil
+  msdp = { LEARNED_SKILLS = "iron will,kenjutsu,barrier", AFFECTS = "barrier", OPPONENT_LEVEL = "0" }
+  A.desired, A.status, A.since = { "barrier", "iron will" }, {}, {}
+  affects("barrier")
+  A:onActivate("kenjutsu"); affects("barrier,kenjutsu")
+  sent = {}; A:_retryExpired(); ok(#sent == 0, "kenjutsu up by hand: iron will isn't tried")
+  affects("barrier")
+  ok(#sent == 1 and sent[1] == "focus 'iron will'", "kenjutsu gone without a fade line: iron will is cast at once")
+  ok(not (A.status.kenjutsu and A.status.kenjutsu.active) and A.since.kenjutsu == nil, "and kenjutsu is forgotten")
+  A:onActivate("iron will"); affects("barrier,iron will"); sent = {}
+  affects("barrier"); ok(sent[1] == "focus 'iron will'" and #sent == 1, "iron will runs out: focused by hand, no sweep")
+
+  A.status = { kenjutsu = { active = true, castAt = os.time() - 90000 }, barrier = { active = true, msdpActive = true } }
+  sent = {}; A:_retryExpired(); ok(sent[1] == "focus 'iron will'", "a kenjutsu left over from yesterday doesn't block it")
+
+  A.status = { barrier = { active = true, msdpActive = true } }; affects("barrier")
+  A:onActivate("kenjutsu"); sent = {}; affects("barrier"); A:_retryExpired()
+  ok(#sent == 0, "kenjutsu just cast, not in AFFECTS yet: iron will still waits")
+
+  A.status = { barrier = { active = true, msdpActive = true } }; affects("barrier,kenjutsu")
+  sent = {}; A:_retryExpired(); ok(#sent == 0, "kenjutsu only seen in AFFECTS (cast before Mudlet started): iron will waits")
+  msdp.OPPONENT_LEVEL = "50"; affects("barrier"); ok(#sent == 0, "kenjutsu gone in a fight: iron will waits for the end")
+  msdp.OPPONENT_LEVEL = "0"; A:_retryExpired(); ok(sent[1] == "focus 'iron will'", "then it's cast")
+
+  A.desired = { "kenjutsu" }; A.status = {}; affects("iron will"); sent = {}; affects("")
+  ok(#sent == 1 and sent[1] == "focus 'kenjutsu'", "the other way round: iron will gone, kenjutsu is cast")
+end
+
+-- autobuff on is remembered across a Mudlet restart, and casts nothing at the login screen
+do
+  local FILE = "/profile/AutoBuff_data.lua"
+  local function restart() AutoBuff, msdp, tt = nil, nil, {}; dofile("packages/Buffs/src/scripts/Buffs.lua"); A = AutoBuff; sent = {} end
+  local function alias(v) matches = { "", v }; dofile("packages/Buffs/src/aliases/autobuff_on_off.lua") end
+  A.desired, A.status, A.since, A.focusAll, A.gearBuff = { "barrier" }, {}, {}, false, nil
+  msdp = { AFFECTS = "barrier", OPPONENT_LEVEL = "0" }; sent = {}
+  alias("on"); ok(saved[FILE].enabled == true and #sent == 0, "autobuff on is saved; barrier is up, so nothing is cast")
+  A:_remember("barrier", os.time() - 60)
+
+  restart(); ok(A.enabled and timers["AutoBuff.retry"], "after a restart it's on again")
+  handlers["sysConnectionEvent"]()
+  msdp = { AFFECTS = "", OPPONENT_LEVEL = "0" }
+  handlers["msdp.AFFECTS"](); handlers["msdp.OPPONENT_LEVEL"](); timers["AutoBuff.retry"]()
+  ok(#sent == 0 and A.status.barrier.active, "login screen: nothing is sent, and barrier isn't taken as gone")
+  A:_onGameHour(5); ok(#sent == 0, "first prompt: a moment for MSDP")
+  fireTimers(); ok(#sent == 1 and sent[1] == "focus 'barrier'", "logged in without barrier: cast")
+
+  restart(); handlers["sysConnectionEvent"]()
+  msdp = { AFFECTS = "barrier", OPPONENT_LEVEL = "0" }; handlers["msdp.AFFECTS"](); fireTimers()
+  ok(#sent == 0 and A.status.barrier.msdpActive and not A._waiting, "logged in with barrier up: nothing cast")
+  msdp.AFFECTS = ""; handlers["msdp.AFFECTS"](); ok(sent[1] == "focus 'barrier'", "and it's recast when it ends")
+
+  A.desired = { "barrier", "zanzoken" }; A.status = {}; A:save()
+  restart(); handlers["sysConnectionEvent"]()
+  msdp = { AFFECTS = "barrier", OPPONENT_LEVEL = "0" }; handlers["msdp.AFFECTS"](); fireTimers()
+  ok(#sent == 1 and sent[1] == "focus 'zanzoken'", "logged in with one of two up: only the missing one is cast")
+  A.desired = { "barrier" }; A.since = {}; A:save()
+
+  restart(); msdp = { LEARNED_SKILLS = "", OPPONENT_LEVEL = "0" }; handlers["msdp.LEARNED_SKILLS"](); fireTimers()
+  ok(#sent == 0, "an empty LEARNED_SKILLS isn't a login")
+  msdp.LEARNED_SKILLS = "barrier"; handlers["msdp.LEARNED_SKILLS"](); fireTimers()
+  ok(sent[1] == "focus 'barrier'", "a prompt without the time: your learned skills say you're in")
+
+  alias("off"); ok(saved[FILE].enabled == false and not timers["AutoBuff.retry"], "autobuff off is saved")
+  restart(); ok(not A.enabled and not timers["AutoBuff.retry"], "and stays off after a restart")
+  A:_onGameHour(6); fireTimers(); ok(#sent == 0, "off: nothing is cast on login")
 end
 
 print("\nBuffs: ALL PASSED")

@@ -130,6 +130,7 @@ function AutoBuff:save()
         gearBack       = self.gearBack,
         gearNow        = self.gearNow,
         since          = self.since,
+        enabled        = self.enabled,
     })
 end
 
@@ -156,6 +157,10 @@ function AutoBuff:load()
         self.gearBack       = data.gearBack
         self.gearNow        = data.gearNow
         self.since          = data.since          or {}
+        -- On when Mudlet closed: on again, but nothing is cast before you're logged in
+        if data.enabled and not self.enabled then
+            self.enabled, self._waiting = true, true
+        end
         -- Merge user corrections over defaults
         if data.tags then
             for skill, tag in pairs(data.tags) do self.tags[skill] = tag end
@@ -251,6 +256,41 @@ function AutoBuff:onActivate(skill)
     if BuffWindow and BuffWindow.visible then BuffWindow:refresh() end
 end
 
+-- autobuff on|off, remembered across Mudlet restarts
+function AutoBuff:setEnabled(on)
+    self.enabled, self._waiting, self._entering = on, nil, nil
+    self:save()
+    if not on then
+        self:_stopRetryTimer()
+        cecho("\n<red>Auto buff disabled.\n")
+        return
+    end
+    cecho("\n<green>Auto buff enabled.\n")
+    if #self.desired > 0 then self:_castMissing()
+    else cecho("<yellow>  No buffs configured. Use 'autobuff add <name>' to add buffs.\n") end
+    self:_startRetryTimer()
+end
+
+-- Sync from MSDP first so already-active buffs aren't re-cast, then cast only what's missing
+function AutoBuff:_castMissing()
+    self:_onAffects()
+    self:_retryExpired()
+end
+
+-- After a connection (or a Mudlet restart) nothing is cast until something only a logged-in
+-- character gets has arrived (the prompt, your learned skills, a buff in AFFECTS): a focus sent to
+-- the login screen would be taken as a name or a password. Then a few seconds for MSDP to catch up.
+function AutoBuff:_loggedIn()
+    if not self._waiting or self._entering then return end
+    local token = {}   -- a new connection, or autobuff on/off/cast, cancels this one
+    self._entering = token
+    tempTimer(3, function()
+        if AutoBuff._entering ~= token then return end
+        AutoBuff._entering, AutoBuff._waiting = nil, nil
+        if AutoBuff.enabled then AutoBuff:_castMissing() end
+    end)
+end
+
 -- Keep (or forget, at=nil) a buff's cast time in the save file, for after a Mudlet restart
 function AutoBuff:_remember(skill, at)
     if self.since[skill] == at then return end
@@ -340,8 +380,31 @@ function AutoBuff:_ready(skill)
     end
     -- Kenjutsu and Iron Will can't be held together: don't try one while the other is up
     local other = self.STANCES[skill]
-    if other and self.status[other] and self.status[other].active then return false end
+    if other and self:_stanceUp(other) then return false end
     return true
+end
+
+-- The buffs in MSDP AFFECTS as { name = true }; nil until the server has sent them
+function AutoBuff:_affectsNow()
+    local raw = (msdp or {}).AFFECTS
+    if type(raw) ~= "string" then return nil end
+    local active = {}
+    for item in raw:gmatch("[^,]+") do
+        active[item:match("^%s*(.-)%s*$"):lower()] = true
+    end
+    return active
+end
+
+-- Whether a stance is up. AFFECTS decides, on your list or not: one cast by hand can end with no
+-- fade line (sacred ointment, seen 2026-12-28), and would block the other stance for good. A cast
+-- from the last few seconds counts too, as AFFECTS may not show it yet.
+AutoBuff.STANCE_LAG = 10
+function AutoBuff:_stanceUp(skill)
+    local st, active = self.status[skill], self:_affectsNow()
+    if not active then return (st and st.active) or false end
+    if active[self:_getAffectsKey(skill)] then return true end
+    return (st and st.active and not st.msdpActive and not st.restored and st.castAt
+        and os.time() - st.castAt < self.STANCE_LAG) or false
 end
 
 -- focus 'all' covers this buff (it never casts the stances, or anything cast another way)
@@ -357,6 +420,7 @@ local function clock() return (getEpoch and getEpoch()) or os.time() end
 -- Returns { skill = true } for each buff sent.
 function AutoBuff:_castMany(skills)
     local sent, ready, stance = {}, {}, nil
+    if self._waiting then return sent end   -- not logged in yet
     for _, skill in ipairs(skills) do
         if self:_ready(skill) then
             local other = self.STANCES[skill]
@@ -535,10 +599,12 @@ end
 -- in MSDP AFFECTS yet (server lag) would be immediately re-cast when onActivate
 -- sets active=true before MSDP catches up — causing an infinite cast loop.
 function AutoBuff:_onAffects()
-    local raw = (msdp or {}).AFFECTS or ""
-    local active = {}
-    for item in raw:gmatch("[^,]+") do
-        active[item:match("^%s*(.-)%s*$"):lower()] = true
+    local active = self:_affectsNow() or {}
+    if self._waiting then
+        -- still on the login screen, where AFFECTS is empty: that isn't your buffs running out
+        if not next(active) then return end
+        self:_loggedIn()       -- casts what's missing in a moment
+        self._waiting = nil    -- but the buffs listed here count at once
     end
     self:_gearTouch()
 
@@ -546,6 +612,8 @@ function AutoBuff:_onAffects()
     local changed = false
     local recast  = {}
     local dropped = {}
+    local listed  = {}
+    for _, skill in ipairs(self.desired) do listed[skill] = true end
     for _, skill in ipairs(self.desired) do
         local key = self:_getAffectsKey(skill)
         local st  = self.status[skill]
@@ -580,6 +648,28 @@ function AutoBuff:_onAffects()
             end
         end
     end
+    -- A stance that isn't on your list: follow it too, and once it's gone cast the one that is
+    for _, skill in ipairs(self.desired) do
+        local other = self.STANCES[skill]
+        if other and not listed[other] then
+            local st = self.status[other]
+            if active[self:_getAffectsKey(other)] then
+                if not (st and st.active and st.msdpActive) then
+                    self.status[other] = { active = true, castAt = st and st.castAt, msdpActive = true }
+                end
+            elseif st and st.active and not self:_stanceUp(other) then
+                self.status[other] = { active = false, expiredAt = now }
+                self.since[other] = nil
+                changed = true
+                local mine = self.status[skill]
+                if self.enabled and not (mine and mine.active) and (self.allowInCombat[skill] or not self:_inCombat()) then
+                    local queued = false
+                    for _, s in ipairs(recast) do queued = queued or s == skill end
+                    if not queued then recast[#recast + 1] = skill end
+                end
+            end
+        end
+    end
     -- three or more gone in one update is a death or a wipe: learn nothing from it
     if #dropped < 3 then
         for _, d in ipairs(dropped) do self:_learn(d[1], d[2], now, true) end
@@ -609,6 +699,7 @@ AutoBuff.TICK = 75  -- seconds per game hour: the heal tick
 -- trusted when the last prompt was a few seconds ago, otherwise only used when the countdown
 -- doesn't already put a tick in that spell.
 function AutoBuff:_onGameHour(hour)
+    self:_loggedIn()
     local now = os.time()
     local lastHour, lastAt = self._gameHour, self._gameHourAt
     self._gameHour, self._gameHourAt = hour, now
@@ -695,6 +786,7 @@ function AutoBuff:setcombat(skill)
 end
 
 function AutoBuff:castAll()
+    self._waiting, self._entering = nil, nil
     local now, list = os.time(), {}
     local inCombat = self:_inCombat()
     for _, skill in ipairs(self.desired) do
@@ -951,7 +1043,10 @@ end
 registerNamedEventHandler("Buffs", "AutoBuff.connect", "sysConnectionEvent", function()
     AutoBuff:_registerAll()
     AutoBuff:_registerCastTriggers()
-    if AutoBuff.enabled then AutoBuff:_startRetryTimer() end
+    if AutoBuff.enabled then
+        AutoBuff._waiting, AutoBuff._entering = true, nil
+        AutoBuff:_startRetryTimer()
+    end
     pcall(sendMSDP, "REPORT", "AFFECTS")
     pcall(sendMSDP, "REPORT", "OPPONENT_LEVEL")
     pcall(sendMSDP, "REPORT", "LEARNED_SKILLS")
@@ -959,6 +1054,10 @@ end)
 
 registerNamedEventHandler("Buffs", "AutoBuff.affects", "msdp.AFFECTS", function()
     AutoBuff:_onAffects()
+end)
+
+registerNamedEventHandler("Buffs", "AutoBuff.learned", "msdp.LEARNED_SKILLS", function()
+    if AutoBuff:_learned() then AutoBuff:_loggedIn() end
 end)
 
 -- When combat ends (OPPONENT_LEVEL drops to 0), immediately recast any paused expired buffs.

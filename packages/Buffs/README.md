@@ -5,7 +5,7 @@ off, and shows how long each has left in a small window. Type `autobuff help`.
 
 | Command | What it does |
 |---|---|
-| `autobuff on\|off` | Turn auto-buffing on or off |
+| `autobuff on\|off` | Turn auto-buffing on or off (remembered when Mudlet restarts) |
 | `autobuff add <skill>` / `autobuff remove <skill>` | Choose which buffs to keep up |
 | `autobuff` (or `autobuff list`) / `autobuff buffs` | Show your list / every buff it knows |
 | `autobuff cast` | Cast everything on your list now |
@@ -43,7 +43,8 @@ it loads that set (or runs `wear best wis`), then goes back once nothing has lan
 Swapping sets keeps your health and ki only up to the new set's maximum.
 
 **Kenjutsu and Iron Will** can't be held together: `autobuff add` refuses the second, and neither
-is tried while the other is up.
+is tried while the other is up. MSDP says which one is up, even one you cast by hand that isn't on
+your list, so yours is cast as soon as the other ends.
 
 **Purification** stops your rage from building while it's up, and ends early once it has cleansed 3
 afflictions. **Songs** (Protection Ballad, Thunderstrike Rhapsody) are played with `play sheet`, so you
