@@ -304,6 +304,9 @@ respond = function(c)
       end)
     end
   elseif c == "get all" and W.loot then W.loot = nil; say("You get Saplight [Set].")
+  elseif c == "use wrapper" and W.at == "Antechamber of Sacred Script" then say("A mysterious force prevents the device from working in this area.")
+  elseif c == "crecall" and (W.brawl or 0) > 0 then W.brawl = W.brawl - 1; say("During a fight? Try 'flee' instead.")
+  elseif c == "crecall" then if not W.clanless then W.at = "Galactic Federation HeadQuarters"; room() end
   elseif c == "use wrapper" and (W.brawl or 0) > 0 then W.brawl = W.brawl - 1; say("You are a little busy right now!")
   elseif c == "use wrapper" and (W.mute or 0) > 0 then W.mute = W.mute - 1
   elseif c == "use wrapper" then W.at = "Sir Warp's Tail"; room()
@@ -342,6 +345,7 @@ respond = function(c)
     for s in pairs(W.inv) do say(s) end
     say("To see additional inventory use: inventory <page>")
   elseif c == "look token" then token()
+  elseif c == "where" and not W.at:find("^[HQ]") then say("Vegeta WorldMap:")
   elseif c == "where" then
     say("Hollowroot:", "[Q][1,000,000,001]  the temple keeper - Court of the Tree")
     if not W.dead.gaharu then say("[B][3,000,000,000,001]Gaharu          - The Nursery") end
@@ -481,6 +485,23 @@ ok(count("use wrapper") == 4, "in a fight the wrapper waits")
 ok(logged("Loot: Saplight [Set]") and not logged("Gaharu is gone"), "nobody by that name mid-fight is not the end of it: it stays and loots")
 ok(W.prepared and W.dead.gaharu and logged("Gaharu is dead"), "dr2 gaharu: soaked, grafted and killed")
 ok(count("kill grafted") == 1 and count("say report") == 0 and not G.run().active, "his new graft is cut down, and no report this time")
+-- 29 December 2026: `pursue keeper` from the clan hall found the Naga Script Keeper, deep in the Naga Marsh,
+-- where the wrapper doesn't work
+world({ stage = "account", stray = true, at = "Arena" })
+G.command("gaharu"); run(900)
+local first
+for _, c in ipairs(sent) do if c == "use wrapper" or c == "pursue keeper" then first = first or c end end
+ok(first == "use wrapper" and W.dead.gaharu, "outside Hollowroot it never pursues a keeper: the wrapper first")
+world({ stage = "account", at = key("Court of the Tree") })
+room(); pump()
+G.command("gaharu"); run(900)
+ok(count("use wrapper") == 0 and W.dead.gaharu, "already in Hollowroot: no trip")
+world({ stage = "account", at = "Antechamber of Sacred Script", brawl = 2 })
+G.command("gaharu"); run(900)
+ok(count("crecall") == 3 and count("use wrapper") == 2 and W.dead.gaharu, "where the wrapper is refused: clan recall (after the fight), then on")
+world({ stage = "account", at = "Antechamber of Sacred Script", clanless = true })
+G.command("gaharu"); run(300)
+ok(logged("doesn't work here") and not G.run().active and count("crecall") < 4, "no clan recall: says why and stops")
 -- a rival pulls you out to a planet, wherever you are: beaten first, then all of it again from there
 local RIVALS = {
   { "The sky splits open as Doppel the Changeling crashes down upon you, wreathed in a blazing aura!", "Doppel the Changeling", "use wrapper" },

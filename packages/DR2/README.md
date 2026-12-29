@@ -23,7 +23,8 @@ The quests of the Second Demon Realm: the young Kaioshin woman's seed bell and t
 and type `dr2 bell`. After that Sir Warp's wormhole lets you through, and `dr2 start` travels by
 itself with Duu's Golden Wrapper (it takes you to Sir Warp's Tail; the wormhole is west). Without a
 wrapper, set your own way: `dr2 travel` must end on the realm's map (the grassy field where `survey`
-lists Hollowroot).
+lists Hollowroot). In an area where the wrapper is refused (the Naga Marsh, for one) it goes to your clan
+hall first (`crecall`).
 
 **The fights:** the Kraken (600 billion), the Warden of the Grove (900 billion), four lieutenants and
 Commander Kessick (150 to 300 billion), and Gaharu (3 trillion). In the camp, each of the five captains
@@ -106,7 +107,7 @@ for the tide when it has to), casts it in the lair and kills the Kraken.
 
 `dr2 gaharu` prepared a real kill on 29 December 2026 (soak, graft, token). It has not dropped a
 celestial piece yet, and the whole run to the loot has not been seen in one go. Nor has carrying on
-after a rival (the rivals' lines are from the logs).
+after a rival (the rivals' lines are from the logs), nor going by `crecall` where the wrapper is refused.
 
 It is built from one whole run of the quests (20 to 26 December 2026), played by hand: the package
 itself has not done them in the game yet. Not seen in that run: what

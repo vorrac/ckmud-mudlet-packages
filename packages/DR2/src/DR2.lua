@@ -61,7 +61,7 @@ do
     timers, trigs = {}, {}
   end
 end
-G.VERSION = "1.3.0"
+G.VERSION = "1.3.1"
 
 G.attack = G.attack or "kill"                     -- starts each fight: `<attack> <keyword>`
 G.travel = G.travel or "use wrapper;w;enter"      -- from anywhere to the Second Demon Realm's map
@@ -257,6 +257,8 @@ local function stepTo(cmd, done, retry, secs)
     { "The door seems to be closed.", no("shut") },
     { "No way!  You're fighting for your life!", no("fight") },
     { "You are a little busy right now!", no("fight") },      -- the wrapper, in a fight
+    { "During a fight? Try 'flee' instead.", no("fight") },   -- the clan recall, in a fight
+    { "A mysterious force prevents the device from working", no("refused") },
     { "You have not been authorized by Sir Warp to enter here.", no("warp") },
   }, secs or 15, no("timeout"))
   send(cmd)
@@ -388,7 +390,7 @@ local LANDING = { Collarhold = "Collarhold Landing", ["Feral Grove"] = "Rootfall
   Hollowroot = "Hollowroot Gate", Brinemaw = "Wrack Landing", ["Camp Blackgut"] = "Blackgut Gate" }
 local function travel(area, done)
   say("To " .. area)
-  local cmds, i, fights, slow = {}, 0, 0, 0
+  local cmds, i, fights, slow, recalls = {}, 0, 0, 0, 0
   for c in G.travel:gmatch("[^;]+") do cmds[#cmds + 1] = c:match("^%s*(.-)%s*$") end
   local function enter()
     stepTo("enter", function(room)
@@ -407,7 +409,17 @@ local function travel(area, done)
     end)
     send("survey")
   end
-  local function nxt()
+  local nxt
+  -- the wrapper is refused in some areas (the Naga Marsh, Jaco's): it works from the clan hall
+  local function recall()
+    recalls = recalls + 1
+    if recalls > 100 then return fail("Stuck in a fight") end
+    stepTo("crecall", function() i = 0; nxt() end, function(why)
+      if why == "fight" then return after("walk", 3, recall) end
+      fail("`" .. cmds[1] .. "` doesn't work here, and crecall took you nowhere: leave this area, then try again")
+    end)
+  end
+  nxt = function()
     i = i + 1
     if i > #cmds then return fly() end
     stepTo(cmds[i], nxt, function(why)
@@ -416,6 +428,10 @@ local function travel(area, done)
         if fights > 100 then return fail("Stuck in a fight") end
         i = i - 1
         return after("walk", 3, nxt)
+      end
+      if why == "refused" and i == 1 and recalls == 0 then
+        say("`" .. cmds[1] .. "` doesn't work in this area: clan recall first")
+        return recall()
       end
       -- no answer in time: a fight's commands can hold the first one back, so give it a few more goes
       if why == "timeout" and i == 1 and slow < 4 then
@@ -475,11 +491,14 @@ local function pursue(who, label, done, missing)
   end
   try()
 end
--- pursue inside an area, travelling there first when they can't be sensed from here
+-- pursue inside an area, travelling there first when they can't be sensed from here.
+-- For Hollowroot `where` tells first whether you are in it: from outside, `pursue keeper` runs off after
+-- any other keeper (the Naga Script Keeper, a raid boss deep in the Naga Marsh). `where` hasn't been seen in
+-- the other areas, so there it is still pursue first.
 local function reach(who, label, area, done)
-  pursue(who, label, done, function()
-    travel(area, function() pursue(who, label, done) end)
-  end)
+  local function go() travel(area, function() pursue(who, label, done) end) end
+  if area ~= "Hollowroot" then return pursue(who, label, done, go) end
+  ask("where", "^Hollowroot:", 4, function() pursue(who, label, done, go) end, go)
 end
 local function toKeeper(done) reach("keeper", "the temple keeper", "Hollowroot", done) end
 

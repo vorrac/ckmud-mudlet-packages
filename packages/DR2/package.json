@@ -1,6 +1,6 @@
 {
   "name": "DR2",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "title": "Second Demon Realm quests: the seed bell, The Empty Cradle and Camp Blackgut",
   "description": "Does the quests of the Second Demon Realm. `dr2 bell`: the young Kaioshin woman's seed bell, which opens Sir Warp's wormhole. `dr2 start`: the temple keeper's quest, The Empty Cradle (the vault, Nalen, the Kraken's bell, the Grove's cutting, the fort ledger, the boathouse, the old reader and Gaharu). Reads the temple token and the keeper, so it carries on from any step. `dr2 camp`: Camp Blackgut, the five captains' favours up to Gubb's discharge; `dr2 stu`: Majin Stu and the last report. `dr2 gaharu` fights Gaharu again with a grafted cutting, for celestial loot. `dr2 fisher` does the old fisher's side quest. Type `dr2 help`.",
   "author": "Vorrac",
