@@ -49,6 +49,8 @@ r = read(); took(); r.line("a"); wait(3); ok(#sent == 1 and took() == "", "promp
 r.line(page(1, 2)); ok(#sent == 0, "that prompt late: already turned"); r.line("b"); r.line(END); wait(1); ok(good and got:find("b"), "done")
 
 r = read(); took(); r.line("a"); wait(30); ok(got == "a" and good == false and calls == 1, "never ends: gives what came")
+r = read({ tries = 10 }); r.line("a"); wait(25); ok(calls == 0, "tries: waits longer for a game that's behind")
+r.line("b"); r.line(END); wait(1); ok(good and got:find("b"), "  and takes the late list")
 r = read(); r.line("a"); r.stop(); r.line(END); wait(30); ok(calls == 0, "stopped: silence")
 r = read({ cmd = "equipment", last = { "^You are using:" }, settle = 1 }); r.line("You are using:"); r.line("x"); wait(1)
 ok(good and got == "You are using:,x", "a list with only a heading")

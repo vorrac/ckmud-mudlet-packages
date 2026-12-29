@@ -10,12 +10,13 @@
 --
 -- done gets every line that came (page prompts left out); ok is false when the list never ended.
 -- Optional: last = patterns that end the list (default: the inventory lists' closing line; a heading
--- will do for a list without one), settle = seconds of peace after it, send = your own send.
+-- will do for a list without one), settle = seconds of peace after it, send = your own send,
+-- tries = 3-second waits without the end before giving up (default 3; more for a game that's behind).
 -- Packages that need it list this file first in package.json's "scripts".
 function CKMudPager(o)
   local PROMPT = "%[ Return to continue, .*page number %((%d+)/(%d+)%) %]"
   local REFUSED = "Valid commands while paging are"
-  local SETTLE, WAIT, TRIES = o.settle or 0.5, 3, 3
+  local SETTLE, WAIT, TRIES = o.settle or 0.5, 3, o.tries or 3
   local last = o.last or { "^To see additional inventory use:" }
   local send = o.send or send
   local setT, killT = o.tempTimer or tempTimer, o.killTimer or killTimer

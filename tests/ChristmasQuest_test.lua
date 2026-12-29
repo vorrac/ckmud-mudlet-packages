@@ -407,6 +407,32 @@ xmas.set.giftAt = getEpoch() - 600
 xmas.start(); run(60)
 ok(#sent == 2 and sent[2] == "inventory" and LOG:find("No Ticket to the Polar Express in your inventory. Roshi Clause's present is already collected, the next one in 23h 50m", 1, true), "present collected and no ticket: stops and says so")
 
+-- a game that's behind (queued attacks): the list and the bag answer late (27 and 28 December 2026 logs)
+do
+  local plain = respond
+  fresh(); sent, LOG = {}, ""; W.ticket = true
+  xmas.set.giftAt = getEpoch() - 600
+  respond = function(c) if c ~= "inventory" and c ~= "" then plain(c) end end
+  xmas.start("ticket"); run(25)
+  ok(not LOG:find("No Ticket", 1, true) and count("inventory") == 1, "inventory 25 s late: still waiting")
+  respond = plain; plain("inventory"); run(30)
+  ok(has("give polar conductor"), "  the ticket on it is found")
+  xmas.stop(true)
+  fresh(); sent, LOG = {}, ""; W.ticket = true
+  respond = function(c) if c ~= "inventory" and c ~= "" then plain(c) end end
+  xmas.start("ticket"); run(90)
+  ok(LOG:find("The game never showed your inventory", 1, true) and not LOG:find("No Ticket", 1, true), "no inventory at all: says that, not `no ticket`")
+  xmas.stop(true)
+  fresh(); sent, LOG = {}, ""; W.ticket, W.bagTicket = false, true
+  xmas.command("set", "bag cabinet")
+  respond = function(c) if c ~= "get polar cabinet" then plain(c) end end
+  xmas.start("ticket"); run(20)
+  ok(has("get polar cabinet") and not LOG:find("No Ticket", 1, true), "the bag 20 s late: still waiting")
+  respond = plain; plain("get polar cabinet"); run(30)
+  ok(has("give polar conductor"), "  its ticket goes to the Conductor")
+  xmas.stop(true); xmas.command("set", "bag none")
+end
+
 -- a present collected in the whole-event run: remembered
 fresh(); sent, LOG = {}, ""
 xmas.start(); run(60)

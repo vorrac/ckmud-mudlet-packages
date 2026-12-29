@@ -481,6 +481,40 @@ ok(count("use wrapper") == 4, "in a fight the wrapper waits")
 ok(logged("Loot: Saplight [Set]") and not logged("Gaharu is gone"), "nobody by that name mid-fight is not the end of it: it stays and loots")
 ok(W.prepared and W.dead.gaharu and logged("Gaharu is dead"), "dr2 gaharu: soaked, grafted and killed")
 ok(count("kill grafted") == 1 and count("say report") == 0 and not G.run().active, "his new graft is cut down, and no report this time")
+-- a rival pulls you out to a planet, wherever you are: beaten first, then all of it again from there
+local RIVALS = {
+  { "The sky splits open as Doppel the Changeling crashes down upon you, wreathed in a blazing aura!", "Doppel the Changeling", "use wrapper" },
+  { "Slenk the Konatsu flies out of nowhere and attacks you!", "Slenk the Konatsu", "say nakoru" },
+  -- the nemesis: the game cuts this line in the middle of the name
+  { "The air falls deathly still. A crushing killing intent washes over you as Khonsu the Sphinxian ", "Khonsu the Sphinxian", "soak cutting" },
+  { "The sky splits open as Vala the Human crashes down upon you, wreathed in a blazing aura!", "Vala the Human", "look token" },
+}
+for _, r in ipairs(RIVALS) do
+  world({ stage = "account" })
+  local plain, jumped, during, up = respond, false, 0, false
+  local key1 = r[2]:match("^%S+"):lower()
+  respond = function(c)
+    if up and c ~= "kill " .. key1 then during = during + 1 end
+    if c == r[3] and not jumped then
+      jumped, up = true, true
+      W.soaked, W.prepared, W.at = nil, nil, "a lush forest"
+      say(r[1]); room(); say("You are attacked and lose the trail!", "[Target: " .. r[2] .. "] [Rage: 0%]")
+      for t = 5, 45, 5 do later(t, function() say("[Target: " .. r[2] .. "] [Rage: 20%]") end) end
+      return later(50, function() up = false; dead(r[2]) end)
+    end
+    return plain(c)
+  end
+  G.command("gaharu"); run(1500)
+  respond = plain
+  ok(jumped and during == 0 and count("kill " .. key1) == 1, "a rival at `" .. r[3] .. "`: fought back once, nothing else sent meanwhile")
+  ok(W.prepared and W.dead.gaharu and logged("Loot: Saplight [Set]") and not logged("stopped"), "  then on to Gaharu, killed and looted")
+end
+world({ stage = "account" })
+G.command("gaharu"); run(5); G.line(RIVALS[1][1]); run(20)
+ok(count("kill doppel") == 2, "a rival with no fight prompt is attacked again")
+G.command("stop"); G.line("Doppel the Changeling is dead!  R.I.P."); local n0 = #sent; run(60)
+ok(#sent == n0, "dr2 stop during a rival: it doesn't start again")
+
 world({ stage = "account", dead = { gaharu = true } })
 G.command("gaharu"); later(600, function() W.dead.gaharu = nil end); run(1500)
 ok(W.prepared and W.dead.gaharu and count("soak cutting") == 1, "Gaharu not up: waits at the pool and soaks only once he is")

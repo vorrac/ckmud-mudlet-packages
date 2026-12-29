@@ -61,7 +61,7 @@ do
     timers, trigs = {}, {}
   end
 end
-G.VERSION = "1.2.2"
+G.VERSION = "1.3.0"
 
 G.attack = G.attack or "kill"                     -- starts each fight: `<attack> <keyword>`
 G.travel = G.travel or "use wrapper;w;enter"      -- from anywhere to the Second Demon Realm's map
@@ -929,6 +929,7 @@ local function again()
       watch("graft", { { "The new graft reaches its roots toward Gaharu", function() send(G.attack .. " grafted"); return "keep" end } })
       watch("graftDead", { { "grafted Kaioshin is dead!", function() send(G.attack .. " gaharu"); return "keep" end } })
       fight("gaharu", { "Gaharu the Rootfather" }, function()
+        run.won = true      -- only the loot is left: a rival now doesn't start it all over
         listen(3, function(lines)
           local loot = {}
           for _, l in ipairs(lines) do
@@ -1442,6 +1443,32 @@ local function begin(job)
 end
 G.begin = begin
 
+-- A rival (or your nemesis) on the way to Gaharu. The game pulls you out to a planet for it, even from inside
+-- Hollowroot, so there is nothing to pick up where it was: beat it, then the way there and a new cutting.
+-- The first word of the name is enough (the game cuts the nemesis' line in the middle of it)
+local RIVAL = { "^The sky splits open as (%S+)", "^(%S+) .*flies out of nowhere and attacks you!",
+  "^The air falls deathly still%. A crushing killing intent washes over you as (%S+)" }
+local function rival(l)
+  if run.job ~= "gaharu" or run.rival or run.won then return end
+  local who
+  for _, p in ipairs(RIVAL) do who = who or l:match(p) end
+  if not who then return end
+  clearAll()
+  run.rival, run.stage = who, "a rival (" .. who .. ")"
+  say("Rival: " .. who .. ". Fighting back, then on to Gaharu")
+  local function hit()      -- again only while no fight prompt shows up
+    send(G.attack .. " " .. who:lower())
+    after("rivalhit", 15, hit)
+  end
+  watch("rivalon", { { "^%[Target: ", function() after("rivalhit", 15, hit); return "keep" end } })
+  watch("rival", { { function(t) return t:sub(1, #who + 1) == who .. " " and has(t, " is dead!") end, function()
+    clearAll()
+    say("Rival down: on to Gaharu")
+    after("rivaldead", 3, function() begin("gaharu") end)
+  end } }, 1200, function() fail("The fight with " .. who .. " didn't end in 20 minutes") end)
+  hit()
+end
+
 -- every line from the game
 function G.line(l)
   if l:find("^Status:%s") and G.prev then
@@ -1455,6 +1482,7 @@ function G.line(l)
   if run.list then run.list.line(l) end
   if run.heard then run.heard[#run.heard + 1] = l end
   if l == "You are dead!  You are sent to the Next Dimension." then return fail("You died") end
+  rival(l)
   local keys = {}
   for key in pairs(run.watch) do keys[#keys + 1] = key end
   table.sort(keys)

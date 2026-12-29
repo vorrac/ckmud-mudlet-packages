@@ -342,8 +342,9 @@ local function findTicket(done)
   run.retry = function() findTicket(done) end   -- a rival jumped in: read it again after
   stopTimer()
   run.wait, run.handler = "the inventory", nil
-  -- every page of it (tools/shared/CKMudPager.lua)
-  run.list = CKMudPager({ cmd = "inventory", tempTimer = tempTimer, killTimer = killTimer, done = function(lines)
+  -- every page of it (tools/shared/CKMudPager.lua). With attacks still queued the answer can take half a
+  -- minute, for the list as for the bag: wait for it, late is not the same as no ticket
+  run.list = CKMudPager({ cmd = "inventory", tries = 19, tempTimer = tempTimer, killTimer = killTimer, done = function(lines, whole)
     run.list = nil
     local open, found = false, false
     for _, l in ipairs(lines) do
@@ -351,9 +352,12 @@ local function findTicket(done)
       elseif l:find(X.INV_END, 1, true) then open = false
       elseif open and l:find(X.TICKET, 1, true) then found = true end
     end
+    if not found and not whole then
+      return fail("The game never showed your inventory (busy with queued commands?): try xmas from ticket again in a moment")
+    end
     if found or S.bag == "" then return done(found) end
     send("get polar " .. S.bag)
-    waitFor("the " .. S.bag, 6, function(t)
+    waitFor("the " .. S.bag, 45, function(t)
       if t:find("You get " .. X.TICKET, 1, true) then done(true); return true end
     end, function() done(false) end)
   end })

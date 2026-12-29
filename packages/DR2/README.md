@@ -94,6 +94,9 @@ tokens and zenni.
 4. `look token`: unless it says the preparation is accepted, it stops **without** fighting him.
 5. The fight (three forms, a graft to cut down in each), then `get all` and a list of the loot. It does one fight each time; type it again for the next.
 
+A rival or your nemesis can jump you at any point, and the game pulls you out to a planet for it. It
+fights back, and once the rival is dead it goes back to Hollowroot and prepares a new cutting.
+
 ## The old fisher
 
 `dr2 fisher` mends the net, gets the bait from the smoker, dresses it in the four sea caves (waiting
@@ -102,7 +105,8 @@ for the tide when it has to), casts it in the lair and kills the Kraken.
 ## Not confirmed
 
 `dr2 gaharu` prepared a real kill on 29 December 2026 (soak, graft, token). It has not dropped a
-celestial piece yet, and the whole run to the loot has not been seen in one go.
+celestial piece yet, and the whole run to the loot has not been seen in one go. Nor has carrying on
+after a rival (the rivals' lines are from the logs).
 
 It is built from one whole run of the quests (20 to 26 December 2026), played by hand: the package
 itself has not done them in the game yet. Not seen in that run: what
