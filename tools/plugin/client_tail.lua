@@ -1,6 +1,8 @@
 -- CKMud client plugin card, the last script of every plugin built by tools/build_plugins.py.
 -- build_plugins.py puts `local PLUGIN = {...}` (from the package's package.json "plugin" block)
--- in front of this. In Mudlet (mud.plugin missing) it does nothing.
+-- in front of this, and writes the id and version into the mud.plugin.register call as plain strings:
+-- the phone apps read them from the source without running it, and refuse to replace a plugin whose
+-- id is a variable. In Mudlet (mud.plugin missing) it does nothing.
 --
 -- Registers the plugin (Plugins dashboard card: Help, Stop, status line, help) and, for packages
 -- that walk or fight, takes plugin control before the first command: every send waits until the
@@ -17,7 +19,7 @@ if type(mud) == 'table' and type(mud.plugin) == 'table' and type(CKShim) ~= 'tab
   for _, a in ipairs(actions) do regActions[#regActions + 1] = { key = a.key, label = a.label } end
 
   local P = mud.plugin.register {
-    api = 1, id = ID, name = PLUGIN.name, version = PLUGIN.version,
+    api = 1, id = '@PLUGIN_ID@', name = PLUGIN.name, version = '@PLUGIN_VERSION@',
     description = PLUGIN.description,
     actions = regActions,
     help = { summary = PLUGIN.summary, commands = commands },

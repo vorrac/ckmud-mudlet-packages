@@ -54,7 +54,7 @@ do
     timers, trigs = {}, {}
   end
 end
-G.VERSION = "1.0.1"
+G.VERSION = "1.0.2"
 
 G.attack = G.attack or "kill"                     -- starts each fight: `<attack> <keyword>`
 G.travel = G.travel or "warp"                      -- "warp", or your own commands to this realm's map

@@ -61,7 +61,7 @@ do
     timers, trigs = {}, {}
   end
 end
-G.VERSION = "1.3.1"
+G.VERSION = "1.3.2"
 
 G.attack = G.attack or "kill"                     -- starts each fight: `<attack> <keyword>`
 G.travel = G.travel or "use wrapper;w;enter"      -- from anywhere to the Second Demon Realm's map

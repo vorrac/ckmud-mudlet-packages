@@ -126,6 +126,17 @@ def build_custom(name, m, p):
             "description": field("description") or plain(m["description"])}
 
 
+def card(settings):
+    """client_tail.lua with its settings in front, and the id and version as literals in the
+    mud.plugin.register call (see the note at its top)."""
+    code = read(os.path.join(TOOLS, "client_tail.lua"))
+    for mark, key in (("'@PLUGIN_ID@'", "id"), ("'@PLUGIN_VERSION@'", "version")):
+        if code.count(mark) != 1:
+            raise ValueError(f"client_tail.lua: expected {mark} exactly once")
+        code = code.replace(mark, lua(settings[key]))
+    return "local PLUGIN = " + lua(settings) + "\n" + code
+
+
 def build_one(name):
     pkg_dir, m = build.manifest(name)
     p = m.get("plugin")
@@ -144,8 +155,7 @@ def build_one(name):
             "commands": p.get("commands") or [[p["help"], "List every command"]],
         }
         head = {"name": "CKMud client compatibility", "code": read(os.path.join(TOOLS, "client_head.lua"))}
-        tail = {"name": "CKMud plugin card",
-                "code": "local PLUGIN = " + lua(settings) + "\n" + read(os.path.join(TOOLS, "client_tail.lua"))}
+        tail = {"name": "CKMud plugin card", "code": card(settings)}
         omit = p.get("omit", {})
         _, xml = build.package_xml(name, before=[head], after=[tail], omit_scripts=omit.get("scripts", ()),
                                    omit_aliases=omit.get("aliases", ()), update=False)

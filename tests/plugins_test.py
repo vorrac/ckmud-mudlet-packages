@@ -69,6 +69,19 @@ def expand(aliases, command):
     return None
 
 
+def literal_identity(scripts, pid, version):
+    """The id and version must be plain strings in the one mud.plugin.register call: the phone apps read
+    them without running the plugin, and refuse to update a plugin whose id they can't read."""
+    calls = [m for _, code in scripts for m in re.findall(r"mud\.plugin\.register\s*\(?\s*\{(.*?)\}", code, re.S)]
+    if len(calls) != 1:
+        return f"{len(calls)} mud.plugin.register calls, expected 1"
+    for key, want in (("id", pid), ("version", version)):
+        m = re.search(r"\b" + key + r"\s*=\s*(['\"])([^'\"]*)\1\s*[,;}]", calls[0] + "}")
+        if not m or m.group(2) != want:
+            return f"{key} is not the plain string {want!r} in mud.plugin.register"
+    return None
+
+
 def main():
     luas = [l for l in ("lua5.1", "lua5.4", "lua") if shutil.which(l)]
     if "lua5.4" in luas and "lua" in luas:
@@ -82,6 +95,10 @@ def main():
         manifest = json.load(open(os.path.join(ROOT, "packages", entry["package"], "package.json")))
         p = manifest["plugin"]
         scripts, aliases, triggers = parts(os.path.join(PLUGINS, pid + ".xml"))
+        problem = literal_identity(scripts, pid, entry["version"])
+        if problem:
+            print(f"FAIL {pid}: {problem}")
+            failed += 1
         commands = [c for c in (p.get("help"), p.get("stop")) + tuple(a[1] for a in p.get("actions", [])) if c]
         spec = {
             "name": pid, "id": pid, "version": entry["version"],
