@@ -95,7 +95,11 @@ local function arrive(v)
   setRoom(v)
   if W.following and v ~= from then say("Watcher Kalo has arrived.") end
   if v == 19700 then
-    if not next(W.guards) and not W.agreed then
+    if W.locked then   -- Vorricer, 31 December: Porunga already killed on this remort
+      say("Elder Moru exhales deeply.")
+      tempTimer(3, function() say("Elder Moru says, 'Namek breathes easier because of you.'") end)
+      tempTimer(15, function() say("Elder Moru says, 'Unlock your potential with Elder Guru and in the arena run by Bashura, then come") end)
+    elseif not next(W.guards) and not W.agreed then
       say("Elder Moru asks, 'The land cries out...can you not feel it, Tester?'")
       say("Elder Moru says, 'Will you stop them? say 'I will' if you want to help.'")
     elseif W.allDone then say("Elder Moru asks, 'Namek's savior, welcome! If you have the five relics for the Ascension, I can help you in the summoning of Ultimate Omega Porunga. You could kill it for sport! Would you like that?'")
@@ -153,6 +157,10 @@ respond = function(c)
   local here = MSDP.Room.vnum
   if W.sitting and c ~= "stand" then W.sentWhileSitting = W.sentWhileSitting + 1 end
   local d = MOVES[c]
+  if d and W.ambush and here == 19839 and d == "s" and W.ambush > 0 then   -- Naga Enforcers jump in
+    W.ambush = W.ambush - 1
+    return say("No way!  You're fighting for your life!")
+  end
   if d then
     if W.sitting then return say("You can't do that while sitting.") end
     if here == 19782 or here == 19799 or here == 19824 or here == 19826 or here == 19849 then
@@ -179,12 +187,17 @@ respond = function(c)
     if to == 19860 then say("The barrier lowers curiously as something craves what you may be carrying.") end
     return arrive(to)
   end
+  if c == "look" and W.lag and not W.lagged and here == W.lag then   -- the answer comes late
+    W.lagged = true
+    return tempTimer(3, function() respond("look") end)
+  end
   if c == "look" then
     say(N.ROOMS[here] and N.ROOMS[here][1] or "Somewhere")
     say("Obvious exits:")
     for name, n in pairs(W.mobs[here] or {}) do
       if n > 0 then say((n > 1 and ("[" .. n .. "] ") or "") .. (name:find("Zaal") and "[RAID] " or "") .. name .. " stands here.") end
     end
+    if W.floor and W.floor[here] then say(W.floor[here] .. " was carelessly left here.") end
     if here == W.tablet then say("Ritual Tablet was carelessly left here.") end
     if W.following then say("Watcher Kalo scans the surroundings, alert for threats yet to come.") end
     if here == 19839 and W.crestOnFloor then say("Fallen Namekian Crest was carelessly left here.") end
@@ -249,9 +262,13 @@ respond = function(c)
   if c == "stand" then W.sitting = false; return say("You stand up.") end
   if c == "get tablet" and here == W.tablet then W.carry["Ritual Tablet"] = true; W.tablet = nil; return say("You get Ritual Tablet.") end
   if c == "get all.crest" and W.crestOnFloor then W.crestOnFloor = false; W.carry["Fallen Namekian Crest"] = true; return say("You get Fallen Namekian Crest.") end
+  if c == "get seal" and W.floor and W.floor[here] then
+    W.carry[W.floor[here]] = true; say("You get " .. W.floor[here] .. "."); W.floor[here] = nil; return
+  end
   if c == "get seal" and W.sealOnFloor then W.carry[W.sealOnFloor] = true; say("You get " .. W.sealOnFloor .. "."); W.sealOnFloor = nil; return end
   if c == "say yes" and here == 19700 then
     say("You say, 'yes'")
+    if W.refuses then return end
     for _, s in ipairs(N.SEALS) do if not W.carry[s] then return say("Elder Moru says, 'You do not seem to have the five relics.'") end end
     for _, s in ipairs(N.SEALS) do W.carry[s] = nil end
     say("Elder Moru arranges the relics in a circle."); say("Elder Moru says, 'It is done.'")
@@ -407,6 +424,48 @@ run(5)
 say("You are dead!  You are sent to the Next Dimension.")
 run(2)
 ok(LOG:find("You died") ~= nil and not N.run().active, "dying stops the run")
+
+-- ---------------------------------------------------------------- Elder Moru after a Porunga kill: the relic all the same
+local ALL = { pell = true, kalo = true, torin = true, naava = true, rek = true }
+sent, LOG = {}, ""
+reset({ guards = ALL }); W.locked = true
+N.command("farm"); run(3 * 3600)
+ok(count("kill zaal") == 1 and count("say yes") == 1 and W.carry["Dragon Ascension Relic"],
+  "Moru's \"Namek breathes easier\": the seals are collected and the relic asked for anyway")
+sent, LOG = {}, ""
+reset({ guards = ALL, start = 19710 }); W.locked = true; W.refuses = true
+for _, s in ipairs(N.SEALS) do W.carry[s] = true end
+N.command("relic"); run(120)
+ok(count("say yes") == 1 and LOG:find("didn't forge the relic") and not N.run().active, "  no relic after that: stops")
+
+-- ---------------------------------------------------------------- a late answer to look
+sent, LOG = {}, ""
+reset({ guards = ALL }); W.allDone = true; W.lag = 19799
+N.command("farm"); run(3 * 3600)
+ok(W.lagged and not LOG:find("isn't up") and W.carry["Dragon Ascension Relic"], "a late look: the boss is still seen")
+
+-- ---------------------------------------------------------------- the seal picked up some other way
+sent, LOG = {}, ""
+reset({ guards = ALL }); W.allDone = true; W.mobs[19824] = {}
+N.command("farm")
+for _ = 1, 4000 do run(1); if count("kill kraxxis") > 0 or MSDP.Room.vnum == 19812 then break end end
+W.carry["Seal of Sacred Spirit"] = true; say("You get Seal of Sacred Spirit.")
+run(3 * 3600)
+ok(not LOG:find("Kraxxis isn't up") and W.carry["Dragon Ascension Relic"], "a seal already in hand: its boss is left alone")
+
+-- ---------------------------------------------------------------- the boss is dead, its seal still lies there
+sent, LOG = {}, ""
+reset({ guards = ALL }); W.allDone = true; W.floor = {}
+for _, b in pairs(N.BOSSES) do W.mobs[b.room] = {}; W.floor[b.room] = b.seal end
+N.command("farm"); run(3 * 3600)
+ok(W.carry["Dragon Ascension Relic"] and not LOG:find("isn't up") and count("get seal") == 5,
+  "a dead boss with its seal on the floor: the seal is picked up")
+
+-- ---------------------------------------------------------------- attacked again right at the gate
+sent, LOG = {}, ""
+reset({ guards = ALL }); W.allDone = true; W.ambush = 3
+N.command("farm"); run(3 * 3600)
+ok(W.ambush == 0 and not LOG:find("stayed shut") and W.carry["Dragon Ascension Relic"], "a fight at the gate: waits and goes in after it")
 
 -- the pager on: the inventory in two pages, the seals on the second
 do

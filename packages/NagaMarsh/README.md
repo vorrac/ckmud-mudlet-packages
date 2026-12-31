@@ -39,10 +39,13 @@ Needs **MSDP**, since every walk goes by room number. The CKMud clients have it 
 
    A guardian who says "I have put my faith in you" is already done and is skipped; it remembers
    this per character. Each boss: through the antechamber (the seal opens the way), kill it,
-   `get seal`, `up` back to the guardian. A boss that isn't up is skipped, and at the end it tells
+   `get seal`, `up` back to the guardian. A boss that is already dead is skipped,
+   but its seal is picked up if it still lies there, and at the end it tells
    you which seals are still missing.
 4. **The relic:** with the five seals loose in your inventory, `say yes` to Elder Moru for the
-   Dragon Ascension Relic.
+   Dragon Ascension Relic. Stay with him until he hands it over (about half a minute):
+   leaving earlier can cost you the seals. After a Porunga kill he talks about Elder Guru first, but
+   still makes the relic.
 5. **The altar:** to the Altar of Dragon Ascension (the relic lowers the barrier), fight Ascended
    Guardian Drakkorym until he is dead (as the Ascended or the Corrupted one), then `put relic porunga`.
 6. **Ultimate Omega Porunga** rises and roams the Namek map: `pursue porunga` until it finds him,

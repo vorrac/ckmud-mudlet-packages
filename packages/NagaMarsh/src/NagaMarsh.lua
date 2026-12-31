@@ -66,7 +66,7 @@ do
     timers, trigs = {}, {}
   end
 end
-N.VERSION = "1.2.2"
+N.VERSION = "1.4.3"
 
 N.attack = N.attack or "kill"     -- starts each fight: `<attack> <keyword>`
 N.area   = N.area or nil        -- optional area attack for the marshlings (two or more in a room)
@@ -405,7 +405,8 @@ local function say(msg) info("cyan", msg) end
 -- ---------------------------------------------------------------- walking
 -- A step is done when MSDP says we are in the next room. A refused step is tried again; a fight in
 -- the way ("No way!  You're fighting for your life!") waits until it is over.
-local function walkTo(target, done)
+-- enough(): optional, true once there is no need to get there any more
+local function walkTo(target, done, enough)
   local blocked, retries, recalls = 0, 0, 0
   local step
   -- Stuck where no walk leads out (the maze, past it, the Devouring Mire): recall and fly back in
@@ -426,7 +427,7 @@ local function walkTo(target, done)
   step = function()
     if not run.active then return end
     local here = room()
-    if here == target then return done() end
+    if here == target or (enough and enough()) then return done() end
     if here == MIRE then return recover("In the Devouring Mire") end
     if not inZone(here) then return fail("Not in the Naga Marsh (" .. tostring(here) .. ")") end
     local p = N.path(here, target)
@@ -461,8 +462,13 @@ N.walkTo = walkTo
 local function scan(names, cb)
   run.looking = {}
   send("look")
-  after("scan", 1.5, function()
+  local waits = 0
+  local function read()
     local lines = run.looking or {}
+    -- the answer isn't here yet (a slow attack before it): an empty room and a late one are not the same
+    local came = false
+    for _, l in ipairs(lines) do came = came or l:find("^Obvious exits:") ~= nil end
+    if not came and waits < 4 then waits = waits + 1; return after("scan", 1.5, read) end
     run.looking = nil
     local counts = {}
     for _, l in ipairs(lines) do
@@ -477,7 +483,8 @@ local function scan(names, cb)
       end
     end
     cb(counts, lines)
-  end)
+  end
+  after("scan", 1.5, read)
 end
 
 -- One fight: `<attack> <keyword>` until one of `names` is dead. absent() when it isn't here.
@@ -862,44 +869,65 @@ bossRun = function(key, done)
     watch("up", {}, 15, function() if room() ~= b.room then done() else fail("Couldn't leave " .. rname(b.room)) end end)
     send("up")
   end
+  local function getSeal()
+    if N.held[b.seal] then return leave(true) end
+    watch("get", { { "You get " .. b.seal, function() leave(true) end } }, 8, function()
+      info("yellow", "No " .. b.seal .. " picked up: `get seal` by hand if it's on the floor")
+      leave(true)
+    end)
+    send("get seal")
+  end
   local function lair()
-    scan({ b.name }, function(counts)
-      if (counts[b.name] or 0) == 0 then return leave(false) end
+    if N.held[b.seal] then return leave(true) end
+    scan({ b.name }, function(counts, lines)
+      if N.held[b.seal] then return leave(true) end
+      if (counts[b.name] or 0) == 0 then
+        -- already dead, but its seal can still lie there (Vorricer, 31 December: all five)
+        for _, l in ipairs(lines) do if has(l, b.seal .. " was carelessly left here.") then return getSeal() end end
+        return leave(false)
+      end
       say("Fighting " .. b.name)
       fight(b.key, { b.name }, function()
-        after("loot", 1.5, function()
-          if N.held[b.seal] then return leave(true) end
-          watch("get", { { "You get " .. b.seal, function() leave(true) end } }, 8, function()
-            info("yellow", "No " .. b.seal .. " picked up: `get seal` by hand if it's on the floor")
-            leave(true)
-          end)
-          send("get seal")
-        end)
+        after("loot", 1.5, getSeal)
       end, function() leave(false) end)
     end)
   end
-  local function gate()
+  local fights = 0
+  local gate
+  gate = function()
     walkTo(b.from, function()
+      if N.held[b.seal] then return done() end
       run.onRoom = function(v)
         if v == b.room then run.onRoom = nil; unwatch("gate"); after("lair", 1, lair) end
       end
-      watch("gate", {}, 8, function()
+      watch("gate", {
+        -- others in the room attacked: wait until they're dead, then try again
+        { "No way!  You're fighting for your life!", function()
+            run.onRoom = nil
+            fights = fights + 1
+            if fights > 40 then return fail("Stuck in a fight at the gate to " .. b.name) end
+            after("gate", 4, gate)
+          end },
+      }, 8, function()
         run.onRoom = nil
         if room() == b.room then return lair() end
         fail("The gate to " .. b.name .. " stayed shut: its guardian's seal is missing")
       end)
       send(LONG[b.dir])
-    end)
+    end, function() return N.held[b.seal] end)
   end
   if room() == b.room then return lair() end
   if not b.guard then return gate() end
   walkTo(b.guard.room, function()
+    if N.held[b.seal] then return done() end
     scan({ b.guard.name }, function(counts)
+      if N.held[b.seal] then return done() end
+      if room() == b.room then return lair() end
       if (counts[b.guard.name] or 0) == 0 then return gate() end
       say("Fighting " .. b.guard.name .. " first")
       fight(b.guard.key, { b.guard.name }, function() after("guard", 1.5, gate) end, gate)
     end)
-  end)
+  end, function() return N.held[b.seal] end)
 end
 
 -- ---------------------------------------------------------------- the stages in order
@@ -935,6 +963,11 @@ nextStage = function()
   relic()
 end
 
+-- Once you've killed Ultimate Omega Porunga, Elder Moru greets you with "Namek breathes easier because of you."
+-- and sends you to Elder Guru, but `say yes` still gets the relic (Vorricer, 31 December). Stay with him until
+-- he hands it over: leaving after the yes lost the seals that same day.
+local EASIER = "Elder Moru says, 'Namek breathes easier because of you.'"
+
 -- Elder Moru turns the five seals into the Dragon Ascension Relic: `say yes`
 relic = function()
   run.stage = "relic"
@@ -964,7 +997,8 @@ relic = function()
     { "Elder Moru says, 'You do not seem to have the five relics.'", function()
         fail("Elder Moru doesn't see the five seals (carry them loose, not in a bag)")
       end },
-  }, 40, function() fail("Elder Moru didn't forge the relic") end)
+    { EASIER, yes },
+  }, 90, function() fail("Elder Moru didn't forge the relic") end)
 end
 
 -- The altar: Ascended Guardian Drakkorym (he turns into Corrupted Guardian Drakkorym), then the relic
