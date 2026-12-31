@@ -8,10 +8,12 @@ each character keeps its own progress.
 
 | Command | What it does |
 |---|---|
-| `gom start` | Finds Glorio (`pursue glorio`), hears what he wants next and does it, then on to the next job |
+| `gom start` | Goes to the Third Demon Realm if you're elsewhere (see below), finds Glorio (`pursue glorio`), hears what he wants next and does it, then on to the next job |
 | `gom <job>` | One job and on from there: `thieves`, `neva`, `ball`, `kuu`, `sift`, `conduits`, `duu`, `arinsu`, `key` (or `bow`, `teeth`, `shaft`), `forge`, `degesu`, `king` |
 | `gom status` | Seal fragments, conduits, Duu, Arinsu, key pieces |
 | `gom attack <cmd>` | The command that starts each fight, sent as `<cmd> <keyword>` (default `kill`, saved) |
+| `gom powerup <n>` | `powerup` this often in Degesu's room before the King (default 2, 0 for none, saved) |
+| `gom heal <%>\|off` | During the King's fight BossHelpers' `boss vitamin` waits until you are below this (default 40, saved); your own setting is back afterwards |
 | `gom chocolate on\|off` | Buy a slab of chocolate (50,000 tokens) and `say chocolate` to Majin Duu before the fight (default on, saved) |
 | `gom suppress on\|off` | `suppress 1` while walking Kadan Castle, so Juggernaut (Hollow Emberway) leaves you be; powers back up (`suppress`) before every fight and at Glorio (default on, saved) |
 | `gom reset` | Forget this character's fragments, conduits and the rest |
@@ -19,6 +21,10 @@ each character keeps its own progress.
 | `gom update` | Update GomahQuest to the latest release |
 
 ## How it works
+
+Start from anywhere: outside the realm it sends `touch pride` (Pride of King Kadan, lands in Kadan
+Castle), or without it goes by Duu's Golden Wrapper and Sir Warp's south wormhole
+(`use wrapper`, `s`, `s`, `w`, `enter`).
 
 Glorio says where you are whenever you arrive (or on `say progress`), so `gom start` always picks
 up from the right job:
@@ -37,20 +43,23 @@ up from the right job:
 Fights are `<attack> <keyword>` (`de thief`, `de kuu`, `de warden`, ...). "The Magic Collar
 tightens around your neck!" is answered with `struggle`.
 
-### Unconfirmed
+### The key, Degesu and the King
 
-These come from hints, not from a run yet; tell Vorrac what the game says:
-
-- **The blacksmith** (Royal Forge, east wing) only works for guards: it buys a Gendarmerie collar
-  from the scrap peddler (`buy collar`, 25,000,000 zenni) if you have none, kills palace guards at
-  the Palace Hatch until one drops a visor, wears both and says `collar toss`. If he doesn't hand
-  you the mended key it stops and shows what he said.
-- **Degesu** past the crimson wall north of the Throne Room Approach, then **King Gomah** on his
-  throne. The collar is worn for the King (it keeps his Magic Collar off).
+- **The blacksmith** (Royal Forge, east wing) only works for guards: it kills palace guards at the
+  Palace Hatch until one drops a visor, wears it (and tells you what came off your face for it) and
+  says `collar toss`. Only if he still refuses does it buy and wear a Gendarmerie collar (25,000,000
+  zenni).
+- **Degesu**, north of the Throne Room Approach: the key opens the crimson lock once and for all.
+  After that `gom degesu` pursues him straight from the open world.
+- **King Gomah**, north of Degesu. It answers his Magic Collar with `struggle`. He punishes healing in
+  front of him, so it powers up twice first and has `boss vitamin` heal you later than usual.
+- After each of them it kills the Gendarmerie Enforcers that are left and sends `get all`; the first
+  time it then goes to Glorio for the reward. Both come back about 20 minutes after they fall:
+  `gom degesu` fights them again.
 
 ## The map
 
-The rooms and exits come from Vorricer's walks (10-12 December 2026): the Rust Market, the back
+The rooms and exits come from Vorricer's walks (10-26 December 2026): the Rust Market, the back
 streets, the slums and the badlands by name, the Hatch Road walked straight through, and the
 palace (where most rooms are called Palace Hall, East Wing Corridor or Statue Walk) by place, from
 the Gate to Gomah's Hideout and the Throne Wing Landing. Lost somewhere it doesn't know, it pursues

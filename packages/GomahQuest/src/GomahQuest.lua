@@ -12,11 +12,10 @@
 --   the three pieces of the gallery key: the Bow in the portrait where the King shares (inspect
 --     portrait, cut portrait), the Teeth in a crunchy cake (search cake in the King's Snack Pantry),
 --     the Shaft swallowed by the prisoner (kill the Honour Warden, unchain prisoner)
--- Unconfirmed (not in our logs yet, from the clan's hints): the royal blacksmith mends the key
--- for a guard (a Gendarmerie collar and a palace guard visor on, `say collar toss`), then Degesu
--- at the throne room doors and King Gomah himself.
+--   the royal blacksmith (east wing) mends it for anyone in a palace guard visor who says
+--     `collar toss`; then Degesu at the throne room doors, King Gomah, and Glorio's reward
 --
--- Everything else comes from Vorricer's own run (10-12 December 2026 logs): the lines, the
+-- All of it comes from Vorricer's own runs (10-26 December 2026 logs): the lines, the
 -- commands and the walks. The map is the room names and exits seen on those walks; a walk checks
 -- each room's name (the line above "Status:") as it goes. MSDP only names the character, so each
 -- one keeps its own progress.
@@ -67,10 +66,12 @@ do
     timers, trigs = {}, {}
   end
 end
-G.VERSION = "1.2.2"
+G.VERSION = "1.4.0"
 
 G.attack = G.attack or "kill"        -- starts each fight: `<attack> <keyword>`
 G.chocolate = G.chocolate ~= false -- buy a slab (50,000 tokens) and `say chocolate` to Majin Duu
+G.powerups = G.powerups or 2       -- `powerup` this often before the King (each about +25% powerlevel, -25% ki)
+if G.heal == nil then G.heal = 40 end -- BossHelpers' `boss vitamin at` during the King's fight (false: leave it)
 G.suppress = G.suppress ~= false   -- `suppress 1` through Kadan Castle, so Juggernaut leaves you be
 local FILE = (type(getMudletHomeDir) == "function" and getMudletHomeDir() or ".") .. "/gomahquest.lua"
 G.progress = G.progress or {}      -- [character] = { sift = {}, conduits = {}, hatch = true, ... }
@@ -124,7 +125,8 @@ local function info(color, msg) out("\n<" .. color .. ">[gom] " .. msg .. "\n") 
 G.info = info
 local function save()
   if type(table.save) == "function" then
-    pcall(table.save, FILE, { attack = G.attack, chocolate = G.chocolate, suppress = G.suppress, progress = G.progress })
+    pcall(table.save, FILE, { attack = G.attack, chocolate = G.chocolate, suppress = G.suppress, progress = G.progress,
+      powerups = G.powerups, heal = G.heal })
   end
 end
 do
@@ -132,6 +134,8 @@ do
   if type(table.load) == "function" and fileExists(FILE) then pcall(table.load, FILE, t) end
   if t.attack then G.attack = t.attack end
   if t.chocolate ~= nil then G.chocolate = t.chocolate end
+  if t.powerups then G.powerups = t.powerups end
+  if t.heal ~= nil then G.heal = t.heal end
   if t.suppress ~= nil then G.suppress = t.suppress end
   if type(t.progress) == "table" then G.progress = t.progress end
 end
@@ -392,7 +396,24 @@ local function unwatch(key)
   if w and w.timer then killTimer(w.timer) end
   run.watch[key] = nil
 end
+-- The King punishes healing, so BossHelpers' auto vitamin waits longer while he's fought
+local function healLess()
+  local BT = rawget(_G, "BossHelpers")
+  if not G.heal or type(BT) ~= "table" or not tonumber(BT.vitAt) or BT.vitAt <= G.heal then return end
+  run.vitAt = BT.vitAt
+  run.vitLow = G.heal
+  BT.vitAt = G.heal
+end
+local function healAgain()
+  local BT = rawget(_G, "BossHelpers")
+  if run.vitAt and type(BT) == "table" and BT.vitAt == run.vitLow then   -- else you changed it meanwhile
+    BT.vitAt = run.vitAt
+    if type(BT.save) == "function" then pcall(BT.save) end
+  end
+  run.vitAt = nil
+end
 local function clearAll()
+  healAgain()
   for k in pairs(run.watch) do unwatch(k) end
   for _, t in pairs(run.timers or {}) do killTimer(t) end
   run.timers = {}
@@ -586,6 +607,47 @@ local function unsuppress(done)
 end
 G.inKadan = inKadan
 
+-- Into the realm from anywhere else: `touch pride` (Pride of King Kadan) lands in Kadan Castle, from where
+-- everyone in the realm can be pursued. Without it Duu's Golden Wrapper to Sir Warp's Tail: its west side
+-- has three wormholes, the First Demon Realm's two north of the landing, the Second's right beside it and
+-- the Third's two south (all three walked in the logs).
+local function inRealm()
+  local here = roomName() or ""
+  if inKadan() or here:find("^Hatch Road") then return true end
+  for _, r in pairs(MAP) do if r.name == here then return true end end
+  return false
+end
+G.inRealm = inRealm
+-- send `cmd`: moved(room) when a room shows, stuck() when none does
+local function hop(cmd, moved, stuck)
+  local function off() run.onRoom = nil; unwatch("hop") end
+  run.onRoom = function() off(); after("hop", 0.5, function() moved(roomName() or "") end) end
+  watch("hop", {
+    { "You have not been authorized by Sir Warp to enter here.", function() off(); fail("Sir Warp won't let you into the Third Demon Realm yet") end },
+    { "Alas, you cannot go that way...", function() off(); stuck() end },
+  }, 5, function() off(); stuck() end)
+  send(cmd)
+end
+local function reach(done)
+  if inRealm() then return done() end
+  local function nope() fail("Couldn't get to the Third Demon Realm (no Pride of King Kadan or Duu's Golden Wrapper here?): go there first") end
+  local function warp()
+    hop("use wrapper", function(room)
+      if room ~= "Sir Warp's Tail" then return nope() end
+      local way, i = { "south", "south", "west", "enter" }, 0
+      local function on()
+        i = i + 1
+        if way[i] then return hop(way[i], on, nope) end
+        run.node = nil
+        done()
+      end
+      on()
+    end, nope)
+  end
+  say("To the Third Demon Realm")
+  hop("touch pride", function() if inKadan() then done() else warp() end end, warp)
+end
+
 -- One fight: `<attack> <keyword>` until one of `names` is dead. absent() when it isn't here.
 local function fight(key, names, done, absent)
   local pats = {}
@@ -675,7 +737,7 @@ end
 
 -- ---------------------------------------------------------------- the jobs
 local glorio, neva, thieves, spectacles, tamagami, kuu, sift, hatch, conduits, duu, arinsu, key
-local bow, teeth, shaft, forgeKey, degesu, king
+local bow, teeth, shaft, forgeKey, degesu, king, finished
 
 -- Glorio says where you are when you arrive (or on `say progress`)
 local GLORIO = {
@@ -692,10 +754,18 @@ local GLORIO = {
   { "Majin Duu sits at the lab door", function() return duu() end },
   { "Arinsu's keycard!", function() return key() end },
   { "Still no key?", function() return key() end },
-  { "Degesu guards the throne room doors", function() return key() end },
+  -- without "Still no key?" before it, the key is whole
+  { "Degesu guards the throne room doors", function() mine().key = true; save(); return degesu() end },
+  { "A piece of the King's own cape!", function() return finished() end },
+  { "The throne is empty, for now", function() return finished() end },
 }
 local function fromGlorio(lines, asked)
-  for _, g in ipairs(GLORIO) do if heard(lines, g[1]) then return g[2]() end end
+  for i, g in ipairs(GLORIO) do
+    if heard(lines, g[1]) then
+      if i <= 5 then mine().key, mine().done = nil, nil; save() end   -- the start of the quest: a new round of it
+      return g[2]()
+    end
+  end
   if asked then return fail("Glorio said nothing I know (say progress to him and tell Vorrac what he says)") end
   listen(3, function(more) fromGlorio(more, true) end)
   send("say progress")
@@ -1156,12 +1226,12 @@ shaft = function()
   intoPalace(function() walkTo(P.alcove, look) end)
 end
 
--- Unconfirmed from here on (clan hints, not seen in our logs yet)
--- The royal blacksmith only works for guards: a Gendarmerie collar (the scrap peddler, `buy collar`,
--- 25,000,000 zenni) and a palace guard visor (the guards drop it) on, then `say collar toss`.
+-- The royal blacksmith only works for guards: a palace guard visor on (the guards at the hatch drop it),
+-- then `say collar toss`. The Gendarmerie collar alone didn't convince him ("It is junk."), so it is only
+-- bought (the scrap peddler, `buy collar`, 25,000,000 zenni) if he refuses the visor.
 local function needVisor(done)
   if G.held.visor then return done() end
-  say("A palace guard visor: fighting the guards at the palace hatch (unconfirmed)")
+  say("A palace guard visor: fighting the guards at the palace hatch")
   local kills = 0
   watch("visor", { { "^You get (.*visor.*)", function() G.held.visor = true end } })
   local function more()
@@ -1180,23 +1250,35 @@ local function needVisor(done)
 end
 forgeKey = function()
   run.stage = "forge"
-  local function wearAndAsk()
+  local collared, off = false, nil
+  local ask
+  local function collar()
+    collared = true
+    local function wear() send("wear gendarmerie"); after("wear", 2, ask) end
+    if G.held["Gendarmerie collar"] then return wear() end
+    say("He wants the collar too: buying one from the scrap peddler (25,000,000 zenni)")
+    walkTo(P.square, function()
+      watch("collar", { { "You now have a barely used Gendarmerie collar.", function()
+        G.held["Gendarmerie collar"] = true; after("go", 1, wear)
+      end } }, 6, function() fail("Couldn't buy a Gendarmerie collar (25,000,000 zenni)") end)
+      send("buy collar")
+    end)
+  end
+  ask = function()
     intoPalace(function()
       walkTo(P.forge, function()
-        send("wear gendarmerie")
-        send("wear visor")
-        listen(6, function(lines)
-          for _, l in ipairs(lines) do
-            if (has(l, "You receive") or has(l, "You now have") or has(l, "hands you")) and has(l, "ey") then
+        local refused = false
+        watch("smith", {
+          { "Who are YOU? This forge is for the Gendarmerie", function() refused = true; return "keep" end },
+          { "There. Keep it off the collar toss court this time.", function()
               mine().key = true; save()
-              say("The blacksmith answered: " .. l)
-              return degesu()
-            end
-          end
-          G.stop(true)
-          info("yellow", "This step is unconfirmed. The blacksmith said:")
-          for _, l in ipairs(lines) do if has(l, "blacksmith") or has(l, "Key") then out("<grey>  " .. l .. "\n") end end
-          info("yellow", "Tell Vorrac what happened. Once the key is whole, gom degesu goes on.")
+              info("green", "The gallery key is whole" .. (off and (". Your " .. off .. " came off for the visor: wear it again") or ""))
+              after("next", 2, degesu)
+            end },
+        }, 12, function()
+          if refused and not collared then return collar() end
+          fail(refused and "The blacksmith won't work for you, even with the visor and the collar on"
+            or "The blacksmith didn't mend the key (do you carry all three pieces?)")
         end)
         send("say collar toss")
       end)
@@ -1204,51 +1286,98 @@ forgeKey = function()
   end
   inventory(function()
     if mine().key then return degesu() end
-    say("To the royal blacksmith to mend the key (unconfirmed step)")
-    local function collar(done)
-      if G.held["Gendarmerie collar"] then return done() end
-      walkTo(P.square, function()
-        watch("collar", { { "You now have a barely used Gendarmerie collar.", function()
-          G.held["Gendarmerie collar"] = true; after("go", 1, done)
-        end } }, 6, function() fail("Couldn't buy a Gendarmerie collar (25,000,000 zenni)") end)
-        send("buy collar")
-      end)
-    end
-    collar(function() needVisor(wearAndAsk) end)
-  end)
-end
-
--- Degesu at the throne room doors, then King Gomah (unconfirmed). The collar keeps Gomah's Magic
--- Collar off you; `struggle` breaks it if it lands anyway.
-degesu = function()
-  run.stage = "degesu"
-  say("Degesu at the throne room doors (unconfirmed)")
-  intoPalace(function()
-    walkTo(P.approach, function()
-      watch("wall", { { "A wall of crimson ki blocks the way north", function()
-        unwatch("step"); run.onRoom = nil
-        fail("The crimson wall still blocks the throne room (the key isn't whole yet)")
-      end } }, 15)
-      stepTo("north", P.antechamber, function(name)
-        if name ~= "Degesu's Antechamber" then return fail("The way north to Degesu stays shut (the key?)") end
-        fight("degesu", { "Degesu" }, function() after("king", 3, king) end, function() after("king", 1, king) end)
-      end, function() fail("The way north to Degesu stays shut (the key?)") end)
+    say("To the royal blacksmith to mend the key")
+    needVisor(function()
+      watch("off", { { "^You stop using (.*)%.$", function(_, what) off = what end } }, 3)
+      send("wear palace")
+      after("wear", 3, ask)
     end)
   end)
 end
+
+-- Degesu at the throne room doors, then King Gomah. Once the crimson lock has opened, `pursue degesu`
+-- leads all the way in. Both are back about 20 minutes after they fall.
+local RESPAWN = "Degesu and the King come back about 20 minutes after they fall"
+local ENFORCER = { "Gendarmerie Enforcer" }
+-- After a boss: the guards he called, then what he dropped
+local function loot(done)
+  after("loot", 2, function()
+    clearRoom(ENFORCER, { ["Gendarmerie Enforcer"] = "enforcer" }, function()
+      send("get all")
+      after("looted", 1.5, done)
+    end)
+  end)
+end
+-- `powerup` G.powerups times: a failed one again, on without it if the game doesn't answer
+local function powerUp(done)
+  local got, tries = 0, 0
+  local function try()
+    if got >= G.powerups or tries >= G.powerups + 6 then return done() end
+    tries = tries + 1
+    watch("powerup", {
+      { "You begin screaming, and your aura expands as you power up.", function() got = got + 1; after("powerup", 1, try) end },
+      { "You seem to accomplish nothing but alot of screaming.", function() after("powerup", 1, try) end },
+    }, 5, done)
+    send("powerup")
+  end
+  try()
+end
+degesu = function()
+  run.stage = "degesu"
+  say("Degesu at the throne room doors")
+  local function hit()
+    run.node = P.antechamber
+    fight("degesu", { "Degesu" }, function() loot(king) end, function() after("king", 1, king) end)
+  end
+  local function walkIn()
+    intoPalace(function()
+      walkTo(P.approach, function()
+        watch("wall", { { "A wall of crimson ki blocks the way north", function()
+          unwatch("step"); run.onRoom = nil
+          mine().key = nil; save()
+          fail("The crimson wall still blocks the throne room (the key isn't whole yet)")
+        end } }, 15)
+        stepTo("north", P.antechamber, function(name)
+          if name ~= "Degesu's Antechamber" then return fail("The way north to Degesu stays shut (the key?)") end
+          hit()
+        end, function() fail("The way north to Degesu stays shut (the key?)") end)
+      end)
+    end)
+  end
+  if not mine().key or (locate() or ""):find("^wing:") then return walkIn() end
+  local function go() pursue("degesu", "Degesu", hit, { missing = walkIn }) end
+  if inKadan() then return suppress(go) end
+  go()
+end
 king = function()
   run.stage = "king"
-  say("King Gomah (unconfirmed)")
-  send("wear gendarmerie")
-  stepTo("north", P.throne, function()
-    fight("gomah", { "King Gomah" }, function()
-      local p = mine()
-      p.kings = (p.kings or 0) + 1
-      save()
-      G.stop(true)
-      info("green", "King Gomah is down. Tell Glorio (say progress) and tell Vorrac what happened!")
-    end, function() fail("King Gomah isn't on his throne") end)
-  end, function() fail("The way north to King Gomah stays shut") end)
+  say("King Gomah (don't heal in front of him: he hits back hard for it)")
+  local function won()
+    healAgain()
+    local p = mine()
+    p.kings = (p.kings or 0) + 1
+    save()
+    loot(function()
+      info("green", "King Gomah is down (" .. p.kings .. " so far)")
+      if p.done then return finished() end
+      glorio()
+    end)
+  end
+  local function hit()
+    healLess()
+    fight("gomah", { "King Gomah" }, won, function() fail("King Gomah isn't on his throne. " .. RESPAWN) end)
+  end
+  if roomName() == "Throne of the Demon King" then return hit() end
+  powerUp(function()
+    stepTo("north", P.throne, hit, function() fail("The way north to King Gomah stays shut") end)
+  end)
+end
+-- Glorio has paid (or had already): nothing left but fighting them again
+finished = function()
+  mine().done, mine().key = true, true
+  save()
+  G.stop(true)
+  info("green", "The quest is done. " .. RESPAWN .. ": gom degesu fights them again")
 end
 
 -- ---------------------------------------------------------------- starting
@@ -1263,9 +1392,11 @@ local function begin(job)
   G.stop(true)
   run.active = true
   local function go()
-    inventory(function()
-      if job then return JOBS[job]() end
-      glorio()
+    reach(function()
+      inventory(function()
+        if job then return JOBS[job]() end
+        glorio()
+      end)
     end)
   end
   if roomName() then return go() end
@@ -1293,7 +1424,8 @@ function G.line(l)
   if run.list then run.list.line(l) end
   if run.heard then run.heard[#run.heard + 1] = l end
   if l == "You are dead!  You are sent to the Next Dimension." then return fail("You died") end
-  if has(l, "The Magic Collar tightens around your neck! Type struggle to break free!") then send("struggle") end
+  -- "A Magic Collar SNAPS shut around your neck!", then "The Magic Collar tightens around your neck!" each round
+  if has(l, "around your neck! Type struggle to break free!") then send("struggle") end
   local keys = {}
   for key in pairs(run.watch) do keys[#keys + 1] = key end
   table.sort(keys)
@@ -1337,6 +1469,8 @@ G.HELP = {
   { "gom status",           "Fragments, conduits, Duu, Arinsu, key pieces" },
   { "gom attack <cmd>",     "The command that starts each fight (now: `<cmd> <keyword>`)" },
   { "gom chocolate on|off", "Buy a slab (50,000 tokens) and say chocolate to Majin Duu first" },
+  { "gom powerup <n>",      "powerup this often before King Gomah (2; 0 for none)" },
+  { "gom heal <%>|off",     "Against the King, boss vitamin (BossHelpers) waits until you're below this (40)" },
   { "gom suppress on|off",  "suppress 1 through Kadan Castle so Juggernaut leaves you be (on)" },
   { "gom reset",            "Forget this character's fragments, conduits and the rest" },
   { "gom update",           "Update this package" },
@@ -1344,8 +1478,9 @@ G.HELP = {
 function G.help()
   info("cyan", "Glorio's quest against King Gomah " .. G.VERSION .. ":")
   for _, h in ipairs(G.HELP) do out(string.format("<white>  %-22s<grey>%s\n", h[1], h[2])) end
-  out("<grey>  Start at the Rust Market in the Third Demon Realm. The blacksmith, Degesu and the King are\n"
-    .. "  unconfirmed: they come from hints, not from a run yet.\n")
+  out("<grey>  Start anywhere: it goes to the Third Demon Realm by itself (touch pride, or Duu's Golden\n"
+    .. "  Wrapper). Quest done? gom degesu fights Degesu and the King again (back about 20 minutes\n"
+    .. "  after they fall).\n")
 end
 
 function G.command(c, arg)
@@ -1361,6 +1496,17 @@ function G.command(c, arg)
   if c == "suppress" then
     if arg == "on" or arg == "off" then G.suppress = arg == "on"; save() end
     return info("white", "Suppress through Kadan Castle (Juggernaut): " .. (G.suppress and "on" or "off"))
+  end
+  if c == "powerup" then
+    local n = tonumber(arg)
+    if n and n >= 0 and n <= 5 then G.powerups = math.floor(n); save() end
+    return info("white", "Powerups before King Gomah: " .. G.powerups)
+  end
+  if c == "heal" then
+    local n = tonumber(((arg or ""):gsub("%%", "")))
+    if arg == "off" then G.heal = false; save()
+    elseif n and n > 0 and n < 100 then G.heal = n; save() end
+    return info("white", "Against King Gomah boss vitamin heals " .. (G.heal and ("below " .. G.heal .. "%") or "as usual"))
   end
   if c == "chocolate" then
     if arg == "on" or arg == "off" then G.chocolate = arg == "on"; save() end

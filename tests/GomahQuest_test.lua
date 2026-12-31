@@ -1,8 +1,7 @@
 -- GomahQuest: Glorio's quest against King Gomah. Run from the repo root: lua tests/GomahQuest_test.lua
 -- A model of the Third Demon Realm: the package's own map (plus the Hatch Road, Kadan Castle and the
 -- Abandoned Village), what stands in each room, and the lines Glorio, Neva and the rest say in
--- Vorricer's 10-12 December 2026 logs. The blacksmith, Degesu and King Gomah lines are made up
--- (that part of the quest is unconfirmed).
+-- Vorricer's 10-26 December 2026 logs.
 local now, id, timers, inbox, sent = 0, 0, {}, {}, {}
 local respond
 local handlers = {}
@@ -31,6 +30,9 @@ local function run(secs)
   end
 end
 local function ok(c, what) assert(c, what); print("OK  " .. what) end
+-- this character's saved progress, whatever name it is kept under (the phone clients have none)
+local function saved() local _, p = next(gomah.progress); return p or {} end
+local function save1(p) gomah.progress = setmetatable({}, { __index = function(t, k) rawset(t, k, p); return p end }) end
 local function sentHas(s) for _, c in ipairs(sent) do if c == s then return true end end end
 local function count(s) local n = 0 for _, c in ipairs(sent) do if c == s then n = n + 1 end end return n end
 dofile("tools/shared/CKMudPager.lua")
@@ -72,9 +74,10 @@ local ROAD = { "Hatch Road Marker", "Hatch Road", "Hatch Road", "Hatch Road Mark
 local LONG = { north = "n", south = "s", east = "e", west = "w", up = "u", down = "d" }
 local KEYS = { thief = "a demon thief", kuu = "Majin Kuu", tamagami = "Tamagami Number Three", captain = "a Gendarmerie captain",
   patrol = "a Gendarmerie patrol", guard = "a palace guard", duu = "Majin Duu", arinsu = "Dr. Arinsu",
-  warden = "the Honour Warden", degesu = "Degesu", gomah = "King Gomah" }
+  warden = "the Honour Warden", degesu = "Degesu", gomah = "King Gomah", enforcer = "Gendarmerie Enforcer" }
 local function name(at)
   if MAP[at] then return MAP[at].name end
+  if at:find("^tail:%d") then return "Sir Warp's Tail" elseif at:find("^tail:") then return "Wormhole" end
   return at:match("^[^:]+:(.*)$") or at
 end
 local function mobs(at) W.mobs[at] = W.mobs[at] or {}; return W.mobs[at] end
@@ -132,6 +135,10 @@ local function glorioGreets()
       say("Glorio says, 'Only Degesu stands between you and the King now. He guards the throne room doors and will not let anyone past while he breathes.'")
     end
   elseif g == "key" then
+    if W.kingDead and not W.paid then
+      W.paid = true
+      return say("Glorio says, 'A piece of the King's own cape! He fled through a warp to another Demon Realm, and his")
+    elseif W.paid then return say("Glorio says, 'The throne is empty, for now. Gomah is cowering in another Demon Realm. He will be ") end
     if not W.keyWhole then say("Glorio says, 'Still no key? Walk the gallery and keep your ears open. The servants and guards gossip about everything.'") end
     say("Glorio says, 'Degesu guards the throne room doors. Beat him, then go straight on to the King.'")
   end
@@ -153,7 +160,8 @@ local function dies(n)
   say(n .. " is dead!  R.I.P.")
   if n == "the Honour Warden" then say("a collared demon prisoner rattles his chains weakly and croaks: Please... 'unchain prisoner'... I have something for you...") end
   if n == "a palace guard" and not W.carry.visor then W.carry.visor = true; say("You get a palace guard visor from the corpse of a palace guard.") end
-  if n == "King Gomah" then W.kingDead = true end
+  if n == "King Gomah" then W.kingDead = true; W.loot = true; mobs(W.at)["Gendarmerie Enforcer"] = 2 end
+  if n == "Degesu" then W.loot = true end
 end
 local function move(d)
   local at = W.at
@@ -217,6 +225,14 @@ local function reset(opts)
   enter(opts.start or "Lantern Stalls")
 end
 respond = function(c)
+  if W.at:find("^tail:") then
+    if c == "south" then return enter(W.at == "tail:0" and "tail:1" or "tail:2") end
+    if c == "west" then return enter(W.at == "tail:2" and "tail:third" or "tail:other") end
+    if c == "enter" and W.at == "tail:third" then
+      if W.barred then return say("You have not been authorized by Sir Warp to enter here.") end
+      say("You step through the portal."); return enter("Warp Landing")
+    end
+  end
   local d = LONG[c] or (c:match("^[nsewud]$") and c)
   if d then return move(d) end
   if c == "look" then
@@ -243,8 +259,23 @@ respond = function(c)
     W.suppressed = true
     return say("You suppress your powerlevel to 1.")
   end
+  -- the ways into the realm: the Pride of King Kadan, or Duu's Golden Wrapper and Sir Warp's wormholes
+  if c == "touch pride" then
+    if not W.pride then return say("You do not see that here.") end
+    say("You touch Pride of King Kadan and get sucked into a portal, eventually reappearing in Kadan Castle.")
+    return enter("kadan:Kadan Castle: Gatehouse")
+  end
+  if c == "use wrapper" then
+    if not W.wrapper then return say("You do not have that item.") end
+    say("You use Duu's Golden Wrapper and suddenly vanish!"); return enter("tail:0")
+  end
   local who = c:match("^pursue (%a+)$")
   if who then
+    if W.at:find("^far:") then
+      -- another Glorio, on Kami's Lookout
+      if who == "glorio" then enter("far:lookout"); return say("You have successfully tracked down Glorio!") end
+      return say("You can't seem to sense " .. who .. "'s ki from here.")
+    end
     say("You begin tracking " .. who .. "'s ki...")
     -- Juggernaut in Kadan Castle's Hollow Emberway jumps anyone passing at full power
     local inK = W.at:find("^kadan:") or W.at:find("^av")
@@ -269,6 +300,9 @@ respond = function(c)
       enter("kadan:Kadan Castle: Throne Chamber")
       return say("You have successfully tracked down King Kadan!")
     end
+    if who == "degesu" and (mobs("wing:0,6")["Degesu"] or 0) > 0 and W.keyWhole then
+      enter("wing:0,6"); return say("You have successfully tracked down Degesu!")
+    end
     return say("You sense no ki.")
   end
   local key = c:match("^kill (%a+)$")
@@ -276,10 +310,19 @@ respond = function(c)
     if W.suppressed then W.foughtSuppressed = true end
     local n = KEYS[key]
     if not n or (mobs(W.at)[n] or 0) < 1 then return say("They aren't here.") end
-    if n == "King Gomah" then say("The Magic Collar tightens around your neck! Type struggle to break free!") end
+    if n == "King Gomah" then W.vitAtKing = BossHelpers and BossHelpers.vitAt end
+    if n == "Degesu" then W.vitAtDegesu = BossHelpers and BossHelpers.vitAt end
+    if n == "King Gomah" then say("A Magic Collar SNAPS shut around your neck! Type struggle to break free!") end
     return dies(n)
   end
   if c == "kill prisoner" then W.prisonerKilled = true; return end
+  if c == "get all" then if W.loot then W.loot = nil; W.looted = (W.looted or 0) + 1 end return end
+  if c == "powerup" then
+    W.powerTries = (W.powerTries or 0) + 1
+    if W.powerTries == 1 then return say("You seem to accomplish nothing but alot of screaming.") end
+    W.powered = (W.powered or 0) + 1; W.poweredAt = name(W.at)
+    return say("You begin screaming, and your aura expands as you power up.")
+  end
   if c == "struggle" then W.struggled = true; return end
   if c == "knock" then
     if W.carry["Neva's spectacles"] then
@@ -390,11 +433,18 @@ respond = function(c)
     return say("You wrench the chains loose. The prisoner sags, coughs, coughs harder, and spits a long gold rod into your hand: Shaft of the Gallery Key!")
   end
   if c == "wear gendarmerie" and W.carry["a barely used Gendarmerie collar"] then W.collarOn = true; return say("You wear a barely used Gendarmerie collar around your neck.") end
-  if c == "wear visor" and W.carry.visor then W.visorOn = true; return say("You wear a palace guard visor on your head.") end
+  if c == "wear palace" and W.carry.visor then
+    W.visorOn = true
+    say("You are already wearing something on your face."); say("You stop using An Ancient Samurai Mengu.")
+    return say("You wear a palace guard visor on your face.")
+  end
   if c == "say collar toss" and W.at == "hall:5,0" then
-    if W.collarOn and W.visorOn and W.carry["Bow of the Gallery Key"] and W.carry["Teeth of the Gallery Key"] and W.carry["Shaft of the Gallery Key"] then
+    if (W.collarOn or not W.smithWantsCollar) and W.visorOn and W.carry["Bow of the Gallery Key"] and W.carry["Teeth of the Gallery Key"] and W.carry["Shaft of the Gallery Key"] then
       W.keyWhole = true
-      return say("The royal blacksmith grumbles, fits the three pieces together and hands you the Gallery Key.")
+      say("the royal blacksmith says, 'Collar toss! I KNEW it. The captain banned that game twice. Fine, fine. ")
+      say("the royal blacksmith tosses the three pieces into the fire and pumps the bellows until the coals ")
+      say("the royal blacksmith says, 'There. Keep it off the collar toss court this time. The door to Degesu's")
+      return say("hall knows this key.'")
     end
     return say("the royal blacksmith says, 'Who are YOU? This forge is for the Gendarmerie. Out, before I collar you myself.'")
   end
@@ -423,9 +473,12 @@ ok(W.cuts == 1, "only the portrait where the King shares was cut")
 ok(W.carry["Bow of the Gallery Key"] and W.carry["Teeth of the Gallery Key"] and W.carry["Shaft of the Gallery Key"],
   "the Bow, the Teeth and the Shaft of the Gallery Key")
 ok(not W.prisonerKilled, "the prisoner was never attacked")
-ok(W.carry.visor and W.collarOn and W.visorOn, "a visor from the palace guards, collar and visor worn (unconfirmed step)")
-ok(W.keyWhole, "the blacksmith mended the key (unconfirmed step)")
-ok(W.kingDead and W.struggled, "Degesu and King Gomah, struggling out of the Magic Collar (unconfirmed step)")
+ok(W.carry.visor and W.visorOn and not sentHas("buy collar"), "a visor from the palace guards worn, no collar bought")
+ok((LOG or ""):find("An Ancient Samurai Mengu", 1, true) ~= nil, "says what the visor replaced")
+ok(W.keyWhole, "the blacksmith mended the key")
+ok(W.kingDead and W.struggled, "Degesu and King Gomah, struggling out of the Magic Collar")
+ok(W.looted == 2, "get all after Degesu and after the King")
+ok(W.paid and saved().done and mobs("wing:0,7")["Gendarmerie Enforcer"] == 0, "the King's guards cleared, then Glorio's reward")
 ok((LOG or ""):find("King Gomah is down") ~= nil, "says King Gomah is down")
 ok(not G.run().active, "stopped at the end")
 
@@ -489,7 +542,82 @@ run(5)
 ok(sentHas("inventory") and sentHas("pursue glorio"), "then carries on: inventory, off to Glorio")
 G.stop(true)
 
+-- ---------------------------------------------------------------- the quest over again (a remort)
+G.stop(true); sent, LOG = {}, ""
+reset()
+save1({ sift = {}, conduits = {}, key = true, done = true })
+G.command("start"); run(20)
+ok(not saved().key and not saved().done, "Glorio starts over: the old key and the finished quest are forgotten")
+
+-- ---------------------------------------------------------------- once the key is whole
+local HAVE = { glorio = "key", neva = "done", seal = true, hatchOpen = true, duuDown = true, start = "Lantern Stalls" }
+G.stop(true); sent, LOG = {}, ""
+reset(HAVE); W.keyWhole = true
+save1({ sift = {}, conduits = {}, hatch = true, duu = true, arinsu = true })
+G.command("start"); run(900)
+ok(W.kingDead and not sentHas("inspect portrait") and not sentHas("say collar toss"), "Glorio without \"Still no key?\": the key is whole, straight to Degesu")
+sent, LOG = {}, ""
+reset(HAVE); W.keyWhole = true; W.paid = true
+save1({ sift = {}, conduits = {}, hatch = true, duu = true, arinsu = true, key = true, done = true })
+G.command("degesu"); run(900)
+ok(W.kingDead and sentHas("pursue degesu") and not sentHas("pursue glorio") and not sentHas("up"), "gom degesu again: pursues him, then the King, no trip to Glorio")
+sent, LOG = {}, ""
+reset(HAVE); W.keyWhole = true; W.kingDead = true; W.paid = true
+save1({ sift = {}, conduits = {}, key = true })
+G.command("start"); run(120)
+ok(LOG:find("20 minutes") ~= nil and not G.run().active, "Glorio's empty throne: finished, says the respawn")
+sent, LOG = {}, ""
+reset(HAVE); W.keyWhole = true; W.paid = true
+mobs("wing:0,6")["Degesu"] = 0; mobs("wing:0,7")["King Gomah"] = 0
+save1({ sift = {}, conduits = {}, hatch = true, key = true, done = true })
+G.command("degesu"); run(900)
+ok(LOG:find("20 minutes") ~= nil and not G.run().active, "neither is up: says when they're back")
+-- a blacksmith who still refuses with the visor on: the collar too
+sent, LOG = {}, ""
+reset({ glorio = "key", neva = "done", seal = true, hatchOpen = true, duuDown = true, start = "Lantern Stalls",
+  carry = { ["Bow of the Gallery Key"] = true, ["Teeth of the Gallery Key"] = true, ["Shaft of the Gallery Key"] = true } })
+W.smithWantsCollar = true
+save1({ sift = {}, conduits = {}, hatch = true, duu = true, arinsu = true })
+G.command("forge"); run(1500)
+ok(count("buy collar") == 1 and W.collarOn and W.keyWhole, "refused with the visor on: buys and wears the collar, asks again")
+
+-- ---------------------------------------------------------------- from outside the realm
+local WON = { sift = {}, conduits = {}, hatch = true, duu = true, arinsu = true, key = true, done = true }
+local function away(opts)
+  sent, LOG = {}, ""
+  for k, v in pairs(HAVE) do if opts[k] == nil then opts[k] = v end end
+  opts.start = "far:Capsule Corp"
+  reset(opts); W.keyWhole = true; W.paid = true
+  save1(WON)
+  G.command("degesu"); run(900)
+end
+away({ pride = true, wrapper = true })
+ok(W.kingDead and not sentHas("use wrapper") and sentHas("suppress 1") and not W.juggernaut and not W.foughtSuppressed,
+  "gom degesu from Capsule Corp: touch pride, suppressed out of Kadan Castle, Degesu and the King")
+ok(W.powered == 2 and W.powerTries == 3 and W.poweredAt == "Degesu's Antechamber", "two powerups before the King (a failed one again), in Degesu's room")
+local vitSaves = 0
+BossHelpers = { vitAt = 65, save = function() vitSaves = vitSaves + 1 end }
+away({ pride = true })
+ok(W.vitAtDegesu == 65 and W.vitAtKing == 40 and BossHelpers.vitAt == 65 and vitSaves == 1, "boss vitamin: 40% for the King only, 65% again after")
+BossHelpers.vitAt = 30
+away({ pride = true })
+ok(W.vitAtKing == 30 and BossHelpers.vitAt == 30, "a lower setting of your own is left alone")
+BossHelpers.vitAt = 65
+G.command("heal", "off"); G.command("powerup", "0")
+away({ pride = true })
+ok(W.vitAtKing == 65 and not W.powered and W.kingDead, "gom heal off, gom powerup 0: neither")
+G.command("heal", "40"); G.command("powerup", "2")
+BossHelpers = nil
+away({ wrapper = true })
+ok(W.kingDead and sentHas("enter"), "no Pride of King Kadan: the wrapper and the south wormhole")
+away({ wrapper = true, barred = true })
+ok(not W.kingDead and not G.run().active and LOG:find("Sir Warp won't let you", 1, true) ~= nil, "Sir Warp refuses: stops and says so")
+away({})
+ok(not G.run().active and LOG:find("Third Demon Realm", 1, true) ~= nil and not sentHas("pursue glorio"),
+  "neither item: stops and says where to go, no other Glorio pursued")
+
 -- the crimson wall without the key
+G.progress = {}
 sent, LOG = {}, ""
 reset({ start = "wing:0,4", glorio = "key" })
 W.at = "wing:0,4"
