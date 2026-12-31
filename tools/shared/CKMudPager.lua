@@ -14,7 +14,7 @@
 -- tries = 3-second waits without the end before giving up (default 3; more for a game that's behind).
 -- Packages that need it list this file first in package.json's "scripts".
 function CKMudPager(o)
-  local PROMPT = "%[ Return to continue, .*page number %((%d+)/(%d+)%) %]"
+  local PROMPT = "%[ Return to continue, .*page number %((%d+)/(%d+)%) %](.*)"
   local REFUSED = "Valid commands while paging are"
   local SETTLE, WAIT, TRIES = o.settle or 0.5, 3, o.tries or 3
   local last = o.last or { "^To see additional inventory use:" }
@@ -22,6 +22,7 @@ function CKMudPager(o)
   local setT, killT = o.tempTimer or tempTimer, o.killTimer or killTimer
   local r = { lines = {}, page = 0 }
   local open, ended, tries, skip, retried, timer = true, false, 0, 0, false, nil
+  local blind, held = false, false   -- a Return went to a page we couldn't see; its prompt came after: they're held back
 
   local function arm(secs, fn)
     if timer then killT(timer) end
@@ -33,30 +34,43 @@ function CKMudPager(o)
   end
   local function finish(ok) r.stop(); o.done(r.lines, ok) end
   local wait
-  -- Quiet for a while: the CKMud clients may not show a prompt to the plugins until the next line, so a
-  -- Return turns the page we can't see (and does nothing when there isn't one)
+  -- Quiet for a while: the CKMud phone apps don't show a prompt to the plugins until its line ends, so a
+  -- Return turns the page we can't see (and does nothing when there isn't one). The prompt then comes with
+  -- the next page, often with that page's first item on the same line
   local function quiet()
     if tries >= TRIES then return finish(false) end
-    tries, r.page = tries + 1, r.page + 1
+    tries, r.page, blind = tries + 1, r.page + 1, true
     send("")
     wait()
   end
   -- a list's last line can come with a page still to go, so it ends after some peace
   wait = function()
-    if ended then arm(SETTLE, function() finish(true) end) else arm(WAIT, quiet) end
+    if ended then arm(SETTLE, function() finish(true) end) else arm(held and tries == 0 and 1 or WAIT, quiet) end
+  end
+  local function take(l)
+    r.lines[#r.lines + 1] = l
+    for _, p in ipairs(last) do
+      if l:find(p) then ended = true; return wait() end
+    end
   end
 
   function r.line(l)
     if not open then return end
-    local page, pages = l:match(PROMPT)
+    local page, pages, rest = l:match(PROMPT)
     if page then
       page, pages = tonumber(page), tonumber(pages)
-      if skip > 0 then skip = skip - 1; return end
+      local function joined() if rest:find("%S") then take(rest) end end
+      if skip > 0 then skip = skip - 1; return joined() end
       -- printed again after any chat or fight line: each page is answered once. (0/3): page 1 is on its way
-      if page <= r.page then return end
-      r.page, tries = page, 0
+      if page <= r.page then
+        -- the one we turned unseen: the list is moving, however many pages it has
+        if blind then blind, held, tries = false, true, 0; wait() end
+        return joined()
+      end
+      r.page, tries, blind = page, 0, false
       if page < pages then send(tostring(page + 1)) end
-      return wait()
+      wait()
+      return joined()
     end
     if l:find(REFUSED, 1, true) then
       -- another list was still open and took our command: close it (its prompt comes once more), ask again
@@ -66,10 +80,7 @@ function CKMudPager(o)
       send(o.cmd)
       return wait()
     end
-    r.lines[#r.lines + 1] = l
-    for _, p in ipairs(last) do
-      if l:find(p) then ended = true; return wait() end
-    end
+    take(l)
   end
 
   send(o.cmd)

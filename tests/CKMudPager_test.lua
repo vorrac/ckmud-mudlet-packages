@@ -54,4 +54,30 @@ r.line("b"); r.line(END); wait(1); ok(good and got:find("b"), "  and takes the l
 r = read(); r.line("a"); r.stop(); r.line(END); wait(30); ok(calls == 0, "stopped: silence")
 r = read({ cmd = "equipment", last = { "^You are using:" }, settle = 1 }); r.line("You are using:"); r.line("x"); wait(1)
 ok(good and got == "You are using:,x", "a list with only a heading")
+-- The phone apps hold a prompt back until its line ends: it comes with the next page's first line
+local function phone(pages, joined)
+  local at, shown = 0, 0
+  local r = read(); took()
+  local function page_(n)
+    if n > 1 then if joined then r.line(page(n - 1, pages) .. "item" .. n) else r.line(page(n - 1, pages)); r.line("item" .. n) end
+    else r.line("item1") end
+    if n == pages then r.line(END) end
+  end
+  page_(1); at = 1
+  while not got and shown < 200 do
+    shown = shown + 1; wait(0.5)
+    for _, c in ipairs(sent) do if at < pages then at = at + 1; page_(at) end end
+    sent = {}
+  end
+  return at
+end
+for _, joined in ipairs({ false, true }) do
+  local at = phone(30, joined)
+  local all = good == true
+  for n = 1, 30 do all = all and (got .. ","):find("item" .. n .. ",", 1, true) ~= nil end
+  ok(at == 30 and all, "phone app, 30 pages, prompts held back" .. (joined and " and joined to the next item" or "") .. ": every item")
+end
+ok(now > 0 and calls == 1, "  and done once")
+r = read(); took(); r.line("a"); for _ = 1, 40 do wait(1); r.line("[OOC: Tester] hi") end
+ok(calls == 1 and good == false, "chat alone doesn't keep it waiting for a list that never ends")
 print("CKMudPager: ALL PASSED")

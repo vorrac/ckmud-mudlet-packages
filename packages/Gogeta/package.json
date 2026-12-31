@@ -1,6 +1,6 @@
 {
   "name": "Gogeta",
-  "version": "2.9.1",
+  "version": "2.9.2",
   "title": "Kami's timeline portal on a loop",
   "description": "Gives Kami an Essence and a Diamond, kills SSJ4 Goku, SSJ4 Vegeta and Gogeta, fights off rivals, and repeats. Type `gog help` for commands.",
   "author": "Vorrac",
@@ -261,7 +261,7 @@
           "patterns": [
             {
               "type": "regex",
-              "pattern": "^(?:\\(\\s*(\\d+)\\) )?Essence from a Dying Star$"
+              "pattern": "(?:^|page number \\(\\d+/\\d+\\) \\])(?:\\(\\s*(\\d+)\\) )?Essence from a Dying Star$"
             }
           ],
           "script": "gog.countItem(\"essence\", matches[2])"
@@ -271,7 +271,7 @@
           "patterns": [
             {
               "type": "regex",
-              "pattern": "^(?:\\(\\s*(\\d+)\\) )?a Celestial Diamond Gemstone"
+              "pattern": "(?:^|page number \\(\\d+/\\d+\\) \\])(?:\\(\\s*(\\d+)\\) )?a Celestial Diamond Gemstone"
             }
           ],
           "script": "gog.countItem(\"diamond\", matches[2])"

@@ -447,7 +447,7 @@ local listWait
 -- so a Return turns the page we can't see (and does nothing when there isn't one).
 local function listQuiet(l)
   if l.tries >= G.PAGE_TRIES then return closeList(l, false) end
-  l.tries, l.page = l.tries + 1, l.page + 1
+  l.tries, l.page, l.blind = l.tries + 1, l.page + 1, true
   send("")
   listWait()
 end
@@ -477,8 +477,12 @@ function G.pagePrompt(page, pages)
   if not l then return end   -- a list you are reading yourself
   page, pages = tonumber(page), tonumber(pages)
   if l.skip > 0 then l.skip = l.skip - 1; return end
-  if page <= l.page then return end
-  l.page, l.tries = page, 0
+  if page <= l.page then
+    -- the prompt of a page we turned unseen (the phone apps hold it back): the list is moving, keep going
+    if l.blind then l.blind, l.tries = false, 0; listWait() end
+    return
+  end
+  l.page, l.tries, l.blind = page, 0, false
   if page < pages then send(tostring(page + 1)) end
   listWait()
 end

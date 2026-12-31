@@ -56,6 +56,8 @@ local TRIG = {
   { "^%((%s*%d+)%) a Celestial Diamond Gemstone", function(m) gog.countItem("diamond", m) end },
   { "^a Celestial Diamond Gemstone", function() gog.countItem("diamond", "") end },
   { "^To see additional inventory use:", function() gog.countEnd() end },
+  -- the phone apps can hand over a held-back page prompt with the next page's first item on its line
+  { "page number %(%d+/%d+%) %]%((%s*%d+)%) Essence from a Dying Star$", function(m) gog.countItem("essence", m) end },
   { "%[ Return to continue, .*page number %((%d+)/(%d+)%) %]", function(a, b) gog.pagePrompt(a, b) end },
   { "Valid commands while paging are", function() gog.pageRefused() end, plain = true },
   { "^%(%s*(%d+)%)%s+(%d+)%s+Essence from a Dying Star%s*$", function(a, b) gog.shopItem(a, b) end },
@@ -360,4 +362,23 @@ LOG = ""
 gog.command("start"); wait(30)
 ok(not gog.active and not gog.list and LOG:find("Couldn't read inventory"), "no list: gives up")
 sent = {}; feed(END); wait(5); expect("")
+
+-- The phone apps hold each page prompt back until its line ends: more pages than PAGE_TRIES still get read
+do
+  gog.stop(); wait(20); sent = {}
+  local rounds
+  gog.count(function(n) rounds = n end)
+  for _, item in ipairs({ "( 9) Essence from a Dying Star", "( 9) a Celestial Diamond Gemstone (Tier 6)" }) do
+    feed("page 1"); sent = {}
+    for p = 2, 9 do
+      wait(gog.PAGE_WAIT); assert(sent[1] == "", "page " .. p .. " not turned"); sent = {}
+      feed("[ Return to continue, (q)uit, (r)efresh, (b)ack, or page number (" .. (p - 1) .. "/9) ]" ..
+        ((p == 9 and item:find("Essence")) and item or "\nmore"))
+    end
+    if not item:find("Essence") then feed(item) end
+    feed("To see additional inventory use:"); wait(1)
+  end
+  ok(rounds == 9, "phone app: nine pages with the prompts held back, all counted")
+end
+
 print("gog: ALL PASSED")
