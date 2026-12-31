@@ -1,6 +1,6 @@
 {
   "name": "Gogeta",
-  "version": "2.9.2",
+  "version": "2.10.0",
   "title": "Kami's timeline portal on a loop",
   "description": "Gives Kami an Essence and a Diamond, kills SSJ4 Goku, SSJ4 Vegeta and Gogeta, fights off rivals, and repeats. Type `gog help` for commands.",
   "author": "Vorrac",
@@ -63,6 +63,16 @@
           "script": "gog.senseSlipped()"
         },
         {
+          "name": "gog Sense refused",
+          "patterns": [
+            {
+              "type": "substring",
+              "pattern": "You can not concentrate while fighting."
+            }
+          ],
+          "script": "gog.senseRefused()"
+        },
+        {
           "name": "gog Can't sense",
           "patterns": [
             {
@@ -95,6 +105,10 @@
         {
           "name": "gog Landed",
           "patterns": [
+            {
+              "type": "substring",
+              "pattern": "[Quest: SSJ4 Goku] Roshi mentioned there was a new warrior"
+            },
             {
               "type": "substring",
               "pattern": "[Quest: SSJ4 Vegeta] What a waste of my time"

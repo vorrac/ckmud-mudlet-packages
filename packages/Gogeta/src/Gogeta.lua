@@ -132,6 +132,12 @@ function G.senseSlipped()
   tempTimer(1, function() if G.active and G.target and not fighting() then send("sense " .. G.target) end end)
 end
 
+-- "You can not concentrate while fighting.": he's probably here after all, so hit him
+function G.senseRefused()
+  if not G.active or G.phase ~= "chase" or fighting() then return end
+  tempTimer(1, function() if G.active and G.phase == "chase" and not fighting() then G.arrived(nil) end end)
+end
+
 -- "You can't seem to sense SSJ4 Goku's ki from here."
 function G.cantSense()
   if not G.active or not G.target or fighting() then return end
@@ -185,6 +191,7 @@ function G.arrived(name)
     deadline(G.fightWait, "fighting Gogeta")
   elseif G.phase == "chase" and G.target and is(G.target) then
     G.phase = G.after
+    if G.chase then G.chase.at = os.time() end
     hit(G.target)
     G.target = nil
     deadline(G.fightWait, "fighting after a chase")
@@ -200,7 +207,9 @@ function G.paid()
   if not fighting() then deadline(G.spawnWait, "waiting for Goku and Vegeta to land") end
 end
 
--- "[Quest: SSJ4 Vegeta] What a waste of my time...": both have landed
+-- "[Quest: SSJ4 Goku] Roshi mentioned there was a new warrior...": both have landed. `pursue` arrives at
+-- once but the game holds the next command for about 3 s, as long as they go on talking: leaving at
+-- their first line hides that. (Vegeta's last line, "What a waste of my time", starts it if this was missed.)
 function G.landed()
   if not G.active or (G.phase ~= "spawn" and G.phase ~= "summon") then return end
   G.phase = "goku"
@@ -234,7 +243,7 @@ function G.dead(who)
         onward()
       end)
     end
-    tempTimer(2, onward)
+    tempTimer(0.5, onward)   -- the drops come with the death line: `get` goes out first
   end
 end
 
@@ -243,10 +252,13 @@ function G.fused()
   if not G.active then return end
   G.phase = "gogeta"
   deadline(G.fightWait, "fighting Gogeta")
-  tempTimer(1, function() if G.active and G.phase == "gogeta" and not fighting() then hit("gogeta") end end)
+  tempTimer(0.3, function() if G.active and G.phase == "gogeta" and not fighting() then hit("gogeta") end end)
 end
 
--- "SSJ Gogeta leaves south." / "SSJ4 Goku flies west.": sense them again and keep hitting
+-- "SSJ Gogeta leaves south." / "SSJ4 Goku flies west.": sense them again and keep hitting.
+-- `sense` walks one tile and, unlike pursue, doesn't hold the next command: sense, hit, and on
+-- "<attack> who?" (not there yet) the next tile.
+G.maxSteps = 30
 function G.moved(name)
   if not G.active or fighting() then return end
   local low = name:lower()
@@ -256,7 +268,18 @@ function G.moved(name)
   elseif G.phase == "gogeta" and kw == "gogeta" then G.after = "gogeta"
   else return end
   G.phase = "chase"
-  tempTimer(1, function() if G.active and G.phase == "chase" then G.travel(kw, "sense") end end)
+  G.chase = { kw = kw, after = G.after, steps = 0 }
+  G.travel(kw, "sense")
+end
+
+-- "Death Beam who?" right after a sense: he's further on
+function G.nextStep()
+  local c = G.chase
+  if not c or not c.at or G.phase ~= c.after or os.time() - c.at > 5 or c.steps >= G.maxSteps then return end
+  if c.after == "fight" and G[c.kw] then return end   -- dead already
+  c.at, c.steps = nil, c.steps + 1
+  G.phase = "chase"
+  G.travel(c.kw, "sense")
 end
 
 -- "SSJ4 Gogeta drops SSJ4 Gogeta's explosive red aura (Celestial).": pick up Celestial drops only,
@@ -307,10 +330,11 @@ function G.rivalAppears(name, victim)
   end)
 end
 
--- "Death Beam who?": the rival moved away, sense it
+-- "Death Beam who?": the rival moved away, sense it (no rival: maybe the boss being chased)
 local lastWho = 0
 function G.noTarget()
-  if not G.active or not fighting() then return end
+  if not G.active then return end
+  if not fighting() then return G.nextStep() end
   local now = os.time()
   if now - lastWho < 5 then return end
   lastWho = now

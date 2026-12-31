@@ -305,6 +305,13 @@ function BT.vitCheck(pct)
   send("swallow " .. kw, false)
 end
 
+-- Heal nothing for this many seconds and forget the last reading. Other packages call it too
+-- (GomahQuest once the King is dead), so all the healing stays here.
+function BT.vitPause(secs)
+  BT._vitHold = math.max(BT._vitHold or 0, getEpoch() + (tonumber(secs) or 0))
+  BT.vitPct = nil
+end
+
 local function vitDone()
   if BT._vitTimer then killTimer(BT._vitTimer); BT._vitTimer = nil end
   BT._vitPending = nil
@@ -318,7 +325,7 @@ local function senzuLine(l)
   elseif l:find("^You pluck the bean from .* and swallow it") or l:find("^You swallow .*Senzu Bean") then
     BT.senzuUntil = getEpoch() + BT.senzuCooldown
     -- it heals fully, but the next prompt can still show the old %: wait for a fresh one
-    BT._vitHold, BT.vitPct = getEpoch() + 2, nil
+    BT.vitPause(2)
     if mine then vitDone() end
   elseif l:find("^You can not swallow a senzu bean again") then
     BT.senzuUntil = getEpoch() + (tonumber(l:match("for (%d+) minute")) or 1) * 60
@@ -332,7 +339,8 @@ function BT.vitLine(l)
   if not BT.vitAuto then return end
   if BT._vitPending then
     if l:find("^You feel healthier after eating") then
-      vitDone()                            -- the next powerlevel report decides if another is needed
+      vitDone()
+      BT.vitPause(3)                       -- the old % is still reported for a moment: a second one would be wasted
     elseif l:find("^You don't seem to have") or l:find("^You can only swallow senzu beans") then
       local kw = BT._vitPending
       BT._vitOut[kw] = true

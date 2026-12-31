@@ -66,7 +66,7 @@ do
     timers, trigs = {}, {}
   end
 end
-G.VERSION = "1.4.0"
+G.VERSION = "1.4.1"
 
 G.attack = G.attack or "kill"        -- starts each fight: `<attack> <keyword>`
 G.chocolate = G.chocolate ~= false -- buy a slab (50,000 tokens) and `say chocolate` to Majin Duu
@@ -1353,6 +1353,9 @@ king = function()
   run.stage = "king"
   say("King Gomah (don't heal in front of him: he hits back hard for it)")
   local function won()
+    -- the fight is over: no vitamin just because your own, higher limit is back
+    local BT = rawget(_G, "BossHelpers")
+    if run.vitAt and type(BT) == "table" and type(BT.vitPause) == "function" then BT.vitPause(15) end
     healAgain()
     local p = mine()
     p.kings = (p.kings or 0) + 1

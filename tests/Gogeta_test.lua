@@ -33,6 +33,8 @@ local TRIG = {
   { "^You can't seem to sense (.+)'s ki from here%.$", function() gog.cantSense() end },
   { "You sense no ki.", function() gog.noKi() end, plain = true },
   { "hands over the Essence from a Dying Star and the Celestial Diamond to Kami", function() gog.paid() end, plain = true },
+  { "[Quest: SSJ4 Goku] Roshi mentioned there was a new warrior", function() gog.landed() end, plain = true },
+  { "You can not concentrate while fighting.", function() gog.senseRefused() end, plain = true },
   { "[Quest: SSJ4 Vegeta] What a waste of my time", function() gog.landed() end, plain = true },
   { "standing before you is SSJ Gogeta!", function() gog.fused() end, plain = true },
   { "^(SSJ%d? %a+) leaves %a+%.$", function(m) gog.moved(m) end },
@@ -107,18 +109,28 @@ feed(PAID); feed(LANDED); expect("pursue goku")
 feed(TRACKED); expect("de goku")
 feed("SSJ4 Goku is dead!  R.I.P."); expect("de vegeta")
 feed(FUSE .. "\nSSJ4 Vegeta is dead!  R.I.P."); expect("")
-wait(1); expect("de gogeta")
-feed("SSJ Gogeta leaves south."); wait(1); expect("sense gogeta")
+wait(0.3); expect("de gogeta")
+feed("SSJ Gogeta leaves south."); expect("sense gogeta")
 feed("You lose your concentration."); wait(1); expect("sense gogeta")
+-- one tile per sense: not there yet, so straight on to the next one
 feed(GOGETA); expect("de gogeta")
+feed("Death Beam who?"); expect("sense gogeta")
+feed(GOGETA); expect("de gogeta")
+feed("Death Beam who?"); expect("sense gogeta")
+feed("You can not concentrate while fighting."); expect(""); wait(1); expect("de gogeta")
+wait(6); local clock = os.time; os.time = function() return clock() + 10 end
+feed("Death Beam who?"); expect("")   -- long after the chase: just a leftover attack
+os.time = clock
 feed("SSJ Gogeta's aura grows larger\nSSJ4 Gogeta is dead!  R.I.P."); expect("")
 ok(gog.rounds == 1 and LOG:find("2 Diamonds left"), "round 1 counted, materials go down")
-wait(2); expect("pursue kami")
+wait(0.5); expect("pursue kami")
 
 -- Round 2: Goku and Vegeta fly off before the first hit; Vegeta dies first; Gogeta flies off out of sense range
-feed(KAMI); feed(PAID); feed(LANDED); expect("say yes | pursue goku")
+feed(KAMI); feed(PAID); expect("say yes")
+feed("[Quest: SSJ4 Goku] Roshi mentioned there was a new warrior on the planet, I have to say I am quite"); expect("pursue goku")
 feed(TRACKED); expect("de goku")
-feed("SSJ4 Goku flies west.\nSSJ4 Vegeta flies west."); wait(1); expect("sense goku")
+feed(LANDED); expect("")   -- their last lines: already on it
+feed("SSJ4 Goku flies west.\nSSJ4 Vegeta flies west."); expect("sense goku")
 feed(GOKU); expect("de goku")
 feed("SSJ4 Vegeta is dead!  R.I.P."); expect("de goku")
 feed(FUSE .. "\nSSJ4 Goku is dead!  R.I.P."); wait(1); expect("de gogeta")
@@ -273,6 +285,7 @@ ok(gog.pl == 100 and gog.gk == 40, "MSDP god ki 40 of 100 is 40%"); expect("")
 msdp = nil
 gog.panicCmd = nil
 gog.command("stop"); sent = {}
+wait(math.ceil(now) - now)   -- os.time() is whole seconds in the game
 -- Zenni buffs: both needed to start; the farm stops between rounds once one runs out
 gog.needBuffs = true
 local function status(boost, temp)

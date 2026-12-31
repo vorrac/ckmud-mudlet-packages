@@ -11,15 +11,15 @@ Command: `gog`
 ## Each round
 
 1. `pursue kami`, then `say yes`. Kami takes one Essence and one Diamond and opens the portal.
-2. When SSJ4 Vegeta says *What a waste of my time*, both have landed somewhere on Earth: `pursue goku`, then `de goku`.
+2. At SSJ4 Goku's first line (*Roshi mentioned there was a new warrior*), both have landed somewhere on Earth: `pursue goku`, then `de goku`. The game holds the next command for about 3 seconds after a `pursue`, so leaving while they're still talking hides that wait. (SSJ4 Vegeta's *What a waste of my time* starts it if the first line was missed.)
 3. When one of them dies, it attacks the other (`de vegeta` or `de goku`).
 4. When they fuse (*standing before you is SSJ Gogeta*), he's right there: `de gogeta` until SSJ4 Gogeta dies.
 5. Back to Kami.
 
 Getting to the bosses:
 
-- **Far away: pursue.** Goku and Vegeta after they land, and any boss after a rival fight, are reached with `pursue`.
-- **Seen moving: sense.** If Goku, Vegeta or Gogeta *leaves* or *flies* somewhere, they're nearby, so it uses `sense` and keeps attacking. If *You lose your concentration*, it senses again (up to 5 tries). If *You can't seem to sense … from here*, it falls back to `pursue`.
+- **Far away: pursue.** Goku and Vegeta after they land, and any boss after a rival fight, are reached with `pursue`. `sense` can't do these: it doesn't leave the area you're in (Kami's tower, for one).
+- **Seen moving: sense.** If Goku, Vegeta or Gogeta *leaves* or *flies* somewhere, they're nearby, so it uses `sense`, which has no delay but walks only one tile: it attacks after each step and senses again on *Death Beam who?* until it reaches him. If *You lose your concentration*, it senses again (up to 5 tries). If *You can't seem to sense … from here*, it falls back to `pursue`.
 
 **Zenni buffs.** The farm is for zenni, so both buffs must be on: *2.0x Zenni Boost* and *Temp: Zenni*. `gog start` reads `status` after counting materials and doesn't start if either is missing. Between rounds, once one of them looks over, it reads `status` again (in case you renewed it) and stops if it really ran out. *Your zenni boost will expire in N minutes!* updates the boost's time too. `gog buffs` shows what's left, `gog buffs off` farms without them. It also stops when the Essences or the Diamonds run out.
 

@@ -77,9 +77,11 @@ It also stops after 40 moves towards a boss or 150 search dashes, when a step is
 
 ## Auto vitamin
 
-`boss vitamin on` watches your powerlevel during a fight. When it drops below the threshold (`boss vitamin at 40`), it sends `swallow senzu` first. If the senzu is on cooldown or you have none, it sends `swallow <keyword>` for a vitamin instead and waits for *You feel healthier after eating ...* before swallowing another, so it never spams. If you're still low after one, it swallows the next.
+`boss vitamin on` watches your powerlevel during a fight. When it drops below the threshold (`boss vitamin at 40`), it sends `swallow senzu` first. If the senzu is on cooldown or you have none, it sends `swallow <keyword>` for a vitamin instead and waits for *You feel healthier after eating ...* before swallowing another, so it never spams. The game still reports your old powerlevel for a moment after one, so it waits 3 more seconds; if you're still low then, it swallows the next.
 
 It knows the senzu's cooldown from the game's own lines (*You can not swallow a senzu bean again for 3 minutes.*, *You can now swallow senzu beans again.*), beans you swallow by hand included, so it doesn't waste a command while it's cooling down. Korin's Sacred Sprout works too.
+
+Other packages never swallow alongside it: GomahQuest only lowers the threshold for King Gomah, and asks it to hold off for 15 seconds once he's dead (`BossHelpers.vitPause(seconds)`).
 
 `boss vitamin use rum, lotus, vitamin` sets the order: the first keyword you still have is used. On *You don't seem to have a rum.* it moves straight to the next one and skips rum until the fight ends (you may have restocked by the next one). With none left it warns once. A keyword that matches something you can't swallow is skipped too.
 

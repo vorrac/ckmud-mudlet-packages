@@ -596,9 +596,12 @@ ok(W.kingDead and not sentHas("use wrapper") and sentHas("suppress 1") and not W
   "gom degesu from Capsule Corp: touch pride, suppressed out of Kadan Castle, Degesu and the King")
 ok(W.powered == 2 and W.powerTries == 3 and W.poweredAt == "Degesu's Antechamber", "two powerups before the King (a failed one again), in Degesu's room")
 local vitSaves = 0
-BossHelpers = { vitAt = 65, save = function() vitSaves = vitSaves + 1 end }
+local vitPaused
+BossHelpers = { vitAt = 65, save = function() vitSaves = vitSaves + 1 end, vitPause = function(s) vitPaused = s end }
 away({ pride = true })
 ok(W.vitAtDegesu == 65 and W.vitAtKing == 40 and BossHelpers.vitAt == 65 and vitSaves == 1, "boss vitamin: 40% for the King only, 65% again after")
+ok(vitPaused == 15, "and BossHelpers holds off healing once the King is dead")
+BossHelpers.vitPause = nil   -- an older BossHelpers
 BossHelpers.vitAt = 30
 away({ pride = true })
 ok(W.vitAtKing == 30 and BossHelpers.vitAt == 30, "a lower setting of your own is left alone")
