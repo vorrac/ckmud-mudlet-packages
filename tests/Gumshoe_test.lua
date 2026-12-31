@@ -972,8 +972,55 @@ respond = function(c)
   end
 end
 gum.command("case")
-wait(20)
-ok(joined() == "look | use mansion | focus 'instant' bulma | focus 'instant' bulma | focus 'instant' bulma | pursue jaco | say case hard", "instant keeps failing: pursue from here: " .. joined())
+wait(45)
+ok(joined() == "look | use mansion | focus 'instant' bulma | focus 'instant' bulma | focus 'instant' bulma | recall | crecall | press button | pursue jaco | say case hard", "instant keeps failing, no Zeno Button: pursue from here: " .. joined())
+-- the zone blocks the capsule (Vorricer, 31 December): recall, then the capsule again
+do
+  local BLOCK = "A mysterious force prevents the device from working in this area."
+  local function trip(o)
+    sent = {}; G.room = nil; G._w = 0
+    local zone = "blocked"
+    respond = function(c)
+      local function say(d, ...) local l = { ... }; tempTimer(d, function() feed(l) end) end
+      if c == "use mansion" then
+        if o.slow then say(o.slow, "You use a return capsule to the Briefs mansion and suddenly vanish!", "Briefs Family Garden", "Obvious exits:")
+        elseif zone == "blocked" or o.never then say(0.2, BLOCK)
+        else say(0.2, "Briefs Family Garden", "Obvious exits:") end
+      elseif c == "recall" then
+        if o.norecall then say(0.2, "You cannot recall here!") else zone = "free"; say(0.2, "Recall Point", "Obvious exits:") end
+      elseif c == "crecall" then
+        if o.nocrecall then say(0.2, "You cannot recall here!") else zone = "free"; say(0.2, "Galactic Federation HeadQuarters", "Obvious exits:") end
+      elseif c == "focus 'instant' bulma" then say(0.3, "Okay.", "You failed.")
+      elseif c == "press button" then say(0.3, "You press the Zeno Button and your surroundings melt around you, and a grand palacial atrium ", "A Grand Atrium", "Obvious exits:")
+      elseif c == "enter vortex" then say(0.3, "You step through the portal.", "Obvious exits:")
+      elseif c == "pursue jaco" then
+        if o.lost then say(0.3, "You begin tracking Jaco the Galactic Patrolman's ki...", "You lose Jaco the Galactic Patrolman's ki trail.")
+        else say(o.far or 3, "Front Steps") end
+      elseif c == "w" then G._w = G._w + 1; if G._w == 6 then say(0.2, "Front Steps") end end
+    end
+    gum.command("case"); wait(o.wait or 90)
+    return joined()
+  end
+  local IN, INST = "w | w | w | w | w | w | say case hard", "focus 'instant' bulma | focus 'instant' bulma | focus 'instant' bulma"
+  local r = trip({})
+  ok(r == "look | use mansion | recall | use mansion | " .. IN, "capsule blocked: recall, capsule again: " .. r)
+  r = trip({ norecall = true })
+  ok(r == "look | use mansion | recall | crecall | use mansion | " .. IN, "recall refused: crecall, capsule again: " .. r)
+  r = trip({ never = true })
+  ok(r == "look | use mansion | recall | use mansion | crecall | use mansion | " .. INST .. " | press button | s | s | enter vortex | pursue jaco | say case hard",
+    "still blocked: Bulma, then the Zeno Button to Earth and pursue Jaco: " .. r)
+  r = trip({ never = true, far = 60, wait = 150 })
+  ok(r:find("say case hard", 1, true) ~= nil, "a long walk from the Earth vortex is waited for")
+  r = trip({ slow = 4 })
+  ok(r == "look | use mansion | " .. IN, "a slow capsule isn't taken for a missing one: " .. r)
+  r = trip({ slow = 7 })
+  ok(r:find("say case hard", 1, true) ~= nil and not r:find("pursue jaco", 1, true), "a capsule slower than 5 seconds is noticed while trying Bulma: " .. r)
+  r = trip({ never = true, wait = 3 })
+  gum.command("stop"); local n = #sent; wait(60)
+  ok(#sent == n and not G.running, "gum stop on the way: nothing more is sent")
+  r = trip({ never = true, lost = true })
+  ok(not G.running and r:find("pursue jaco$") ~= nil, "Jaco's trail lost: stops at once")
+end
 -- already in Bulma's Workshop
 sent = {}; G.room = nil
 respond = function(c)

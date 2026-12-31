@@ -2105,11 +2105,13 @@ function G.go(where)
 end
 
 -- `gum case [easy|normal|hard]`: get to Jaco on the Front Steps and open a case.
--- Inside the house it walks there. Otherwise the return capsule (Briefs Family Garden, then 6 west),
--- or without one, instant transmission to Bulma (Bulma's Workshop), then pursue jaco.
+-- Inside the house it walks there. Otherwise the return capsule (Briefs Family Garden, then 6 west);
+-- where the area blocks it, recall (or crecall) and the capsule again. Without one, instant transmission to
+-- Bulma (Bulma's Workshop), then pursue jaco. Last: the Zeno Button to the Earth vortex, then pursue jaco.
 local NO_CAPSULE = { { "^Briefs Family Garden$", "ok" }, { "^You don't", "no" }, { "^You do not", "no" },
                      { "^Use what", "no" }, { "^You can't", "no" }, { "^Huh", "no" },
-                     { "^You can only use", "no" } }
+                     { "^You can only use", "no" },
+                     { "^A mysterious force prevents the device", "blocked" } }
 -- With `arrived`, it only gets there (no case said) and calls arrived() on the Front Steps.
 -- instant transmission, or portal for a Kaio-shin or Demon (tools/shared/CKMudTravel.lua)
 local function teleportCmd(c) local T = rawget(_G, "CKMudTravel"); if type(T) == "table" and T.cmd then return T.cmd(c) end return c end
@@ -2196,29 +2198,84 @@ function G.toJaco(diff, arrived)
   end)
   outside = function()
     info("green", arrived and "Off to Jaco to wait for the next case" or ("Off to Jaco for a " .. diff .. " case"))
-    cmd(G.capsuleCmd, NO_CAPSULE, 5, function(k2)
-      if k2 == "ok" then return walkIn() end
-      info("yellow", "No return capsule: " .. (teleportCmd(G.instantCmd):find("portal", 1, true) and "portal" or "instant transmission") .. " to Bulma, then pursue Jaco")
-      local function pursueJaco()
-        cmd("pursue jaco", { { "^Front Steps$", "ok" } }, 30, function(k4)
-          if k4 == "ok" then return sayCase() end
-          halt("pursue jaco didn't reach the Front Steps")
+    -- like cmd, but nothing more is sent once the trip was stopped
+    local gen = G.gen
+    local function step(c, pats, timeout, cb)
+      cmd(c, pats, timeout, function(k) if G.running and G.gen == gen then cb(k) end end)
+    end
+    local function pursueJaco()
+      step("pursue jaco", { { "^Front Steps$", "ok" }, { "^You lose Jaco .* ki trail", "lost" } }, 90, function(k)
+        if k == "ok" then return sayCase() end
+        halt("pursue jaco didn't reach the Front Steps")
+      end)
+    end
+    -- recall, or the clan's crecall where recall is refused: cb(true) when it took us somewhere
+    local recalls = { "recall", "crecall" }
+    local function recall(cb)
+      local c = table.remove(recalls, 1)
+      if not c then return cb(false) end
+      step(c, { { "^Obvious exits:", "ok" }, { "^You cannot recall", "no" }, { "^You can't", "no" }, { "^The chamber is sealed", "no" },
+               { "^During a fight", "no" }, { "^No way!", "no" }, { "^Huh", "no" } }, 5, function(k)
+        if k ~= "ok" then return recall(cb) end
+        later(1, function() cb(true) end)
+      end)
+    end
+    -- the last resort: the Zeno Button to the Earth vortex, and pursue Jaco from there
+    local function zeno()
+      local function press()
+        step("press button", { { "^You press the Zeno Button", "ok" }, { "^A mysterious force", "no" }, { "^You don't", "no" },
+                              { "^You can't", "no" }, { "^Huh", "no" } }, 6, function(k)
+          if k ~= "ok" then
+            info("yellow", "No Zeno Button here: pursuing Jaco from here")
+            return pursueJaco()
+          end
+          send("s", false); send("s", false)
+          step("enter vortex", { { "^You step through the portal", "ok" } }, 15, function()
+            later(1, pursueJaco)
+          end)
         end)
       end
-      -- "You failed." happens now and then even from next door: try up to 3 times, then pursue Jaco from here
-      local tries = 0
-      local function instant()
-        tries = tries + 1
-        cmd(teleportCmd(G.instantCmd), { { "^Bulma's Workshop$", "ok" }, { "^But you are already in the same place as them", "ok" },
-                            { "^You failed%.$", "failed" }, { "^You lost your concentration!$", "failed" } }, 8, function(k3)
-          if k3 == "ok" then return pursueJaco() end
-          if k3 == "failed" and tries < 3 then return tempTimer(1, function() if G.running then instant() end end) end
-          info("yellow", "Teleporting to Bulma " .. (k3 == "failed" and "keeps failing" or "didn't land") .. ": pursuing Jaco from here")
-          pursueJaco()
-        end)
-      end
+      info("yellow", "Trying the Zeno Button to Earth, then pursue Jaco")
+      if #recalls < 2 then return press() end   -- already recalled
+      recall(press)
+    end
+    -- "You failed." happens now and then even from next door: try up to 3 times
+    local tries = 0
+    local function instant()
+      tries = tries + 1
+      step(teleportCmd(G.instantCmd), { { "^Bulma's Workshop$", "ok" }, { "^But you are already in the same place as them", "ok" },
+                          { "^Briefs Family Garden$", "garden" },   -- the capsule worked after all, only late
+                          { "^You failed%.$", "failed" }, { "^You lost your concentration!$", "failed" } }, 8, function(k3)
+        if k3 == "garden" then return walkIn() end
+        if k3 == "ok" then return pursueJaco() end
+        if k3 == "failed" and tries < 3 then
+          return expect({ { "^Briefs Family Garden$", "garden" } }, 1, function(k)
+            if not (G.running and G.gen == gen) then return end
+            if k == "garden" then return walkIn() end
+            instant()
+          end)
+        end
+        info("yellow", "Teleporting to Bulma " .. (k3 == "failed" and "keeps failing" or "didn't land"))
+        zeno()
+      end)
+    end
+    local function toBulma(why)
+      info("yellow", why .. ": " .. (teleportCmd(G.instantCmd):find("portal", 1, true) and "portal" or "instant transmission") .. " to Bulma, then pursue Jaco")
       instant()
-    end)
+    end
+    local function capsule()
+      -- no answer in 5 seconds: on to Bulma (instant() still notices a capsule that works late)
+      step(G.capsuleCmd, NO_CAPSULE, 5, function(k2)
+        if k2 == "ok" then return walkIn() end
+        if k2 ~= "blocked" then return toBulma("No return capsule") end
+        info("yellow", "The return capsule doesn't work in this area" .. (#recalls > 0 and ": recalling first" or ""))
+        recall(function(moved)
+          if moved then return capsule() end
+          toBulma("Couldn't recall to where the capsule works")
+        end)
+      end)
+    end
+    capsule()
   end
 end
 
