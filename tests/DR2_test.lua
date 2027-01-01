@@ -213,7 +213,38 @@ local CAMPCMD = {
   ["give bundle gubb"] = function(at) if at == HOME.gubb and W.notes then W.camp = "discharged"; say("Captain Gubb says, 'That's the last job on my books. Here's your discharge and your pay. But her ") end end,
 }
 local FIGHTJOB = { gubb = "stew", hask = "latrine", brunt = "plank", vesk = "boots", dregg = "still" }
+-- Tamagami Number Two: the lines of four fights (December 2026). W.hint = the hint under each offer
+local HINTS = { warmR = { "His right fist is warm enough to make the dust on it smoke.", "right" },
+  warmL = { "His left fist is warm enough to make the dust on it smoke.", "left" },
+  coldL = { "His left fist is cold and dark, and the dust on it lies undisturbed.", "right" },
+  coldR = { "His right fist is cold and dark, and the dust on it lies undisturbed.", "left" },
+  gold = { "A thread of gold light leaks between the knuckles of his right fist.", "right" } }
+local function tama()
+  if name() ~= "Glind Vault" or now < (W.tamaBack or 0) or W.tamaOn then return end
+  W.tamaOn = true
+  local function offer(at, h)
+    if not h then return end
+    later(at, function()
+      W.light = HINTS[h][2]
+      say("Tamagami Number Two steps back and holds out both fists, knuckles up. One of them holds a golden ",
+        "light, and every challenger may answer once before they close: choose left or choose right.",
+        "Tamagami Number Two says, 'One fist holds the light. I never lie about which. You get one answer. ",
+        "Watch before you spend it.'", HINTS[h][1])
+    end)
+    later(at + 8, function() if W.light then W.missed = (W.missed or 0) + 1; W.light = nil end end)
+  end
+  for t = 0, 57, 3 do later(t, function() say("[Target: Tamagami Number Two] [Rage: 10%]") end) end
+  offer(10, W.hints and W.hints[1]); offer(40, W.hints and W.hints[2])
+  later(20, function() say("His left fist is warm enough to make the dust on it smoke.") end)      -- no offer: no answer
+  later(60, function()
+    W.tamaOn, W.tamaBack, W.loot = nil, now + 1200, true
+    W.tamas = (W.tamas or 0) + 1
+    dead("Gilded Tamagami Number Two")
+  end)
+  return true
+end
 local function campKill(k)
+  if k == "tamagami" then return tama() end
   if k == "guard" and W.guard then W.guard = nil; return true end
   if k == "stu" and name() == "Arinsu's Laboratory" and (W.camp == "discharged" or W.camp == "stuDead") and now >= (W.stuBack or 0) then
     say("[RAID: Swollen Majin Stu] Ow, ow, ow! You popped Stu's stitches, you rotten little shits! Now Stu is ")
@@ -282,7 +313,21 @@ respond = function(c)
   if W.log then W.log[#W.log + 1] = c end
   local at = name()
   if CAMPCMD[c] then return CAMPCMD[c](at) end
+  if c == "knock capstone" then
+    if at == "Old Well Yard" and not W.open then
+      W.open = true
+      say("You rap your knuckles on the capstone. Something under it knocks back, three slow raps, and the ", "stone grinds aside on a hidden pivot over a pale stair going down.")
+    end
+    return
+  elseif c:find("^choose ") then
+    if W.light then
+      if c == "choose " .. W.light then W.right = (W.right or 0) + 1 else W.wrong = true end
+      W.light = nil
+    else W.wrong = true end
+    return
+  end
   if LONG[c] then
+    if c == "d" and at == "Old Well Yard" and not W.open then return say("Alas, you cannot go that way...") end
     if W.guard and at == "Armoury Corner" then return say("No way!  You're fighting for your life!") end
     if W.busy and W.busy > 0 then W.busy = W.busy - 1; return say("No way!  You're fighting for your life!") end
     if at == "Sir Warp's Tail" and c == "w" then W.at = "Wormhole"; return room() end
@@ -623,6 +668,23 @@ ok(W.camp ~= "latrine", "no charge in hand: a fresh one from Brunt")
 world({ at = key("Blackgut Gate"), camp = "cards", inv = DRESSED })
 G.command("stu"); run(60)
 ok(logged("until the captains are done") and count("kill stu") == 0, "dr2 stu waits for the discharge")
+
+-- ---------------------------------------------------------------- Tamagami Number Two
+for _, h in ipairs({ { "warmR", "gold" }, { "warmL", "coldL" }, { "coldR", "coldR" } }) do
+  world({ inv = DRESSED, hints = h })
+  LOG = ""; G.command("tamagami"); run(600)
+  ok(W.tamas == 1 and W.right == 2 and not W.wrong and not W.missed, "dr2 tamagami: both fists answered right (" .. h[1] .. ", " .. h[2] .. ")")
+  ok(logged("Tamagami Number Two is dead. Loot: Saplight [Set]") and not G.run().active, "  his loot is named, and it stops")
+end
+ok(count("sign book") == 0 and count("knock capstone") == 1, "  one knock, no new uniform")
+LOG = ""; G.command("tamagami"); run(3000)
+ok(W.tamas == 2 and logged("isn't here: waiting") and count("knock capstone") == 1, "again, from the vault: waits for him there")
+world({ inv = DRESSED, open = true })
+G.command("tama"); run(600)
+ok(W.tamas == 1, "the well stands open already: down all the same")
+world({ })
+G.command("tamagami"); run(900)
+ok(W.tamas == 1 and count("sign book") == 1 and count("stamp tag") == 1 and count("forge order") == 0, "no uniform: fetches it and the tag, then the vault, no captain's job")
 
 -- ---------------------------------------------------------------- the commands
 world()

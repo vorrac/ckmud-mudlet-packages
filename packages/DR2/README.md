@@ -10,6 +10,7 @@ The quests of the Second Demon Realm: the young Kaioshin woman's seed bell and t
 | `dr2 leads` | Only the three leads: the bell, the cutting and the ledger |
 | `dr2 camp` | Camp Blackgut, after The Empty Cradle: uniform, tag and the five captains' favours |
 | `dr2 stu` | After `dr2 camp`: Majin Stu, a **raid boss**, then the report to the keeper. Once that is in: Stu again |
+| `dr2 tamagami` | Tamagami Number Two, a **raid boss** in the vault under Camp Blackgut, for the Two-Star Dragon Ball |
 | `dr2 gaharu` | Gaharu again, once the quest is done: a grafted cutting first, for a chance at celestial gear |
 | `dr2 fisher` | The old fisher's side quest (not needed for the temple) |
 | `dr2 stop` | Stop |
@@ -28,7 +29,8 @@ hall first (`crecall`).
 
 **The fights:** the Kraken (600 billion), the Warden of the Grove (900 billion), four lieutenants and
 Commander Kessick (150 to 300 billion), and Gaharu (3 trillion). In the camp, each of the five captains
-once, and Majin Stu (about 30 trillion over three shapes).
+once, and Majin Stu (about 30 trillion over three shapes). Tamagami Number Two takes about 28 trillion, also over three
+shapes.
 
 ## The seed bell
 
@@ -84,6 +86,16 @@ It stops there. `dr2 stu` goes back for Majin Stu, who fights in three shapes on
 takes the report to the temple keeper. Once the keeper has it, `dr2 stu` fights him again: it waits in the
 laboratory until he is back (he respawns with the other bosses) and names the loot. If a captain beats you, `dr2 camp` carries on from the tag's job.
 
+## Tamagami Number Two
+
+`dr2 tamagami` goes to the old well at the far east end of the camp, knocks on the capstone and fights him in
+the vault below. The camp attacks anyone without the uniform and the collar tag, so it fetches those first when
+you don't carry them.
+
+Twice in the fight he holds out both fists, one with a light in it. A line gives it away (a warm fist has it, a
+cold one means the other), and it answers `choose left` or `choose right`. If he is dead it waits in the vault,
+looking every minute.
+
 ## Gaharu again
 
 After The Empty Cradle, `dr2 gaharu` fights him again without redoing the quest. The keeper's
@@ -105,6 +117,10 @@ fights back, and once the rival is dead it goes back to Hollowroot and prepares 
 for the tide when it has to), casts it in the lair and kills the Kraken.
 
 ## Not confirmed
+
+`dr2 tamagami` hasn't run in the game yet. The way, the knock and the fight are from a run played by hand; the
+fists' hints are from four fights, but nobody answered in any of them, so what a right or wrong answer does
+hasn't been seen.
 
 `dr2 gaharu` prepared a real kill on 29 December 2026 (soak, graft, token). It has not dropped a
 celestial piece yet, and the whole run to the loot has not been seen in one go. Nor has carrying on

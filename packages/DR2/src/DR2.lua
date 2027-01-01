@@ -8,6 +8,7 @@
 --   dr2 camp   Camp Blackgut, after The Empty Cradle: the uniform and the tag, then the five captains'
 --              favours, to Gubb's discharge. The collar tag (look tag) says which job is on.
 --   dr2 stu    Majin Stu in the inner laboratory (a raid boss), then the report to the keeper; after that, Stu again.
+--   dr2 tamagami Tamagami Number Two in the vault under Camp Blackgut (a raid boss), for the Two-Star Ball.
 --   dr2 gaharu Gaharu again, after The Empty Cradle: a cutting soaked and grafted first, for celestial loot.
 --   dr2 fisher the old fisher's side of Brinemaw: the net, the bait and the Kraken once more.
 -- The temple token (look token) and the keeper say where the quest is, so `dr2 start` carries on from
@@ -61,7 +62,7 @@ do
     timers, trigs = {}, {}
   end
 end
-G.VERSION = "1.3.4"
+G.VERSION = "1.4.0"
 
 G.attack = G.attack or "kill"                     -- starts each fight: `<attack> <keyword>`
 G.travel = G.travel or "use wrapper;w;enter"      -- from anywhere to the Second Demon Realm's map
@@ -333,6 +334,7 @@ local R = {
   cells     = { "Prison Office", "e6s", "Interrogation Room" },
   fork      = { "Blackgut Guardhouse", "2n5w2s", "Laboratory Fork" },
   eastLane  = { "Laboratory Fork", "2e4s2ws", "Arinsu's Outer Laboratory" },
+  oldWell    = { "Blackgut Gate", "20e", "Old Well Yard" },
   outerLab  = { "Quartermaster's Store", "2se2s2e4s2ws", "Arinsu's Outer Laboratory" },
 }
 G.ROUTES = R
@@ -1130,14 +1132,15 @@ local function provoke(cmd, sign, who, done)
 end
 
 -- Collarhold's shipping office: a name in the book for the uniform, a tag off the press
-local function disguise()
+local function disguise(done)
+  done = done or function() campJobs.order() end
   say("Collarhold: a Gendarmerie uniform and a collar tag for the camp's gate")
   travel("Collarhold", function()
     walk("shipping", function()
       local function stamp()
         walk("collar", function()
-          if G.held["collar tag"] then return campJobs.order() end
-          ask("stamp tag", "You lay a tin blank on the die", 8, function() campJobs.order() end,
+          if G.held["collar tag"] then return done() end
+          ask("stamp tag", "You lay a tin blank on the die", 8, function() done() end,
             function() fail("The press gave no collar tag") end)
         end)
       end
@@ -1391,6 +1394,71 @@ local function stu()
   end)
 end
 
+-- ---------------------------------------------------------------- Tamagami Number Two
+-- At the far east end of the camp `knock capstone` on the old well opens the vault. He fights in three
+-- shapes; only the last one dies. Twice in the fight he holds out both fists and one holds a light: a
+-- line under the offer gives it away, and `choose left|right` answers once. Without an answer he hits harder.
+local FISTS = {
+  { "^His (%a+) fist is warm enough", true },
+  { "^A thread of gold light leaks between the knuckles of his (%a+) fist", true },
+  { "^His (%a+) fist is cold and dark", false },     -- so the light is in the other one
+}
+local function tamagami()
+  run.stage = "tamagami"
+  local function battle()
+    local offer = false
+    local pats = { { "choose left or choose right", function()
+      offer = true
+      after("offer", 30, function() offer = false end)
+      return "keep"
+    end } }
+    for _, f in ipairs(FISTS) do
+      pats[#pats + 1] = { f[1], function(_, side)
+        if offer and (side == "left" or side == "right") then
+          offer = false
+          if not f[2] then side = side == "left" and "right" or "left" end
+          say("The light is in his " .. side .. " fist")
+          send("choose " .. side)
+        end
+        return "keep"
+      end }
+    end
+    watch("fists", pats)
+    fightWait("tamagami", { "Gilded Tamagami Number Two" }, function()
+      loot(function(got)
+        G.stop(true)
+        info("green", "Tamagami Number Two is dead. Loot: " .. got)
+        info("white", "dr2 tamagami fights him again (he comes back with the other bosses)")
+      end)
+    end)
+  end
+  local function go()
+    say("Tamagami Number Two, in the vault under Camp Blackgut: a raid boss, in three shapes")
+    travel(CAMP, function()
+      walk("oldWell", function()
+        local function down()
+          stepTo("d", function()
+            stepTo("s", function(room)
+              if room ~= "Glind Vault" then return fail("Expected Glind Vault but this is " .. tostring(room)) end
+              battle()
+            end, function() fail("The way into the vault is shut") end)
+          end, function() fail("The capstone on the old well didn't open") end)
+        end
+        -- no answer: open already, so try the stair all the same
+        ask("knock capstone", "stone grinds aside", 6, down, down)
+      end)
+    end)
+  end
+  local function fetch()
+    -- the camp attacks anyone without both
+    if not (G.held["collar tag"] and G.held["Gendarmerie uniform"]) then return disguise(go) end
+    go()
+  end
+  if G.where ~= "Glind Vault" then return fetch() end
+  -- in the vault already? The last room seen can be an old one, so look
+  stepTo("look", function(room) if room == "Glind Vault" then battle() else fetch() end end, fetch, 6)
+end
+
 -- ---------------------------------------------------------------- the old fisher (Brinemaw)
 -- Not needed for the temple: the net, a bait dressed in four chambers while the sea is out, the Kraken
 local CHAMBERS = { { "whelk", "one chamber of the four" }, { "kelp", "two chambers of the four" },
@@ -1468,7 +1536,7 @@ end
 
 -- ---------------------------------------------------------------- starting
 local JOBS = { start = function() check() end, bell = function() bell() end, fisher = fisher, leads = function() leads() end,
-  camp = camp, stu = stu, gaharu = again }
+  camp = camp, stu = stu, tamagami = tamagami, gaharu = again }
 local function begin(job)
   G.stop(true)
   run.active, run.job = true, job
@@ -1550,6 +1618,7 @@ G.HELP = {
   { "dr2 leads",         "Only the three leads: the bell, the cutting and the ledger" },
   { "dr2 camp",          "Camp Blackgut, after The Empty Cradle: uniform, tag and the captains' favours" },
   { "dr2 stu",           "After dr2 camp: Majin Stu (raid boss), then the report to the keeper. Once that is in: Stu again" },
+  { "dr2 tamagami",      "Tamagami Number Two (raid boss), in the vault under Camp Blackgut: the Two-Star Ball" },
   { "dr2 gaharu",        "Gaharu again, once the quest is done: a grafted cutting first, for celestial loot" },
   { "dr2 fisher",        "The old fisher's side quest: net, bait and Kraken (not needed for the temple)" },
   { "dr2 stop",          "Stop" },
@@ -1565,12 +1634,13 @@ function G.help()
   for _, h in ipairs(G.HELP) do out(string.format("<white>  %-19s<grey>%s\n", h[1], h[2])) end
   out("<grey>  The fights: the Kraken (600 billion), the Warden (900 billion), five officers (150 to 300\n"
     .. "  billion) and Gaharu (3 trillion). In the camp each captain fights you once, and Majin Stu\n"
-    .. "  is a raid boss (about 30 trillion in three shapes).\n")
+    .. "  is a raid boss (about 30 trillion in three shapes), and so is Tamagami Number Two (about 28).\n")
 end
 
 function G.command(c, arg)
   if c == nil or c == "help" then return G.help() end
   if c == "run" or c == "cradle" then c = "start" end
+  if c == "tama" then c = "tamagami" end
   if JOBS[c] then return begin(c) end
   if c == "stop" then return G.stop() end
   if c == "status" then return G.status() end

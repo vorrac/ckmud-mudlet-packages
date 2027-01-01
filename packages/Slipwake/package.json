@@ -1,0 +1,52 @@
+{
+  "name": "Slipwake",
+  "version": "0.3.0",
+  "title": "Slipwake Rock: the map, the training deck, both sides' stories and both raid bosses",
+  "description": "For Slipwake Rock, the space zone. `slip go <place>` walks you to a person or room from anywhere, flying to the rock first. `slip deck` does the gate warden's four jobs, which open the training deck, its call rooms and the express lift until your next remort. `slip customs` plays Inspector Corle's side up to Malgrave Oss, `slip ring` plays Cassen Ruel's, `slip oss` fights him, and `slip ysra` opens the stasis crate and fights Ysra Ondrel. Joining a side is always left to you. Type `slip help`.",
+  "author": "Vorrac",
+  "scripts": [
+    {
+      "name": "Slipwake Map",
+      "file": "src/Map.lua"
+    },
+    {
+      "name": "Slipwake",
+      "file": "src/Slipwake.lua"
+    }
+  ],
+  "aliases": [
+    {
+      "name": "slip",
+      "regex": "^slip(?:\\s+(\\w+)(?:\\s+(.+))?)?$",
+      "script": "if matches[2] == \"update\" then return CKMudUpdate(\"Slipwake\") end\nlocal function arg(s) if s and s ~= \"\" then return s end end\nslip.command(arg(matches[2]), arg(matches[3]))"
+    }
+  ],
+  "triggers": [
+    {
+      "name": "Slipwake",
+      "folder": true,
+      "children": [
+        {
+          "name": "slip Every line",
+          "patterns": [
+            {
+              "type": "regex",
+              "pattern": "^.*$"
+            }
+          ],
+          "script": "slip.line(type(matches) == \"table\" and matches[1] or line)"
+        }
+      ]
+    }
+  ],
+  "plugin": {
+    "id": "slipwake-rock",
+    "name": "Slipwake Rock",
+    "help": "slip help",
+    "stop": "slip stop",
+    "control": [
+      "movement",
+      "combat"
+    ]
+  }
+}

@@ -29,11 +29,12 @@ Self-contained [Mudlet](https://www.mudlet.org/) packages for CKMud: bots, event
 | [NagaMarsh](packages/NagaMarsh) | `naga help` | Does the **Naga Marsh** on Namek: Elder Moru's five seals (Pell's marshlings, Kalo's escort, Torin's tablet, Naava's sit, Rek's crest), the five seal bosses, the relic and Drakkorym, then hunts and kills **Ultimate Omega Porunga**. |
 | [GomahQuest](packages/GomahQuest) | `gom help` | Does **Glorio's quest against King Gomah** in the Third Demon Realm: the five thieves, Neva and the palace seal, the conduits, Majin Duu and Dr. Arinsu, the gallery key, Degesu and the King. |
 | [DR1](packages/DR1) | `dr1 help` | Does the **First Demon Realm** quests: Registrar Nera's investigation in **Cinderfall** with its seven bosses, Odo's portal pin, **Tamagami Number One** for the One-Star Dragon Ball, the side jobs and the city's paid jobs. Answers the bosses' announced blows. |
-| [DR2](packages/DR2) | `dr2 help` | Does the **Second Demon Realm** quests: the young Kaioshin woman's seed bell (opens Sir Warp's wormhole) and the temple keeper's **The Empty Cradle**, from the vault's word to Gaharu; then **Camp Blackgut**, the five captains' favours and Majin Stu; `dr2 gaharu` fights Gaharu again with a grafted cutting; the old fisher's side quest optional. |
+| [DR2](packages/DR2) | `dr2 help` | Does the **Second Demon Realm** quests: the young Kaioshin woman's seed bell (opens Sir Warp's wormhole) and the temple keeper's **The Empty Cradle**, from the vault's word to Gaharu; then **Camp Blackgut**, the five captains' favours and Majin Stu; `dr2 tamagami` fights Tamagami Number Two in the vault under the camp; `dr2 gaharu` fights Gaharu again with a grafted cutting; the old fisher's side quest optional. |
+| [Slipwake](packages/Slipwake) | `slip help` | For **Slipwake Rock**, the space zone: `slip go <place>` walks you to any person or room, from anywhere, and `slip deck` does the gate warden's four jobs for membership of the training deck. `slip customs` and `slip ring` play the two sides' stories, `slip oss` and `slip ysra` fight the two raid bosses. |
 | [ChristmasQuest](packages/ChristmasQuest) | `xmas help` | Runs the **Christmas event**: Roshi Clause's present, the Polar Express, the Winter Moon, the lookout, Santa's presents, the snowmen, cornering Piccolo and **Grinch Piccolo**; Robot Santa and the mechanoid reindeer optional. |
 | [ZenoButton](packages/ZenoButton) | `zb help`, `pb` | The **Zeno Button** shortcuts: `pbe`, `pbv`, `pbn`, `pbk` and `pbi` take you to the Earth, Vegeta, Namek, Konats or Iceria vortex from anywhere. Replaces the old Zeno Button module. |
 
-Install only the ones you want, plus **MSDP**: Autolearn, Chores, KaiokenTrain, Score, DataLords2 and NagaMarsh need it, and Casino and BossHelpers use it when it's there. FriezaQuest, YamoshiSpawn, BossHelpers, Gumshoe, CryonFarm, Gogeta, MoroQuest, Majerska, Cumber, FusionQuest, ZenoButton, IcerTrain, SacredKai, ChristmasQuest, GomahQuest, DR1 and DR2 work without it.
+Install only the ones you want, plus **MSDP**: Autolearn, Chores, KaiokenTrain, Score, DataLords2 and NagaMarsh need it, and Casino and BossHelpers use it when it's there. FriezaQuest, YamoshiSpawn, BossHelpers, Gumshoe, CryonFarm, Gogeta, MoroQuest, Majerska, Cumber, FusionQuest, ZenoButton, IcerTrain, SacredKai, ChristmasQuest, GomahQuest, DR1, DR2 and Slipwake work without it.
 
 ## Installing
 
@@ -68,7 +69,7 @@ it, they stop and say so.
 
 In the catalog: AutoBuff (the timers window is Mudlet only), BossHelpers (its window too), Casino,
 Chores, ChristmasQuest, CryonFarm, Cumber, DR1, DR2, FriezaQuest, FusionQuest, Gogeta, GomahQuest, Gumshoe, IcerTrain, KaiokenTrain,
-Majerska, MoroQuest, NagaMarsh, SacredKai, YamoshiSpawn and ZenoButton. Not in it: Autolearn and DataLords2 (the client
+Majerska, MoroQuest, NagaMarsh, SacredKai, Slipwake, YamoshiSpawn and ZenoButton. Not in it: Autolearn and DataLords2 (the client
 has official plugins of those names), Chat and Health (Mudlet windows and multi-line triggers),
 MSDP (built into the client) and Score (it hides and rewrites the score sheet, which the client
 can't do).

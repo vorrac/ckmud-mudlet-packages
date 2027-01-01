@@ -688,6 +688,7 @@ function G.line(l)
   -- a fight: the prompt shows "[Target: ...]" only while you fight; the round summary's
   -- "Combat Time:" closes it
   if l:find("^%[Target: ") then G.fightAt = G.clock(); return end
+  if l:find(" is dead!", 1, true) then G.kills = (G.kills or 0) + 1 end
   if l:find("^%s*Combat Time:") or l:find("^You're not fighting anyone") then G.fightAt = nil end
 
   -- the room we're in, and who stands there
@@ -2152,11 +2153,12 @@ function G.toJaco(diff, arrived)
       tempTimer(1, function() if not G.running then G.run() end end)
     end)
   end
-  local function walkIn(first)
-    if first then send(first, false) end
+  -- atBulma: a teleport to Bulma is still on its way, and may pull us out of the garden
+  local function walkIn(atBulma)
     for _ = 1, 6 do send("w", false) end
-    expect({ { "^Front Steps$", "ok" } }, 20, function(k)
+    expect({ { "^Front Steps$", "ok" }, atBulma and { "^Bulma's Workshop$", "bulma" } or nil }, 20, function(k)
       if k == "ok" then return sayCase() end
+      if k == "bulma" then return atBulma() end
       halt("didn't reach Jaco on the Front Steps")
     end)
   end
@@ -2246,12 +2248,12 @@ function G.toJaco(diff, arrived)
       step(teleportCmd(G.instantCmd), { { "^Bulma's Workshop$", "ok" }, { "^But you are already in the same place as them", "ok" },
                           { "^Briefs Family Garden$", "garden" },   -- the capsule worked after all, only late
                           { "^You failed%.$", "failed" }, { "^You lost your concentration!$", "failed" } }, 8, function(k3)
-        if k3 == "garden" then return walkIn() end
+        if k3 == "garden" then return walkIn(pursueJaco) end
         if k3 == "ok" then return pursueJaco() end
         if k3 == "failed" and tries < 3 then
           return expect({ { "^Briefs Family Garden$", "garden" } }, 1, function(k)
             if not (G.running and G.gen == gen) then return end
-            if k == "garden" then return walkIn() end
+            if k == "garden" then return walkIn(pursueJaco) end
             instant()
           end)
         end
@@ -2265,15 +2267,22 @@ function G.toJaco(diff, arrived)
     end
     local function capsule()
       -- no answer in 5 seconds: on to Bulma (instant() still notices a capsule that works late)
-      step(G.capsuleCmd, NO_CAPSULE, 5, function(k2)
+      -- Kills still coming in: a training loop's own commands hold it back (Vorrac, 1 January 2027), so up to 10 more
+      local kills, answer = G.kills or 0
+      answer = function(k2)
         if k2 == "ok" then return walkIn() end
+        if k2 == "timeout" and (G.kills or 0) > kills then
+          kills = math.huge
+          return expect(NO_CAPSULE, 10, function(k) if G.running and G.gen == gen then answer(k) end end)
+        end
         if k2 ~= "blocked" then return toBulma("No return capsule") end
         info("yellow", "The return capsule doesn't work in this area" .. (#recalls > 0 and ": recalling first" or ""))
         recall(function(moved)
           if moved then return capsule() end
           toBulma("Couldn't recall to where the capsule works")
         end)
-      end)
+      end
+      step(G.capsuleCmd, NO_CAPSULE, 5, answer)
     end
     capsule()
   end

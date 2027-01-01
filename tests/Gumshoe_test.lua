@@ -1021,6 +1021,34 @@ do
   r = trip({ never = true, lost = true })
   ok(not G.running and r:find("pursue jaco$") ~= nil, "Jaco's trail lost: stops at once")
 end
+-- Vorrac, 1 January 2027: the training loop holds every command back, so the capsule answers late and the
+-- teleport sent after it still goes off: garden, then Bulma's Workshop, where the way west is shut
+do
+  local function trip(o)
+    sent = {}; G.room = nil; G._w = 0
+    local at
+    local function say(d, ...) local l = { ... }; tempTimer(d, function() feed(l) end) end
+    if o.kills then for t = 1, o.kills, 2 do say(t, "A Tuffle child is dead!  R.I.P.") end end
+    respond = function(c)
+      if c == "use mansion" then tempTimer(o.slow, function() at = "garden"; feed({ "You use a return capsule to the Briefs mansion and suddenly vanish!", "Briefs Family Garden", "Obvious exits:" }) end)
+      elseif c == "focus 'instant' bulma" then tempTimer(o.instant, function() at = "bulma"; feed({ "Okay.", "You touch two fingers to your forehead and disappear suddenly.", "Bulma's Workshop", "Obvious exits:" }) end)
+      elseif c == "pursue jaco" then say(3, "Front Steps")
+      elseif c == "w" then tempTimer(1, function()
+        if at ~= "garden" then return feed({ "Alas, you cannot go that way..." }) end
+        G._w = G._w + 1
+        if G._w == 6 then feed({ "Front Steps" }) end
+      end) end
+    end
+    gum.command("case"); wait(60)
+    return joined()
+  end
+  local r = trip({ slow = 6, instant = 1.5 })
+  ok(r:find("pursue jaco | say case hard", 1, true) ~= nil, "late capsule, then the teleport goes off too: pursues Jaco from Bulma's: " .. r)
+  r = trip({ slow = 9, instant = 1.5, kills = 9 })
+  ok(r == "look | use mansion | w | w | w | w | w | w | say case hard", "kills still coming in: the capsule is only late, no teleport sent: " .. r)
+  r = trip({ slow = 200, instant = 1, kills = 60 })
+  ok(r:find("focus 'instant' bulma | pursue jaco | say case hard", 1, true) ~= nil, "  but not forever")
+end
 -- already in Bulma's Workshop
 sent = {}; G.room = nil
 respond = function(c)

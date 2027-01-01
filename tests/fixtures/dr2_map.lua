@@ -395,7 +395,10 @@ return {
   ["K18,0,0"] = { name = "Far Road", exits = { e="K19,0,0", w="K17,0,0" } },
   ["K19,-2,0"] = { name = "Blackgut Guardhouse", exits = { n="K19,-1,0", w="K18,-2,0" } },
   ["K19,-1,0"] = { name = "Guardhouse Lane", exits = { n="K19,0,0", s="K19,-2,0" } },
-  ["K19,0,0"] = { name = "Guardhouse Corner", exits = { s="K19,-1,0", w="K18,0,0" } },
+  ["K19,0,0"] = { name = "Guardhouse Corner", exits = { s="K19,-1,0", e="K20,0,0", w="K18,0,0" } },
+  ["K20,0,0"] = { name = "Old Well Yard", exits = { w="K19,0,0", d="K20,0,-1" } },
+  ["K20,0,-1"] = { name = "Glind Vault Stair", exits = { u="K20,0,0", s="K20,-1,-1" } },
+  ["K20,-1,-1"] = { name = "Glind Vault", exits = { n="K20,0,-1" } },
   -- reached only with pursue: the drill ground before it was never walked room by room
   ["K90,0,0"] = { name = "Drill Shed", exits = {} },
 }
