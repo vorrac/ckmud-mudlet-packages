@@ -9,7 +9,7 @@ The quests of the Second Demon Realm: the young Kaioshin woman's seed bell and t
 | `dr2 start` | The Empty Cradle, from wherever you are in it (7,500 tokens) |
 | `dr2 leads` | Only the three leads: the bell, the cutting and the ledger |
 | `dr2 camp` | Camp Blackgut, after The Empty Cradle: uniform, tag and the five captains' favours |
-| `dr2 stu` | After `dr2 camp`: Majin Stu, a **raid boss**, then the report to the keeper |
+| `dr2 stu` | After `dr2 camp`: Majin Stu, a **raid boss**, then the report to the keeper. Once that is in: Stu again |
 | `dr2 gaharu` | Gaharu again, once the quest is done: a grafted cutting first, for a chance at celestial gear |
 | `dr2 fisher` | The old fisher's side quest (not needed for the temple) |
 | `dr2 stop` | Stop |
@@ -81,7 +81,8 @@ If a fight or a shut door gets in the way it waits and tries again. If it stops,
 11. **Gubb:** the doctor's notes, for your discharge and pay (2 billion zenni, 17,500 tokens).
 
 It stops there. `dr2 stu` goes back for Majin Stu, who fights in three shapes one after the other, and
-takes the report to the temple keeper. If a captain beats you, `dr2 camp` carries on from the tag's job.
+takes the report to the temple keeper. Once the keeper has it, `dr2 stu` fights him again: it waits in the
+laboratory until he is back (he respawns with the other bosses) and names the loot. If a captain beats you, `dr2 camp` carries on from the tag's job.
 
 ## Gaharu again
 

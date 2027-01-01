@@ -174,7 +174,10 @@ end
 local CAMPCMD = {
   ["sign book"] = function(at) if at == "Shipping Office" then W.inv["a Gendarmerie uniform"] = true; say("You find tomorrow's boat in the newest shipping book and put your name at the foot of its list, ") end end,
   ["stamp tag"] = function(at) if at == "Collar Store" then W.inv["a collar tag"] = true; W.camp = "order"; say("You lay a tin blank on the die, haul the lever down with both hands and lift out a collar tag, the ") end end,
-  ["look tag"] = function() say(W.inv["a collar tag"] and TAGS[W.camp] or "You do not see that here.") end,
+  ["look tag"] = function()
+    say(W.inv["a collar tag"] and TAGS[W.camp] or "You do not see that here.")
+    if W.camp == "stuDead" and W.told then say("The keeper has your account. Your victory remains recorded if you challenge Stu again.") end
+  end,
   ["forge order"] = function(at) if at == "Camp Records Hut" and W.camp == "order" then W.paper = true; say("You lay a blank transfer form under the impression guide, press the back of your collar tag into the ") end end,
   ["give order gubb"] = function(at) if at == HOME.gubb and W.paper then W.paper = nil; finish("order"); say("Captain Gubb says, 'Lovely. A transfer from the fort in a hand I'd swear to in front of the general, ") end end,
   ["scoop slops"] = function(at) if at == "Still House" then W.s1 = true; say("You scrape a handful of the black slops out of the still's drip tray into a rag. It smokes a little.") end end,
@@ -212,9 +215,9 @@ local CAMPCMD = {
 local FIGHTJOB = { gubb = "stew", hask = "latrine", brunt = "plank", vesk = "boots", dregg = "still" }
 local function campKill(k)
   if k == "guard" and W.guard then W.guard = nil; return true end
-  if k == "stu" and name() == "Arinsu's Laboratory" and W.camp == "discharged" then
+  if k == "stu" and name() == "Arinsu's Laboratory" and (W.camp == "discharged" or W.camp == "stuDead") and now >= (W.stuBack or 0) then
     say("[RAID: Swollen Majin Stu] Ow, ow, ow! You popped Stu's stitches, you rotten little shits! Now Stu is ")
-    later(20, function() W.camp = "stuDead"; W.stu = true; dead("Gorged Majin Stu") end)
+    later(20, function() W.camp = "stuDead"; W.stu = true; W.kills = (W.kills or 0) + 1; W.loot = true; W.stuBack = now + 1200; dead("Gorged Majin Stu") end)
     return true
   end
   if not W.angry or W.angry ~= k then return end
@@ -303,7 +306,9 @@ respond = function(c)
         end
       end)
     end
-  elseif c == "get all" and W.loot then W.loot = nil; say("You get Saplight [Set].")
+  elseif c == "get all" and W.loot then
+    W.loot = nil     -- the killing combo still holds the next command back
+    later(W.lag or 1, function() say("a pile of scorched ash: you can't take that!"); say("You get Saplight [Set].") end)
   elseif c == "use wrapper" and W.at == "Antechamber of Sacred Script" then say("A mysterious force prevents the device from working in this area.")
   elseif c == "crecall" and (W.brawl or 0) > 0 then W.brawl = W.brawl - 1; say("During a fight? Try 'flee' instead.")
   elseif c == "crecall" then if not W.clanless then W.at = "Galactic Federation HeadQuarters"; room() end
@@ -381,6 +386,8 @@ respond = function(c)
   elseif c == "sink seed" and at == "Sap Pool" and W.stage == "pool" then W.sunk = now; say("The seed sinks")
   elseif c == "lay cutting" and at == "The Nursery" and W.sunk and now - W.sunk < 180 then
     W.laid, W.stage = true, "nursery"; say("The grafts take the cutting into themselves")
+  elseif c == "say report" and W.told and at == "Court of the Tree" then
+    say('The keeper tells you, "Your account is beside the cradle record. I check the remaining cradles ')
   elseif c == "say report" and W.stu and at == "Court of the Tree" then
     W.told = true; say('The keeper tells you, "Then that growth has stopped. It does not give us back the one who should ')
   elseif c == "say report" and W.stage == "report" and at == "Court of the Tree" then
@@ -576,8 +583,20 @@ ok(not W.caught, "the corridor is walked past empty posts only")
 ok(count("kill stu") == 0 and not G.run().active, "it stops before the raid boss")
 G.command("stu"); run(600)
 ok(W.told and logged("the temple keeper knows"), "dr2 stu: three shapes, then the report to the keeper")
-G.command("stu"); run(200)
-ok(count("kill stu") == 1, "Stu dead already: only the report")
+ok(logged("Loot: Saplight [Set]"), "and his loot is named")
+-- again, once the keeper has the account: the tag says so, and he comes back with the other bosses
+local reports = count("say report")
+LOG = ""; G.command("stu"); run(3000)
+ok(W.told and W.kills == 2 and count("say report") == reports, "dr2 stu again: waits for him, a second fight and no second report")
+ok(logged("dr2 stu fights him again") and logged("isn't here: waiting") and not G.run().active, "  and it says so")
+-- dead, but the keeper hasn't heard yet: the report first, no fight
+world({ stage = "finished", camp = "stuDead", stu = true, at = key("Blackgut Gate"), inv = DRESSED })
+G.command("stu"); run(600)
+ok(W.told and count("kill stu") == 0, "Stu dead and not reported: only the report")
+-- the answer to `get all` comes late after a big combo
+world({ stage = "finished", camp = "discharged", lag = 7, at = key("Blackgut Gate"), inv = DRESSED })
+LOG = ""; G.command("stu"); run(600)
+ok(logged("Loot: Saplight [Set]") and W.told, "loot that comes seven seconds late is still named")
 
 for job in pairs(AFTER) do
   local inv = { ["a collar tag"] = true, ["a Gendarmerie uniform"] = true }

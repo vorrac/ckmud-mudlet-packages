@@ -7,7 +7,7 @@
 --              boathouse, the old reader, the flooded way, the sleeping grafts and Gaharu.
 --   dr2 camp   Camp Blackgut, after The Empty Cradle: the uniform and the tag, then the five captains'
 --              favours, to Gubb's discharge. The collar tag (look tag) says which job is on.
---   dr2 stu    Majin Stu in the inner laboratory (a raid boss), then the report to the keeper.
+--   dr2 stu    Majin Stu in the inner laboratory (a raid boss), then the report to the keeper; after that, Stu again.
 --   dr2 gaharu Gaharu again, after The Empty Cradle: a cutting soaked and grafted first, for celestial loot.
 --   dr2 fisher the old fisher's side of Brinemaw: the net, the bait and the Kraken once more.
 -- The temple token (look token) and the keeper say where the quest is, so `dr2 start` carries on from
@@ -61,7 +61,7 @@ do
     timers, trigs = {}, {}
   end
 end
-G.VERSION = "1.3.3"
+G.VERSION = "1.3.4"
 
 G.attack = G.attack or "kill"                     -- starts each fight: `<attack> <keyword>`
 G.travel = G.travel or "use wrapper;w;enter"      -- from anywhere to the Second Demon Realm's map
@@ -544,6 +544,20 @@ local function fightWait(key, names, done)
   try()
 end
 
+-- `get all`, then done(what you got, in words). The combo that killed a boss can hold the command back
+-- for several seconds (seen 1 January 2027), so wait for the answer, not for a set time.
+local function loot(done)
+  local got = {}
+  local function finish() unwatch("loot"); done(#got > 0 and table.concat(got, ", ") or "nothing picked up, look on the ground") end
+  local function answer(l)
+    got[#got + 1] = l:match("^You get (.+)%.$")
+    after("loot", 2, finish)
+    return "keep"
+  end
+  watch("loot", { { "^You get .+%.$", answer }, { "you can't take that!", answer } }, 15, finish)
+  send("get all")
+end
+
 -- What you carry of the quest
 local CARRY = { "temple token", "the tide bell", "the sap soaked cutting", "the commander's ledger",
   "pruning blade", "mending twine", "mended drift net", "collar tag", "Gendarmerie uniform" }
@@ -949,17 +963,11 @@ local function again()
       watch("graftDead", { { "grafted Kaioshin is dead!", function() send(G.attack .. " gaharu"); return "keep" end } })
       fight("gaharu", { "Gaharu the Rootfather" }, function()
         run.won = true      -- only the loot is left: a rival now doesn't start it all over
-        listen(3, function(lines)
-          local loot = {}
-          for _, l in ipairs(lines) do
-            local it = l:match("^You get (.+)%.$")
-            if it then loot[#loot + 1] = it end
-          end
+        loot(function(got)
           G.stop(true)
-          info("green", "Gaharu is dead. Loot: " .. (#loot > 0 and table.concat(loot, ", ") or "nothing picked up, look on the ground"))
+          info("green", "Gaharu is dead. Loot: " .. got)
           info("white", "dr2 gaharu prepares the next one")
         end)
-        send("get all")
       end, function() fail("Gaharu is gone: someone else got to him, and the next one needs a new cutting") end)
     end, function() fail("The way south to Gaharu is shut") end)
   end
@@ -1310,7 +1318,7 @@ campJobs = {
   end,
   stuDead = function()
     G.stop(true)
-    info("yellow", "Camp Blackgut is done and Majin Stu is dead. dr2 stu takes the report to the temple keeper")
+    info("yellow", "Camp Blackgut is done and Majin Stu is dead. dr2 stu takes the report to the temple keeper, or fights him again once it is in")
   end,
 }
 
@@ -1357,9 +1365,11 @@ local function stuReport()
 end
 local function stu()
   run.stage = "stu"
-  readTag(function(job)
-    if job == "stuDead" then return stuReport() end
-    if job ~= "discharged" then return fail("The laboratory is shut to you until the captains are done (dr2 camp)") end
+  readTag(function(job, lines)
+    -- "The keeper has your account. Your victory remains recorded if you challenge Stu again."
+    local again = job == "stuDead" and heard(lines, "The keeper has your account")
+    if job == "stuDead" and not again then return stuReport() end
+    if job ~= "discharged" and not again then return fail("The laboratory is shut to you until the captains are done (dr2 camp)") end
     say("Majin Stu, in the inner laboratory: a raid boss, in three shapes")
     see("gubb", function()
       walk("outerLab", function()
@@ -1367,8 +1377,12 @@ local function stu()
           after("next", 2, function()
             if G.where ~= "Arinsu's Laboratory" then return fail("The laboratory door threw you back out") end
             fightWait("stu", { "Gorged Majin Stu" }, function()
-              send("get all")
-              after("next", 3, stuReport)
+              loot(function(got)
+                info("green", "Majin Stu is dead. Loot: " .. got)
+                if not again then return stuReport() end
+                G.stop(true)
+                info("white", "dr2 stu fights him again (he comes back with the other bosses)")
+              end)
             end)
           end)
         end, function() fail("The laboratory door is shut") end)
@@ -1535,7 +1549,7 @@ G.HELP = {
   { "",                  "  opens Sir Warp's wormhole. Start it in Hollowroot" },
   { "dr2 leads",         "Only the three leads: the bell, the cutting and the ledger" },
   { "dr2 camp",          "Camp Blackgut, after The Empty Cradle: uniform, tag and the captains' favours" },
-  { "dr2 stu",           "After dr2 camp: Majin Stu (raid boss), then the report to the keeper" },
+  { "dr2 stu",           "After dr2 camp: Majin Stu (raid boss), then the report to the keeper. Once that is in: Stu again" },
   { "dr2 gaharu",        "Gaharu again, once the quest is done: a grafted cutting first, for celestial loot" },
   { "dr2 fisher",        "The old fisher's side quest: net, bait and Kraken (not needed for the temple)" },
   { "dr2 stop",          "Stop" },
