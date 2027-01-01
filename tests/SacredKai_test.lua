@@ -18,7 +18,19 @@ local function run(secs)
   end
 end
 local function ok(c, what) assert(c, what); print("OK  " .. what) end
+dofile("tools/shared/CKMudWalk.lua")
 dofile("packages/SacredKai/src/SacredKai.lua")
+-- how many moves went out without a line from the game in between
+local inARow, together = 0, 0
+do
+  local send0, line0 = send, skai.line
+  function send(c)
+    inARow = (#c == 1 or c == "north" or c == "south" or c == "east" or c == "west" or c == "up" or c == "down") and inARow + 1 or 0
+    together = math.max(together, inARow)
+    return send0(c)
+  end
+  function skai.line(l) inARow = 0; return line0(l) end
+end
 
 -- hints and crystals as in the game log
 local HINTS = {
@@ -272,4 +284,5 @@ world(LOGCRYSTALS)
 skai.command("start")
 run(90)
 ok(table.concat(touched, ",") == "jade,crimson,azure,amber,golden,violet,light", "resonance again after conviction")
+if not rawget(_G, "mud") then ok(together >= 3, "the moves of a walk go out together (" .. together .. ")") end
 print("all passed")

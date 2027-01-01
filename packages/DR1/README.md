@@ -63,3 +63,5 @@ it for the next one. The two permanent choices are never carried over; it asks e
 It is built from one whole run (26 December 2026), played by hand. In the game the package itself has done
 three city jobs so far (`lastverse`, `watercheck` and `seatcheck`), not a delivery yet. Not seen yet: Anise's own fight (her answer is read from her room), what
 the game says about a job or a pin done before, a boss that is away, and what Sir Warp says before the pin.
+
+**Walking.** The moves of a walk go out together and the game works through them in order. If a fight or a shut way breaks one off, it waits, steps back over any later moves that still went through, and goes on from there.

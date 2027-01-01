@@ -46,3 +46,5 @@ The map comes from walking the rock on 1 January 2027: 383 rooms, a few known on
 Every job, both bosses and the crate were done by hand that day and the game's lines come from that log, but
 `slip deck`, `slip customs`, `slip ring`, `slip oss` and `slip ysra` themselves haven't run in the game yet. Finding the crate's
 numbers before joining customs hasn't been tried.
+
+**Walking.** The moves of a walk go out together and the game works through them in order. If a fight or a shut way breaks one off, it waits, looks where it is and goes on from that room.

@@ -19,7 +19,19 @@ local function run(secs)
   end
 end
 local function ok(c, what) assert(c, what); print("OK  " .. what) end
+dofile("tools/shared/CKMudWalk.lua")
 dofile("packages/Cumber/src/Cumber.lua")
+-- how many moves went out without a line from the game in between
+local inARow, together = 0, 0
+do
+  local send0, line0 = send, cumber.line
+  function send(c)
+    inARow = (#c == 1 or c == "north" or c == "south" or c == "east" or c == "west" or c == "up" or c == "down") and inARow + 1 or 0
+    together = math.max(together, inARow)
+    return send0(c)
+  end
+  function cumber.line(l) inARow = 0; return line0(l) end
+end
 assert(cumber.attack == "kill", "default attack is kill"); cumber.attack = "de"   -- the model below answers `de <target>`
 
 local n, w, e = cumber.parseCard("Card 3 calls for west 4 load units and east 15. The workshop rig has independent zero-to-five dials.")
@@ -301,4 +313,5 @@ cumber.command("fight"); run(0.5)
 ok(next(timers) ~= nil, "a run waiting on its timers")
 dofile("packages/Cumber/src/Cumber.lua")
 ok(next(timers) == nil, "reinstalled mid-run: the old copy's timers are gone")
+if not rawget(_G, "mud") then ok(together >= 4, "the moves of a walk go out together (" .. together .. ")") end
 print("\ncumber: ALL PASSED")

@@ -78,6 +78,8 @@ can't do).
 
 Every package has an update command: its command followed by `update`, e.g. `maj update`, `al update`, `sc update`, `chores update`, `kt update`, `casino update`, `autobuff update`, `chatwnd update` or `health update`. It downloads the package from the latest release first and only then swaps it in, so if the download fails (offline, or the repository isn't public) your installed copy stays as it is. Older copies installed as `dl2` are replaced too. `gum update` fetches `gumshoe.xml` and replaces an old `Gumshoe.mpackage` with it. The shared code is [tools/shared/CKMudUpdate.lua](tools/shared/CKMudUpdate.lua).
 
+The quest packages send the moves of a known walk together and recover when a fight or a shut way breaks it off: [tools/shared/CKMudWalk.lua](tools/shared/CKMudWalk.lua).
+
 ## Repository layout
 
 Every package is built the same way, from its `package.json`:

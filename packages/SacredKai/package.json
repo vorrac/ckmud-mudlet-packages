@@ -1,10 +1,14 @@
 {
   "name": "SacredKai",
-  "version": "1.1.2",
+  "version": "1.1.3",
   "title": "Sacred Kai trials (Resonance, Conviction)",
   "description": "Does the trials in the Sacred World of the Kais: Resonance (the seven spirits' hints, then the seven crystals in order) and Conviction (the four relics onto their pedestals). Type `skai help`.",
   "author": "Vorrac",
   "scripts": [
+    {
+      "name": "CKMud walk",
+      "file": "../../tools/shared/CKMudWalk.lua"
+    },
     {
       "name": "SacredKai",
       "file": "src/SacredKai.lua"

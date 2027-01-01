@@ -76,3 +76,5 @@ A rival that jumps you is fought, then the step starts again. A boss that walks 
 Unconfirmed: the comeback after a death as a whole (each step is from the logs), what the game says to `give` without a ticket, a moon that's already broken (it
 carries on after 3 tries with no hit), whether the reindeer are there before Robot Santa's first
 fight, and getting into Santa's house without the key.
+
+**Walking.** The moves of a walk go out together and the game works through them in order. If a fight or a shut way breaks one off, it waits, steps back over any later moves that still went through, and goes on from there.

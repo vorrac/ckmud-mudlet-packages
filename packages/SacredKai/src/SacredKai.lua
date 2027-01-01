@@ -211,6 +211,7 @@ end
 function K.stop(quiet)
   local was = run.active
   if run.timer then killTimer(run.timer) end
+  if run.walk then run.walk.stop() end
   run = {}
   if was and not quiet then info("yellow", "Stopped") end
 end
@@ -220,9 +221,30 @@ local visit, sweep, touchAll
 
 -- walk the moves to `target`, then call done()
 local function walkTo(target, done)
+  if run.walk then run.walk.stop(); run.walk = nil end
   run.moves, run.target, run.done = K.path(run.at, target, run.map), target, done
   if not run.moves then return fail("No way from " .. run.at .. " to " .. target) end
   run.stage = "walk"
+  -- Resonance: every move at once (tools/shared/CKMudWalk.lua); the first walk of a trial one by one, as the
+  -- barrier may still be up. Conviction goes room by room: relics on the way are picked up in passing
+  if run.trial ~= "conviction" and #run.moves > 0 then
+    local moves, tries = run.moves, 0
+    run.walk = CKMudWalk({ moves = moves, window = run.through and 20 or 1, secs = 10, settle = 0.3,
+      tempTimer = tempTimer, killTimer = killTimer, send = function(c) send(c, false) end,
+      refusals = { { "A mystical barrier blocks your path", "barrier" } },
+      onRoom = function(_, d)
+        local x, y = cell(run.at)
+        run.at = key(x + STEP[d][1], y + STEP[d][2])
+      end,
+      done = function() run.walk, run.through = nil, true; run.done() end,
+      again = function(why, info)
+        tries = tries + 1
+        if why == "barrier" and tries <= 5 then return 1 end
+        if why == "silent" then return fail("No answer to the move " .. moves[info.good + 1]) end
+        fail("Couldn't move from " .. run.at .. " (the trial's map may have changed - paste me the log)")
+      end })
+    return
+  end
   local function nextMove()
     if #run.moves == 0 then return run.done() end
     local d = table.remove(run.moves, 1)
@@ -449,6 +471,10 @@ function K.line(l)
         return fail("'" .. K.place .. "' isn't how a relic goes on a pedestal: set it with `skai place <command>`")
       end
     end
+  end
+  if run.walk then
+    run.walk.line(l)
+    if not run.active or l:find("^A mystical barrier") or l:find("^Alas, you cannot go that way") then return end
   end
   -- "A mystical barrier blocks your path. The trial must be started first." then "Alas...":
   -- not open yet, try that move again

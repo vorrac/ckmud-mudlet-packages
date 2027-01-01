@@ -16,11 +16,9 @@ function getProfileName() return "CKMUD Tester" end
 local MSDP = setmetatable({}, { __index = function(_, k) if k == "Room" then return { vnum = vnum } end end })
 CLIENT = true]])
 swap([[  MSDP.Room.vnum = v
-  pump()
-  handlers["MSDP.changed"](nil, "Room", "vnum", v)]], [[  vnum = v
-  pump()
+  inbox[#inbox + 1] = function() handlers["MSDP.changed"](nil, "Room", "vnum", v) end]], [[  vnum = v
   assert(handlers["msdp.ROOM_VNUM"], "no msdp.ROOM_VNUM handler")
-  handlers["msdp.ROOM_VNUM"]("msdp.ROOM_VNUM")]])
+  inbox[#inbox + 1] = function() handlers["msdp.ROOM_VNUM"]("msdp.ROOM_VNUM") end]])
 src = src:gsub('print%("ALL PASSED"%)', 'assert(rawget(_G, "MSDP") == nil, "an MSDP package table leaked in"); assert(N.progress.Tester, "name not from the profile")\nprint("ALL PASSED")', 1)
 src = src:gsub('print%("ALL PASSED"%)', 'print("NagaMarsh on the CKMud clients (raw msdp, no MSDP package): ALL PASSED")')
 assert(load(src, "=NagaMarsh_test (client)"))()

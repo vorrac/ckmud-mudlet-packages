@@ -46,3 +46,5 @@ is fine: the "already done" answers count. If the earpiece is lost during King K
 does `watch recording` in the Blueprint Archive and starts that stage again.
 
 While it runs, Gumshoe's repeat waits for it to finish before opening the next case.
+
+**Walking.** The moves of a walk go out together and the game works through them in order. If a fight or a shut way breaks one off, it waits, steps back over any later moves that still went through, and goes on from there.

@@ -4,7 +4,7 @@ function send(c) sent[#sent + 1] = c end
 function cecho(s) LOG = (LOG or "") .. s end
 function tempTrigger(t, f, n) id = id + 1; temps[id] = { t = t, f = f, n = n }; return id end
 function tempRegexTrigger(p, f, n)
-  local map = { ["^o-+o$"] = "^o%-+o$", ["^After searching around you managed to uncover (.+)!$"] = "^After searching around you managed to uncover (.+)!$",
+  local map = { ["^.*$"] = "^.*$", ["^o-+o$"] = "^o%-+o$", ["^After searching around you managed to uncover (.+)!$"] = "^After searching around you managed to uncover (.+)!$",
                ["^#(\\d+)\\. (.+)$"] = "^#(%d+)%. (.+)$" }
   id = id + 1; temps[id] = { p = assert(map[p], p), f = f, n = n }; return id
 end
@@ -47,6 +47,7 @@ end
 local ENGINE, STEER, COMMS, POWER = "say kinitiras", "say dief", "say epikoin", "say exousia"   -- one password per hatch
 local OPEN = "With the voice pattern confirmed, the hatch swings open."
 
+dofile("tools/shared/CKMudWalk.lua")
 dofile("packages/FriezaQuest/src/FriezaQuest.lua")
 assert(fq.attack == "kill", "default attack is kill"); fq.attack = "ss"   -- the model below answers `ss <target>`
 -- item check: dark matter missing -> not started, nothing fetched
@@ -77,16 +78,25 @@ feed("Vorrac enters a code into the computer."); expect("")
 wait(2); expect("n | get all locker | locate battle")
 feed("Your scouter scans your inventory for 'battle'...\n" .. SEP .. "\n#1. Paragus' Battle Acumen (Tier 10) [Set]\n" ..
      "#2. Frieza's Battle Armor\n" .. SEP .. "\nTotal items displayed: 2")
-expect("wear 2.battle | s | w | n")
--- then the walk to the Engine Hatch: one move per room
-feed("Obvious exits:"); wait(0.5); expect("n")
--- the card lying in a room on the way: search and pick it up there, then walk on
-feed("Obvious exits:"); feed("Engine Module Access Card was carelessly left here. (hidden)"); fq.cardSpotted()
-wait(0.5); expect("search")
-feed("After searching around you managed to uncover Engine Module Access Card!"); expect("get card | n")
+-- then the walk to the Engine Hatch: as far as the Engine Module all at once (20 waiting at a time)
+local E = fq.TO_ENGINE
+local function rooms(n) for _ = 1, n do feed("Frieza's Spaceship: Somewhere\nStatus:  Normal") end end
+expect("wear 2.battle | s | w | " .. table.concat(E, " | ", 1, 20))
+-- the card lying in a room on the way, with the next moves already out: back for it, search, and on again
+rooms(2); feed("Engine Module Access Card was carelessly left here. (hidden)"); fq.cardSpotted()
+expect(table.concat(E, " | ", 21, 22))
+rooms(#E - 7 - 2); wait(0.5)
+local back = {}
+for i = #E - 7, 3, -1 do back[#back + 1] = ({ n = "s", s = "n", e = "w", w = "e" })[E[i]] end
+expect(table.concat(E, " | ", 23, #E - 7) .. " | " .. table.concat(back, " | ", 1, 20))
+rooms(#back); wait(0.5)
+expect(table.concat(back, " | ", 21) .. " | search")
+feed("After searching around you managed to uncover Engine Module Access Card!")
+expect("get card | " .. table.concat(E, " | ", 3, 22))
 fq.gotCard(); assert(fq.haveCard)
-for _ = 1, 40 do feed("Obvious exits:"); wait(0.5) end
-expect(table.concat(fq.TO_ENGINE, " | ", 4))
+rooms(#back); wait(0.5); expect(table.concat(E, " | ", 23, #E - 7) .. " | " .. E[#E - 6])
+for _ = 1, 10 do feed("Obvious exits:"); wait(0.5) end
+expect(table.concat(E, " | ", #E - 5))
 fq.engineHatch(); expect("")               -- already holding the card: no trip downstairs
 fq.engineerWantsCard(); expect("locate card"); locateCards(); expect("give 3.card engineer")
 fq.haveCard = false; fq.cancel()
@@ -102,7 +112,7 @@ fq.engineHatch(); expect("")       -- found upstairs: no trip down
 fq.haveCard = false; fq.cancel()
 -- engine: fq go away from the Engine Hatch doesn't shout the passwords
 fq.room("Port"); fq.command("go"); expect("")
-fq.room("Gangway"); fq.exit("West", "Frieza's Spaceship: Elite Quarters"); fq.command("go"); expect("n"); fq.cancel()
+fq.room("Gangway"); fq.exit("West", "Frieza's Spaceship: Elite Quarters"); fq.command("go"); expect(table.concat(E, " | ", 1, 20)); fq.cancel()
 fq.room("Engine Module"); fq.exit("West", "Frieza's Spaceship: Engine Hatch"); fq.command("go"); expect("w")
 fq.leg = nil
 -- Engine search
@@ -122,17 +132,23 @@ fq.arrived("Steering Specialist"); expect("s | e")
 fq.technicianAsks(); expect(STEER)
 feed(OPEN); expect("d | s | e | repair")
 fq.steeringOnline(); expect("w | n | " .. STEER); feed(OPEN); expect("u")
-fq.steeringDone(); expect("w")
-for _ = 1, 30 do feed("Obvious exits:"); wait(0.5) end
-expect(table.concat(fq.TO_REJUV, " | ", 2))
+local function sendsAll(route)        -- all at once, 20 waiting at a time
+  expect(table.concat(route, " | ", 1, 20)); rooms(#route); wait(0.5); expect(table.concat(route, " | ", 21))
+end
+fq.steeringDone(); sendsAll(fq.TO_REJUV)
+-- a fight on the way: waited out, back over the moves that went through after it, and on
+fq.cancel(); fq.run(fq.walkSteps(fq.DODORIA_TO_REJUV)); sent = {}
+rooms(1); feed("No way!  You're fighting for your life!"); rooms(1)
+for _ = 1, 30 do feed("No way!  You're fighting for your life!") end
+sent = {}; wait(0.5); wait(3); expect("s")                                           -- the one n that went through
+rooms(1); expect("e"); rooms(1); expect(table.concat(fq.DODORIA_TO_REJUV, " | ", 3, 22))
+fq.cancel()
 fq.dyingMan(); fq.dodoriaNamed(); expect("say revenge")
 wait(5); expect("pursue dodoria")                     -- waits for him to spawn
 fq.noKi(); expect(""); wait(5); expect("pursue dodoria")   -- not there yet: retry
 fq.noKi(); wait(5); expect("pursue dodoria")
 fq.dodoriaHere(); expect("ss dodoria")
-fq.room("Dodoria's Personal Room"); fq.dodoriaDead(); wait(1); expect("s")
-for _ = 1, 30 do feed("Obvious exits:"); wait(0.5) end
-expect(table.concat(fq.DODORIA_TO_REJUV, " | ", 2))
+fq.room("Dodoria's Personal Room"); fq.dodoriaDead(); wait(1); sendsAll(fq.DODORIA_TO_REJUV)
 fq.avenged(); expect("pursue communications")
 fq.arrived("Communications Specialist"); expect("n | e | " .. COMMS); feed(OPEN); expect("d | s | e")
 fq.officerAsks(); expect("give dying comm")

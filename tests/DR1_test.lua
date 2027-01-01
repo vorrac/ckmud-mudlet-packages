@@ -33,7 +33,19 @@ local function logged(s) return (LOG or ""):find(s, 1, true) ~= nil end
 local function at(s) for i, c in ipairs(sent) do if c == s then return i end end end
 local FIX = dofile("tests/fixtures/dr1_lines.lua")
 os.time = function() return 1000000 + math.floor(now) end
+dofile("tools/shared/CKMudWalk.lua")
 dofile("packages/DR1/src/DR1.lua")
+-- how many moves went out without a line from the game in between
+local inARow, together = 0, 0
+do
+  local send0, line0 = send, dr1.line
+  function send(c)
+    inARow = (#c == 1 or c == "north" or c == "south" or c == "east" or c == "west" or c == "up" or c == "down") and inARow + 1 or 0
+    together = math.max(together, inARow)
+    return send0(c)
+  end
+  function dr1.line(l) inARow = 0; return line0(l) end
+end
 local G = dr1
 ok(G.attack == "kill" and G.travel == "warp" and G.answer == "on", "defaults: kill, Sir Warp, answers on")
 
@@ -422,4 +434,5 @@ if MSDP then
   G.line("Your challenge is accepted. The coming attacks will be announced before they land.")
   ok(warn("Tester", "brace sweep") == "brace sweep", "a profile not named after the character still answers")
 end
+if not rawget(_G, "mud") then ok(together >= 20, "the moves of a walk go out together (" .. together .. ")") end
 print("All DR1 tests passed")

@@ -160,7 +160,9 @@ local run = {}
 local function clear()
   for _, id in ipairs(run.trigs or {}) do killTrigger(id) end
   if run.timer then killTimer(run.timer) end
-  run.trigs, run.timer = {}, nil
+  if run.walkTimer then killTimer(run.walkTimer) end
+  if run.walk then run.walk.stop() end
+  run.trigs, run.timer, run.walkTimer, run.walk = {}, nil, nil, nil
 end
 function M.stop()
   repClear()
@@ -266,32 +268,48 @@ local function doSurvey(area, arrive)
   timeout(15, area .. " in the survey list")
 end
 
--- { walk = { {dir, room}, ... }, from = "Start room" }: one move at a time, going by the room
--- names, so after a rival (or anything else) it carries on from wherever you are
+-- { walk = { {dir, room}, ... }, from = "Start room" }: every move at once (tools/shared/CKMudWalk.lua), going
+-- by the room names, so after a rival (or anything else) it looks and carries on from wherever you are
 doWalk = function(step)
   clear()
   local route = step.walk
-  local function arrived(pos)
+  local goal = route[#route][2]
+  local go
+  local function settleOn(pos)         -- seen in the middle of something else: once the last room is in
     run.walkPos = pos
-    if pos >= #route then run.walkPos = nil; return stepDone() end
-    send(route[pos + 1][1])
+    if run.walkTimer then killTimer(run.walkTimer) end
+    run.walkTimer = tempTimer(0.5, function() run.walkTimer = nil; if run.active then go(pos) end end)
+  end
+  go = function(pos)
+    run.walkPos = pos
+    if pos >= #route then run.walkPos, run.walkTries = nil, nil; return stepDone() end
+    local moves, rooms = {}, {}
+    for i = pos + 1, #route do moves[#moves + 1], rooms[#rooms + 1] = route[i][1], route[i][2] end
+    run.walk = CKMudWalk({ moves = moves, rooms = rooms, settle = 0, from = pos == 0 and step.from or pos > 0 and route[pos][2] or nil,
+      tempTimer = tempTimer, killTimer = killTimer, send = function(c) send(c) end,
+      onRoom = function(_, _, good) if good then run.walkPos, run.walkTries = pos + good, nil end end,
+      done = function() run.walk, run.walkPos, run.walkTries = nil, nil, nil; stepDone() end,
+      again = function(why)
+        run.walk = nil
+        run.walkTries = (run.walkTries or 0) + 1
+        if run.walkTries > (why == "fight" and 100 or 10) then
+          M.stop()
+          info("yellow", "Can't get on to " .. goal .. " - finish this part by hand, then moro stage <name> to carry on (moro stages lists them)")
+          return
+        end
+        run.walkPos = -1               -- look where we are, and on from there
+        run.walkTimer = tempTimer(3, function() run.walkTimer = nil; if run.active then nextStep() end end)
+      end })
   end
   onRe([[^.*$]], function()
     local l = line or ""
-    -- (not twice: this trigger also sees the line that started the walk)
-    if l == step.from then
-      if run.walkPos ~= 0 then arrived(0) end
-      return
-    end
-    for i, r in ipairs(route) do
-      if l == r[2] then
-        if run.walkPos ~= i then arrived(i) end
-        return
-      end
-    end
+    if run.walk then return run.walk.line(l) end
+    if run.walkPos ~= -1 and not run.walkTimer then return end
+    if l == step.from then return settleOn(0) end
+    for i, r in ipairs(route) do if l == r[2] then return settleOn(i) end end
   end)
-  timeout(step.timeout or 120, "the walk to " .. route[#route][2])
-  if run.walkPos then send("look") else arrived(0) end
+  timeout(step.timeout or 120, "the walk to " .. goal)
+  if run.walkPos then run.walkPos = -1; send("look") else go(0) end
 end
 
 nextStep = function()

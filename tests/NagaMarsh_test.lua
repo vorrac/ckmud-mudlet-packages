@@ -13,11 +13,20 @@ function registerAnonymousEventHandler(ev, fn) handlers[ev] = fn; return 1 end
 MSDP = { Room = {}, Player = { name = "Tester" } }
 os.time = function() return 1000000 + math.floor(now) end
 local function say(l) inbox[#inbox + 1] = l end
-local function pump() while #inbox > 0 do naga.line(table.remove(inbox, 1)) end end
+-- what the game sends comes after the command, in order: lines, and the MSDP events (functions) between them
+local function pump()
+  while #inbox > 0 do
+    local l = table.remove(inbox, 1)
+    if type(l) == "function" then l() else naga.line(l) end
+  end
+end
+local ROOMSHOWN = true
 local function setRoom(v)
+  if ROOMSHOWN then
+    say(naga.ROOMS[v] and naga.ROOMS[v][1] or "Somewhere"); say("Status:  Normal")
+  end
   MSDP.Room.vnum = v
-  pump()
-  handlers["MSDP.changed"](nil, "Room", "vnum", v)
+  inbox[#inbox + 1] = function() handlers["MSDP.changed"](nil, "Room", "vnum", v) end
 end
 local function run(secs)
   pump()
@@ -32,7 +41,19 @@ local function run(secs)
 end
 local function ok(c, what) assert(c, what); print("OK  " .. what) end
 dofile("tools/shared/CKMudPager.lua")
+dofile("tools/shared/CKMudWalk.lua")
 dofile("packages/NagaMarsh/src/NagaMarsh.lua")
+-- how many moves went out without a line from the game in between
+local inARow, together = 0, 0
+do
+  local send0, line0 = send, naga.line
+  function send(c)
+    inARow = (#c == 1 or c == "north" or c == "south" or c == "east" or c == "west" or c == "up" or c == "down") and inARow + 1 or 0
+    together = math.max(together, inARow)
+    return send0(c)
+  end
+  function naga.line(l) inARow = 0; return line0(l) end
+end
 local N = naga
 ok(N.attack == "kill", "default attack is kill"); N.attack = "de"   -- the model answers `de <target>`
 
@@ -76,6 +97,7 @@ local function reset(opts)
   for _, b in pairs(N.BOSSES) do W.mobs[b.room] = { [b.name] = 1 } end
   W.mobs[19860] = { ["Ascended Guardian Drakkorym"] = 1 }
   setRoom(opts.start or 5000)
+  pump()
 end
 local KEYS = { marshling = "Corrupted Naga Marshling", stalker = "Mirebound Stalker", ravager = "Slitfang Ravager",
   reaver = "Fenblood Reaver", keeper = "Naga Script Keeper", coilstriker = "Naga Coilstriker", zaal = "Zaal'Thek",
@@ -491,4 +513,24 @@ N.command("area", "whirl")
 ok(N.area == "whirl", "naga area sets the area attack")
 N.command("area", "off")
 ok(N.area == nil, "naga area off")
+-- whatever a fight refuses out of a batch, what still goes through never ends in the Mire, the maze or an antechamber
+do
+  local R, bad, most = N.ROOMS, { [19797] = true, [19781] = true, [19798] = true, [19813] = true, [19825] = true, [19840] = true }, 0
+  for _, m in ipairs(N.MAZE) do bad[m[2]] = true end
+  local wrong = 0
+  for from in pairs(R) do for to in pairs(R) do
+    local p = not bad[from] and N.path(from, to)
+    if p and #p > 1 then
+      local n = N.together(from, p); most = math.max(most, n)
+      assert(n < #p, "the last move goes alone")
+      if n > 1 then for i = 0, n do for j = i, n do      -- moves i+1..j refused
+        local at = from
+        for k = 1, n do if k <= i or k > j then at = R[at] and R[at][2][p[k][1]] or at end
+          if bad[at] then wrong = wrong + 1 end end
+      end end end
+    end
+  end end
+  ok(wrong == 0 and most > 5, "a broken batch never strays into the Mire or the maze (up to " .. most .. " together)")
+end
+if not rawget(_G, "mud") then ok(together >= 6, "the moves of a walk go out together (" .. together .. ")") end
 print("ALL PASSED")

@@ -60,3 +60,5 @@ The hint wording is matched on its order words (first, after the first, third, m
 middle, near the end, final), so other wordings may need adding.
 
 While it runs, Gumshoe's repeat waits for it to finish before opening the next case.
+
+**Walking.** The moves of a walk go out together and the game works through them in order. If a fight or a shut way breaks one off, it waits, steps back over any later moves that still went through, and goes on from there. The first walk of the Trial of Resonance (the barrier may still be up) and all of the Trial of Conviction go one room at a time.

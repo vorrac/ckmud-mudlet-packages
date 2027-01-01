@@ -55,7 +55,7 @@ do
     timers, trigs = {}, {}
   end
 end
-G.VERSION = "0.3.0"
+G.VERSION = "0.3.1"
 
 G.attack = G.attack or "kill"                     -- `<attack> echo` at the Abandoned Rig
 G.travel = G.travel or "crecall;leave"            -- your way from anywhere out into space
@@ -192,6 +192,7 @@ local function clearAll()
   for _, t in pairs(run.timers or {}) do killTimer(t) end
   run.timers = {}
   run.onRoom, run.heard = nil, nil
+  if run.walk then run.walk.stop(); run.walk = nil end
 end
 local function after(key, secs, fn)
   run.timers = run.timers or {}
@@ -312,59 +313,54 @@ function G.find(what)
 end
 
 -- ---------------------------------------------------------------- walking
--- done() in room `to`. Plans from the room you are in, and again whenever a step lands elsewhere.
+-- done() in room `to`. Looks where you are, sends the whole way (tools/shared/CKMudWalk.lua), and plans again
+-- from wherever you are when something breaks it
 local flyIn
 local function walk(to, done)
-  local way, i, shut, silent, fights, plans = nil, 0, 0, 0, 0, 0
-  local look, step
-  local function arrived()
-    run.onRoom = nil
-    unwatch("step")
-    silent = 0
-    if G.where == to then return after("walk", 0.3, done) end
-    if way and way[i] and way[i][2] == G.where then shut = 0
-    else
-      plans = plans + 1
-      if plans > 20 then return fail("Lost on the way to " .. to) end
-      if not MAP[G.where] then return flyIn(function() walk(to, done) end) end
-      way, i = G.path(G.where, to), 0
-      if not way then
-        return fail("No open way to " .. to .. (not member() and ": the training deck is for members (slip deck)" or ""))
-      end
-    end
-    i = i + 1
-    step()
-  end
-  local function expect(cmd)
-    run.onRoom = arrived
-    watch("step", {
-      { "Alas, you cannot go that way...", function()
-        shut = shut + 1
-        if shut > 3 then return fail("The way on from " .. tostring(G.where) .. " stays shut") end
-        way = nil
-        after("walk", 2, look)
-      end },
-      { "MEMBERS AND STAFF ONLY", function() way = nil; after("walk", 1, look) end },      -- G.line took you off the roll
-      { "no codes for the gate", function()
-        fail("Oss's gate is shut to you: it opens at the end of either side's story (slip customs, slip ring)")
-      end },
-      { "No way!  You're fighting for your life!", function()
-        fights = fights + 1
-        if fights > 100 then return fail("Stuck in a fight on the way to " .. to) end
-        way = nil
-        after("walk", 3, look)
-      end },
-    }, 5, function()
+  local shut, silent, fights, plans = 0, 0, 0, 0
+  local plan
+  local function look()
+    run.onRoom = function() run.onRoom = nil; unwatch("step"); silent = 0; plan() end
+    watch("step", {}, 5, function()
       silent = silent + 1
       if silent > 3 then return fail("No answer from the game on the way to " .. to) end
-      if cmd == "press button" then setMember(false) end        -- the lift didn't take us: not a member any more
-      way = nil
       look()
     end)
-    send(cmd)
+    send("look")
   end
-  look = function() expect("look") end
-  step = function() expect(way[i][1]) end
+  plan = function()
+    if G.where == to then return after("walk", 0.1, done) end
+    plans = plans + 1
+    if plans > 120 then return fail("Lost on the way to " .. to) end
+    if not MAP[G.where] then return flyIn(function() walk(to, done) end) end
+    local way, moves, rooms = G.path(G.where, to), {}, {}
+    if not way then
+      return fail("No open way to " .. to .. (not member() and ": the training deck is for members (slip deck)" or ""))
+    end
+    for i, s in ipairs(way) do moves[i], rooms[i] = s[1], s[2] end
+    if run.walk then run.walk.stop() end
+    run.walk = CKMudWalk({ moves = moves, rooms = rooms, secs = 5, tempTimer = tempTimer, killTimer = killTimer,
+      send = function(c) send(c) end,
+      refusals = { { "MEMBERS AND STAFF ONLY", "members" }, { "no codes for the gate", "gate" } },   -- G.line took you off the roll
+      onRoom = function(_, _, good) if good then shut, silent = 0, 0 end end,
+      done = function() run.walk = nil; done() end,
+      again = function(why, info)
+        if why == "gate" then
+          return fail("Oss's gate is shut to you: it opens at the end of either side's story (slip customs, slip ring)")
+        elseif why == "shut" then
+          shut = shut + 1
+          if shut > 3 then return fail("The way on from " .. tostring(G.where) .. " stays shut") end
+        elseif why == "fight" then
+          fights = fights + 1
+          if fights > 100 then return fail("Stuck in a fight on the way to " .. to) end
+        elseif why == "silent" then
+          silent = silent + 1
+          if silent > 3 then return fail("No answer from the game on the way to " .. to) end
+          if moves[info.good + 1] == "press button" then setMember(false) end    -- the lift didn't take us: not a member any more
+        end
+        after("walk", ({ shut = 2, fight = 3, members = 1 })[why] or 0.2, look)
+      end })
+  end
   look()
 end
 G.walk = walk
@@ -407,41 +403,26 @@ flyIn = function(done)
     send("enter")
   end)
 end
--- moves away from the rock, one room at a time ("n;n;e")
+-- moves away from the rock ("n;n;e"), all at once; a fight on the way is waited out
 local function moves(list, done)
-  local cmds, i, tries = {}, 0, 0
+  local cmds, tries = {}, 0
   for c in list:gmatch("[^;]+") do cmds[#cmds + 1] = c end
-  local step
-  local function go()
-    calm(function()
-      run.onRoom = function()
-        run.onRoom = nil
-        unwatch("step")
-        tries = 0
-        after("walk", 0.3, step)
-      end
-      local function again(secs)
-        run.onRoom = nil
+  calm(function()
+    if run.walk then run.walk.stop() end
+    run.walk = CKMudWalk({ moves = cmds, secs = 8, tempTimer = tempTimer, killTimer = killTimer, send = function(c) send(c) end,
+      onRoom = function(_, _, good) if good then tries = 0 end end,
+      done = function() run.walk = nil; done() end,
+      again = function(why, info)
         tries = tries + 1
-        if tries > 60 then return fail("Stuck at " .. tostring(G.where)) end
-        after("walk", secs, go)
-      end
-      watch("step", {
-        { "Alas, you cannot go that way...", function() fail("The way `" .. cmds[i] .. "` is shut at " .. tostring(G.where)) end },
-        { "No way!  You're fighting for your life!", function() again(3) end },
-      }, 8, function()
+        if why == "shut" then return fail("The way `" .. tostring(cmds[info.good + 1]) .. "` is shut at " .. tostring(G.where)) end
+        if why == "fight" then
+          if tries > 60 then return fail("Stuck at " .. tostring(G.where)) end
+          return 3
+        end
         if tries > 2 then return fail("No answer from the game at " .. tostring(G.where)) end
-        again(1)
-      end)
-      send(cmds[i])
-    end)
-  end
-  step = function()
-    i = i + 1
-    if not cmds[i] then return done() end
-    go()
-  end
-  step()
+        return 1
+      end })
+  end)
 end
 -- `pursue` someone who stands still: the walk across a planet to them
 local function track(who, done)
@@ -951,6 +932,7 @@ function G.line(l)
   elseif has(l, " is dead!  R.I.P.") then run.fighting = nil end
   if run.heard then run.heard[#run.heard + 1] = l end
   if l == "You are dead!  You are sent to the Next Dimension." then return fail("You died") end
+  if run.walk then run.walk.line(l); if not run.active then return end end
   local keys = {}
   for key in pairs(run.watch) do keys[#keys + 1] = key end
   table.sort(keys)

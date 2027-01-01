@@ -131,11 +131,14 @@ end
 -- A leg is a list of steps: a string is sent; { wait = "text" } pauses until that text
 -- shows up; { fn = f } calls f. Legs stop (with a warning) if a wait times out.
 local runner = { queue = {} }
+local OPPOSITE = { n = "s", s = "n", e = "w", w = "e", u = "d", d = "u" }
+local CARD_STEPS = { "search", { wait = "managed to uncover Engine Module Access Card", timeout = 10 }, "get card" }
 
 function FQ.cancel()
   if runner.trig then killTrigger(runner.trig) end
   if runner.trig2 then killTrigger(runner.trig2) end
   if runner.timer then killTimer(runner.timer) end
+  if runner.walk then runner.walk.stop(); runner.walk = nil end
   runner.trig, runner.trig2, runner.timer, runner.queue, runner.hatch = nil, nil, nil, {}, nil
 end
 
@@ -183,6 +186,35 @@ local function nextStep()
     runner.trig2 = tempTrigger("Incorrect password", function() FQ.hatchFallback() end)
     startTimer()
     send("say " .. (FQ.HATCH_PASSWORDS[step.hatch] or FQ.passwords[1]))
+    return
+  end
+  if step.walk then     -- { walk = { "n", "e" } }: all the moves at once, a fight on the way waited out
+    local tries = 0
+    runner.rooms, runner.spot = 0, nil
+    runner.walk = CKMudWalk({ moves = step.walk, tempTimer = tempTimer, killTimer = killTimer, send = function(c) send(c) end,
+      onRoom = function(_, _, good) if good then tries, runner.rooms = 0, good end end,
+      done = function()
+        killTrigger(runner.trig); runner.trig, runner.walk = nil, nil
+        if runner.spot then     -- the card showed up in a room on the way: back for it, then here again
+          local back, on = {}, {}
+          for i = runner.spot + 1, #step.walk do
+            table.insert(back, 1, OPPOSITE[step.walk[i]]); on[#on + 1] = step.walk[i]
+          end
+          runner.spot = nil
+          if #on > 0 then table.insert(runner.queue, 1, { walk = on }) end
+          for i = #CARD_STEPS, 1, -1 do table.insert(runner.queue, 1, CARD_STEPS[i]) end
+          if #back > 0 then table.insert(runner.queue, 1, { walk = back }) end
+        end
+        nextStep()
+      end,
+      again = function(why)
+        tries = tries + 1
+        if why == "fight" and tries <= 100 then return 3 end
+        killTrigger(runner.trig)
+        runner.trig, runner.walk, runner.queue = nil, nil, {}
+        info("yellow", "The walk stopped at " .. tostring(FQ.roomName) .. " - finish this part by hand, then `fq go`")
+      end })
+    runner.trig = tempRegexTrigger([[^.*$]], function() if runner.walk then runner.walk.line(matches[1] or "") end end)
     return
   end
   if step.search then   -- on the way to the Engine Hatch: search each Engine Module room for the card
@@ -456,13 +488,22 @@ FQ.DODORIA_TO_REJUV = { "s", "e", "n", "n", "n", "n",
 
 -- A walk that waits for each room before the next move, so a card spotted on the way
 -- can be picked up in its room
+-- Without anything to look for on the way, the moves all go out at once (tools/shared/CKMudWalk.lua): with the
+-- card in hand, on the walks after it, and up to the Engine Module's first room
+FQ.ENGINE_ROOMS = 7     -- the moves of TO_ENGINE that can lead into an Engine Module room: the last ones
 function FQ.walkSteps(route)
-  local steps = {}
-  for _, dir in ipairs(route) do
+  if FQ.haveCard or route == FQ.TO_REJUV or route == FQ.DODORIA_TO_REJUV then return { { walk = route } } end
+  local steps, ahead = {}, {}
+  for i, dir in ipairs(route) do
+    if route == FQ.TO_ENGINE and i <= #route - FQ.ENGINE_ROOMS then
+      ahead[i] = dir
+      if i == #route - FQ.ENGINE_ROOMS then steps[1] = { walk = ahead } end
+    else
     steps[#steps + 1] = dir
     steps[#steps + 1] = { wait = "Obvious exits:", timeout = 15 }
     steps[#steps + 1] = { delay = 0.5 }             -- the room's items come after the exits
     steps[#steps + 1] = { search = true }           -- only in the Engine Module rooms, while looking for the card
+    end
   end
   return steps
 end
@@ -530,8 +571,8 @@ end
 function FQ.cardSpotted()
   if not on("engine") or FQ.haveCard then return end
   info("green", "The Engine card is in this room")
-  local steps = { "search", { wait = "managed to uncover Engine Module Access Card", timeout = 10 }, "get card" }
-  for i = #steps, 1, -1 do table.insert(runner.queue, 1, steps[i]) end   -- before the next move
+  if runner.walk then runner.spot = runner.spot or runner.rooms; return end   -- the moves are out already: come back for it
+  for i = #CARD_STEPS, 1, -1 do table.insert(runner.queue, 1, CARD_STEPS[i]) end   -- before the next move
   if not runner.trig and not runner.timer then nextStep() end           -- (not walking: do it now)
 end
 

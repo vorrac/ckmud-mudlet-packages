@@ -164,11 +164,12 @@ end
 local function stopTimer() if run.timer then killTimer(run.timer); run.timer = nil end end
 local function stopList() if run.list then run.list.stop(); run.list = nil end end
 local function stopBeat() if run.beat then killTimer(run.beat); run.beat = nil end end
-function X._kill() stopTimer(); stopBeat(); stopList(); run.active = false end
+local function stopWalk() if run.walk then run.walk.stop(); run.walk = nil end end
+function X._kill() stopTimer(); stopBeat(); stopList(); stopWalk(); run.active = false end
 
 function X.stop(quiet)
   local was = run.active
-  stopTimer(); stopBeat(); stopList()
+  stopTimer(); stopBeat(); stopList(); stopWalk()
   run = {}
   if was and not quiet then info("yellow", "Stopped") end
 end
@@ -189,7 +190,7 @@ local function pastStep(stage)   -- the North Pole is past this step already
   return run.quest and X.STEP[stage] and X.STEP[stage] < X.STEP[run.quest] or false
 end
 local function nextStage()
-  stopBeat()
+  stopBeat(); stopWalk()
   run.fight, run.room, run.handler, run.retry = nil, nil, nil, nil
   -- took the train for `xmas from <stage>`: on to that stage
   if run.resumeAt and run.stage == "ticket" then
@@ -282,17 +283,31 @@ local function looted(after)
   setTimer(0.3, after)
 end
 
--- walk `steps` ({ dir, room }...), then done()
-local function walk(steps, done, i)
-  i = i or 1
-  local s = steps[i]
-  if not s then return done() end
-  run.retry = function() walk(steps, done, i) end
-  send(s[1])
-  waitFor(s[2], 15, function(l)
-    if l == s[2] then setTimer(0.3, function() walk(steps, done, i + 1) end); return true end
-    if l == "Alas, you cannot go that way..." then fail("Couldn't go " .. s[1] .. " towards " .. s[2]); return true end
-  end)
+-- walk `steps` ({ dir, room }...) all at once (tools/shared/CKMudWalk.lua), then done()
+local function walk(steps, done)
+  local moves, rooms, tries = {}, {}, 0
+  for i, s in ipairs(steps) do moves[i], rooms[i] = s[1], s[2] end
+  stopTimer()
+  run.wait, run.handler = rooms[#rooms], nil
+  run.retry = function() end            -- after a rival the walk goes on by itself
+  stopWalk()
+  run.walk = CKMudWalk({ moves = moves, rooms = rooms, settle = 0.3, tempTimer = tempTimer, killTimer = killTimer, send = function(c) send(c) end,
+    onRoom = function(_, _, good) if good then tries = 0 end end,
+    done = function()
+      run.walk = nil
+      if run.rival then run.retry = done; return end
+      done()
+    end,
+    again = function(why, info)
+      local at = steps[info.good + 1]
+      if why == "fight" then
+        tries = tries + 1
+        if tries <= 200 then return 3 end
+        return fail("Stuck in a fight on the way to " .. at[2])
+      end
+      if why == "silent" then return fail("Timed out waiting for " .. at[2]) end
+      fail("Couldn't go " .. at[1] .. " towards " .. at[2])
+    end })
 end
 
 -- ---- Roshi Clause's daily present: once every 24 hours, so only when it's due
@@ -932,7 +947,7 @@ local function recover(done)
   check()
 end
 local function died()
-  stopTimer(); stopBeat(); stopList()
+  stopTimer(); stopBeat(); stopList(); stopWalk()
   run.fight, run.rival, run.handler, run.retry = nil, nil, nil, nil
   run.deaths = (run.deaths or 0) + 1
   if run.deaths > S.deaths then return fail("Killed at Grinch Piccolo" .. (S.deaths > 0 and (" " .. run.deaths .. " times") or "")) end
@@ -1039,6 +1054,7 @@ function X.line(l)
   if l == X.KEYPAD_HERE and run.room then run.room.keypad = true end
   if l == X.TRAIN_UP then run.trainUp = true end
   if l:find("^%[Target: ") and run.fight then run.fight.seen = now() end
+  if run.walk then run.walk.line(l); if not run.active then return end end
 
   if l == X.DIED and run.stage == "grinch" then return died() end
   local rival = l:match("^(.-) flies out of nowhere and attacks you!")

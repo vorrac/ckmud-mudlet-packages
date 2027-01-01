@@ -18,7 +18,12 @@ local RE = {
 }
 function tempRegexTrigger(p, f) id = id + 1; temps[id] = { re = assert(RE[p], p), f = f }; return id end
 function killTrigger(i) if i then temps[i] = nil end end
-local function say(l) inbox[#inbox + 1] = l end
+local TITLES = {}      -- every room the package walks through: the game prints "Status:" under a room's name
+local function say(l)
+  if l:find("^Status:") and #inbox > 0 and inbox[#inbox]:find("^Status:") then return end
+  inbox[#inbox + 1] = l
+  if TITLES[l] then inbox[#inbox + 1] = "Status:  Normal" end
+end
 local function pump()
   while #inbox > 0 do
     local l = table.remove(inbox, 1)
@@ -52,7 +57,26 @@ local function run(secs)
   end
 end
 local function ok(c, what) assert(c, what); print("OK  " .. what) end
+dofile("tools/shared/CKMudWalk.lua")
 dofile("packages/MoroQuest/src/MoroQuest.lua")
+-- how many moves went out without a line from the game in between
+local inARow, together = 0, 0
+do
+  local send0, line0 = send, moro.line
+  function send(c)
+    inARow = (#c == 1 or c == "north" or c == "south" or c == "east" or c == "west" or c == "up" or c == "down") and inARow + 1 or 0
+    together = math.max(together, inARow)
+    return send0(c)
+  end
+  function moro.line(l) inARow = 0; return line0(l) end
+end
+do
+  local walk = CKMudWalk
+  function CKMudWalk(o)
+    for _, r in ipairs(o.rooms) do TITLES[r] = true end
+    return walk(o)
+  end
+end
 assert(moro.attack == "kill", "default attack is kill"); moro.attack = "de"   -- the model below answers `de <target>`
 ok(moro.auto == true, "auto is on by default")
 moro.auto = false   -- the manual flow first
@@ -243,13 +267,14 @@ respond = function(c)
   elseif c == "look plaque" then
     say("Breaker order for today: Green is never last. Green goes last unless red goes first. Gold sits beside red.")
     say("")
-  elseif c:match("^de ") then say("Rax the Saiyan is dead!  R.I.P.")
+  elseif c:match("^de ") then rooms.rax = false; say("Rax the Saiyan is dead!  R.I.P.")
+  elseif rooms.rax then say("No way!  You're fighting for your life!")
   else
     for _, r in ipairs(moro.TO_CORE) do
       if r[1] == c and not rooms[r[2]] then
         rooms[r[2]] = true; here = r[2]
         say(here)
-        if here == "Gatehouse" and rivalOnce then rivalOnce = false; say("Rax the Saiyan flies out of nowhere and attacks you!") end
+        if here == "Gatehouse" and rivalOnce then rivalOnce = false; rooms.rax = true; say("Rax the Saiyan flies out of nowhere and attacks you!") end
         if here == "Power Core" then
           for _, col in ipairs({ "gold", "green", "blue", "red" }) do say("The " .. col .. " breaker stands by the core.") end
           say("A brass plaque is bolted beside the breakers.")
@@ -265,9 +290,13 @@ local all = table.concat(sent, "|")
 ok(all:find("^crecall|leave|survey|survey 12 fly|land|n|"), "flies there and lands: " .. all:sub(1, 60))
 ok(all:find("de rax", 1, true) and all:find("de rax|look|n", 1, true), "a rival on the way: fights, looks, walks on")
 ok(all:find("w|d|n|n|look plaque|reroute red|reroute gold|reroute green|reroute blue$"), "walks to the core and reroutes: " .. all:sub(-90))
+local gate
+for i, r in ipairs(moro.TO_CORE) do if r[2] == "Gatehouse" then gate = i end end
 local moves = 0
 for _, c in ipairs(sent) do if c == "n" or c == "e" or c == "w" or c == "d" then moves = moves + 1 end end
-ok(moves == #moro.TO_CORE, "no extra moves (" .. moves .. ")")
+ok(all:find("|land|" .. table.concat((function() local t = {}; for i, r in ipairs(moro.TO_CORE) do t[i] = r[1] end; return t end)(), "|"), 1, true),
+  "the whole way at once")
+ok(moves == 2 * #moro.TO_CORE - gate, "after the rival only the rest of the way again (" .. moves .. ")")
 respond = nil
 
 -- more clue wordings, each checked on its own against red, gold, green, blue (1..4)
@@ -953,6 +982,7 @@ ok(table.concat(sent, "|") == "n|d", "Merus's 'chief wants you': n, d to the Com
 fresh()
 respond = function(c)
   if c == "pursue merus" then
+    say("Merus's Office"); say("Status:  Normal")
     say("Merus says, 'A Kai seal, ten million years old, split down the middle. Whatever was in that vault is loose.'")
     return say("You have successfully tracked down Merus!")
   end
@@ -986,6 +1016,7 @@ moro.auto = false
 
 -- the galley, another night: the first one asked repeats your question back (he has heard nothing else)
 fresh(); moro.auto = true
+moro.line("Macareni Galley"); moro.line("Status:  Normal")
 moro.crew = { "Linguin", "Orzo", "Penna", "Fusill", "Rigatto" }
 respond = function(c)
   local q = c:match("^interrogate (%a+)$")
@@ -1642,3 +1673,4 @@ gum.running = false
 run(40)
 ok(sent[1] == "pursue aoru", "then tries that step again: " .. table.concat(sent, "|"))
 moro.stop(); gum = nil
+if not rawget(_G, "mud") then ok(together >= 8, "the moves of a walk go out together (" .. together .. ")") end

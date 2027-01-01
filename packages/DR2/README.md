@@ -118,9 +118,8 @@ for the tide when it has to), casts it in the lair and kills the Kraken.
 
 ## Not confirmed
 
-`dr2 tamagami` hasn't run in the game yet. The way, the knock and the fight are from a run played by hand; the
-fists' hints are from four fights, but nobody answered in any of them, so what a right or wrong answer does
-hasn't been seen.
+`dr2 tamagami` won a whole fight on 1 January 2027, with all three answers right (he lowers his guard each time).
+Walking the road through the camp in one go came after that and hasn't run in the game yet.
 
 `dr2 gaharu` prepared a real kill on 29 December 2026 (soak, graft, token). It has not dropped a
 celestial piece yet, and the whole run to the loot has not been seen in one go. Nor has carrying on
@@ -131,3 +130,5 @@ itself has not done them in the game yet. Not seen in that run: what
 `cut graft` says at a graft that is already cut, what the caves say while the sea is in, and the
 keeper's words between Nalen and the three leads, insulting any captain but Hask, a fresh charge from
 Brunt, and whether Hask's story is the same for everyone (it follows the hand his story names).
+
+**Walking.** The moves of a walk go out together and the game works through them in order. If a fight or a shut way breaks one off, it waits, steps back over any later moves that still went through, and goes on from there. With the hermit it goes one room at a time, so they keep up.

@@ -66,7 +66,7 @@ do
     timers, trigs = {}, {}
   end
 end
-N.VERSION = "1.4.3"
+N.VERSION = "1.4.4"
 
 N.attack = N.attack or "kill"     -- starts each fight: `<attack> <keyword>`
 N.area   = N.area or nil        -- optional area attack for the marshlings (two or more in a room)
@@ -373,6 +373,7 @@ local function clearAll()
   run.timers = {}
   run.onRoom, run.looking = nil, nil
   if run.list then run.list.stop(); run.list = nil end
+  if run.walk then run.walk.stop(); run.walk = nil end
 end
 local function after(key, secs, fn)
   run.timers = run.timers or {}
@@ -406,8 +407,40 @@ local function say(msg) info("cyan", msg) end
 -- A step is done when MSDP says we are in the next room. A refused step is tried again; a fight in
 -- the way ("No way!  You're fighting for your life!") waits until it is over.
 -- enough(): optional, true once there is no need to get there any more
+-- How many of the next moves can go out together (tools/shared/CKMudWalk.lua): a fight can refuse one of them
+-- and let later ones through, so only as many as could never stray into the Mire, the maze or an antechamber.
+local TOGETHER = 10
+local danger
+local function together(here, p)
+  if not danger then
+    danger = { [MIRE] = true }
+    for r in pairs(ANTE) do danger[r] = true end
+    for _, m in ipairs(N.MAZE) do danger[m[2]] = true end
+  end
+  local n = math.min(#p - 1, TOGETHER)               -- the last one alone: what waits there speaks as you come in
+  for i = 1, n do if danger[p[i][2]] then n = i - 1; break end end
+  while n > 1 do
+    local safe, at = true, here
+    for i = 1, n do                                  -- move i refused, and the game takes up again at move j
+      for j = i + 1, n do
+        local r = at
+        for k = j, n do
+          r = ROOMS[r] and ROOMS[r][2][p[k][1]] or r
+          if danger[r] then safe = false; break end
+        end
+        if not safe then break end
+      end
+      if not safe then break end
+      at = p[i][2]
+    end
+    if safe then return n end
+    n = n - 1
+  end
+  return 1
+end
+N.together = together
 local function walkTo(target, done, enough)
-  local blocked, retries, recalls = 0, 0, 0
+  local blocked, retries, recalls, silent = 0, 0, 0, 0
   local step
   -- Stuck where no walk leads out (the maze, past it, the Devouring Mire): recall and fly back in
   local function recover(why)
@@ -433,6 +466,35 @@ local function walkTo(target, done, enough)
     local p = N.path(here, target)
     if not p or not p[1] then return recover("No way from " .. rname(here) .. " to " .. rname(target)) end
     local dir, to = p[1][1], p[1][2]
+    local n = not enough and silent == 0 and together(here, p) or 1
+    if n > 1 then
+      local moves, last = {}, p[n][2]
+      for i = 1, n do moves[i] = LONG[p[i][1]] end
+      if run.walk then run.walk.stop() end
+      run.walk = CKMudWalk({ moves = moves, tempTimer = tempTimer, killTimer = killTimer, send = function(c) send(c) end,
+        onRoom = function(_, _, good) if good then blocked = 0 end end,
+        done = function()                            -- MSDP's room number can come a moment after the room
+          run.walk = nil
+          local waits = 0
+          local function check()
+            waits = waits + 1
+            if room() == last or waits > 6 then return step() end
+            after("walk", 0.5, check)
+          end
+          check()
+        end,
+        again = function(why)
+          if why == "shut" then
+            blocked = blocked + 1
+            if blocked > 3 then return fail("The way on from " .. rname(room()) .. " stays shut") end
+          elseif why == "fight" then
+            retries = retries + 1
+            if retries > 40 then return fail("Stuck in a fight on the way to " .. rname(target)) end
+          else silent = silent + 1 end               -- no room lines: one at a time, by MSDP
+          after("walk", why == "fight" and 4 or 1, step)
+        end })
+      return
+    end
     run.onRoom = function(v) if v ~= here then unwatch("step"); run.onRoom = nil; step() end end
     watch("step", {
       { "Alas, you cannot go that way...", function()
@@ -1135,6 +1197,7 @@ function N.line(l)
   if run.looking then run.looking[#run.looking + 1] = l end
   if run.list then run.list.line(l) end
   if l == DEAD_ME then return fail("You died") end
+  if run.walk then run.walk.line(l); if not run.active then return end end
   local get = l:match("^You get (Seal of [%a ]+)%.$")
   if get then N.held[get] = true end
   if l == "Elder Moru arranges the relics in a circle." then for _, s in ipairs(N.SEALS) do N.held[s] = nil end end

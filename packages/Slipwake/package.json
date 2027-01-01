@@ -1,10 +1,14 @@
 {
   "name": "Slipwake",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "title": "Slipwake Rock: the map, the training deck, both sides' stories and both raid bosses",
   "description": "For Slipwake Rock, the space zone. `slip go <place>` walks you to a person or room from anywhere, flying to the rock first. `slip deck` does the gate warden's four jobs, which open the training deck, its call rooms and the express lift until your next remort. `slip customs` plays Inspector Corle's side up to Malgrave Oss, `slip ring` plays Cassen Ruel's, `slip oss` fights him, and `slip ysra` opens the stasis crate and fights Ysra Ondrel. Joining a side is always left to you. Type `slip help`.",
   "author": "Vorrac",
   "scripts": [
+    {
+      "name": "CKMud walk",
+      "file": "../../tools/shared/CKMudWalk.lua"
+    },
     {
       "name": "Slipwake Map",
       "file": "src/Map.lua"

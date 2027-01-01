@@ -32,7 +32,19 @@ local function ok(c, what) assert(c, what); print("OK  " .. what) end
 local function count(s) local n = 0 for _, c in ipairs(sent) do if c == s then n = n + 1 end end return n end
 local function logged(s) return (LOG or ""):find(s, 1, true) ~= nil end
 dofile("packages/Slipwake/src/Map.lua")
+dofile("tools/shared/CKMudWalk.lua")
 dofile("packages/Slipwake/src/Slipwake.lua")
+-- how many moves went out without a line from the game in between
+local inARow, together = 0, 0
+do
+  local send0, line0 = send, slip.line
+  function send(c)
+    inARow = (#c == 1 or c == "north" or c == "south" or c == "east" or c == "west" or c == "up" or c == "down") and inARow + 1 or 0
+    together = math.max(together, inARow)
+    return send0(c)
+  end
+  function slip.line(l) inARow = 0; return line0(l) end
+end
 local G = slip
 local function setMember(v) G.members[G.me()] = v end      -- the phone client has its own name for everybody
 local function isMember() return G.members[G.me()] end
@@ -276,7 +288,9 @@ respond = function(c)
   if W.trail then                                             -- down on a planet, or in the Patrol's station
     if c ~= "crecall" and c ~= "survey" and not c:find("^survey %d+ fly$") and c ~= "look" and (c == "enter" or c == "land" or BACK[c]) then
       if W.ambush and #W.trail > 8 then W.ambush = W.ambush - 1; if W.ambush == 0 then W.ambush = nil end; return say("No way!  You're fighting for your life!") end
-      W.trail = W.trail .. (W.trail == "" and "" or " ") .. c
+      local last = W.trail:match("(%a+)$")
+      if BACK[c] and last == BACK[c] then W.trail = W.trail:gsub("%s*%a+$", "")     -- a step back
+      else W.trail = W.trail .. (W.trail == "" and "" or " ") .. c end
       local p = PLANETS[W.world]
       if p and p.way == W.trail then return show(p.room) end
       if p and p.way2 == W.trail then return show(p.room2) end
@@ -497,4 +511,5 @@ G.command("ysra"); run(900)
 ok(logged("Still without a number: the report in Corle's files") and count("dial 59 55 32") == 0, "a number missing: names it, doesn't guess")
 G.command("go", "undermarket"); ok(logged("Which one?") and not G.run().active, "an unclear place asks")
 G.command("help"); ok(logged("slip deck"), "help")
+if not rawget(_G, "mud") then ok(together >= 10, "the moves of a walk go out together (" .. together .. ")") end
 print("All Slipwake tests passed")

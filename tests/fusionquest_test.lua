@@ -20,7 +20,19 @@ local function run(secs)
   end
 end
 local function ok(c, what) assert(c, what); print("OK  " .. what) end
+dofile("tools/shared/CKMudWalk.lua")
 dofile("packages/FusionQuest/src/FusionQuest.lua")
+-- how many moves went out without a line from the game in between
+local inARow, together = 0, 0
+do
+  local send0, line0 = send, fus.line
+  function send(c)
+    inARow = (#c == 1 or c == "north" or c == "south" or c == "east" or c == "west" or c == "up" or c == "down") and inARow + 1 or 0
+    together = math.max(together, inARow)
+    return send0(c)
+  end
+  function fus.line(l) inARow = 0; return line0(l) end
+end
 assert(fus.attack == "kill", "default attack is kill"); fus.attack = "k"   -- the model below answers `k <target>`
 
 -- every walk the helper will make, in order: the model checks each move against it
@@ -292,7 +304,7 @@ respond = function(c)
       count.ambush = true; enemy = "soldier"; combat = "a ghost soldier"
       say("No way!  You're fighting for your life!"); prompt(); return
     end
-    assert(not combat, "moved " .. c .. " while fighting")
+    if combat then count.refused = (count.refused or 0) + 1; say("No way!  You're fighting for your life!"); prompt(); return end
     cursor = cursor + 1
     local m = moves[cursor]
     assert(m and m.dir == c, "move " .. cursor .. ": sent " .. c .. ", wanted " .. (m and m.dir or "none") .. " (" .. fus.stage .. ")")
@@ -338,7 +350,7 @@ ok(s:find("say gas", 1, true) and s:find("k drone|cover|collect sample", 1, true
 ok(count.bench == 3, "Bulma's bench: back in until Capsule 211 (3 visits)")
 ok(select(2, s:gsub("listen", "")) == 3, "listened with Sixteen three times")
 ok(s:find("throw 211 n|n|u", 1, true), "Capsule 211 at the tower door, then in")
-ok(count.ambush and s:find("k cooler|shut valve|n|e|k soldier|e|u", 1, true), "jumped by a ghost soldier on the way: fought back, then walked on")
+ok(count.ambush and s:find("k cooler|shut valve|n|e|u|w|s|k soldier|[e|]*e|u|w|s|k frieza") and count.refused, "jumped by a ghost soldier on the way, every move out already: fought back, then walked on")
 for _, g in ipairs({ "turles", "slug", "cooler", "frieza" }) do
   local at = s:find("k " .. g, 1, true)
   ok(at and s:find("shut valve", at, true), g .. " beaten, valve shut")
@@ -565,4 +577,5 @@ fus.command("start"); run(5)
 ok(LOG:find("Can't find dr briefs", 1, true) and fus.stage == "archive" and next(timers) == nil, "a failed pursue stops and keeps the stage")
 fus.command("stage", "nope")
 ok(LOG:find("No stage 'nope'", 1, true), "unknown stage refused")
+if not rawget(_G, "mud") then ok(together >= 4, "the moves of a walk go out together (" .. together .. ")") end
 print("\nfus: ALL PASSED")

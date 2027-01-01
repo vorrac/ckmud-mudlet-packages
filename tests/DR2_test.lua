@@ -33,7 +33,19 @@ local function count(s) local n = 0 for _, c in ipairs(sent) do if c == s then n
 local function logged(s) return (LOG or ""):find(s, 1, true) ~= nil end
 local MAP = dofile("tests/fixtures/dr2_map.lua")
 dofile("tools/shared/CKMudPager.lua")
+dofile("tools/shared/CKMudWalk.lua")
 dofile("packages/DR2/src/DR2.lua")
+-- how many moves went out without a line from the game in between
+local inARow, together = 0, 0
+do
+  local send0, line0 = send, dr2.line
+  function send(c)
+    inARow = (#c == 1 or c == "north" or c == "south" or c == "east" or c == "west" or c == "up" or c == "down") and inARow + 1 or 0
+    together = math.max(together, inARow)
+    return send0(c)
+  end
+  function dr2.line(l) inARow = 0; return line0(l) end
+end
 local G = dr2
 ok(G.attack == "kill", "default attack is kill")
 ok(G.travel == "use wrapper;w;enter", "default travel is the wrapper and Sir Warp's wormhole")
@@ -329,6 +341,7 @@ respond = function(c)
   if LONG[c] then
     if c == "d" and at == "Old Well Yard" and not W.open then return say("Alas, you cannot go that way...") end
     if W.guard and at == "Armoury Corner" then return say("No way!  You're fighting for your life!") end
+    if W.jump == W.at then W.jump, W.busy = nil, 23 end      -- jumped on the road
     if W.busy and W.busy > 0 then W.busy = W.busy - 1; return say("No way!  You're fighting for your life!") end
     if at == "Sir Warp's Tail" and c == "w" then W.at = "Wormhole"; return room() end
     local to = MAP[W.at] and MAP[W.at].exits[c]
@@ -682,6 +695,23 @@ ok(W.tamas == 2 and logged("isn't here: waiting") and count("knock capstone") ==
 world({ inv = DRESSED, open = true })
 G.command("tama"); run(600)
 ok(W.tamas == 1, "the well stands open already: down all the same")
+world({ inv = DRESSED, log = {} })
+G.command("tamagami")
+local first, last
+for s = 1, 600 do
+  run(1)
+  local e = 0
+  for _, c in ipairs(W.log) do if c == "e" then e = e + 1 end end
+  if e > 0 then first = first or s end
+  if e >= 20 then last = last or s end
+end
+ok(first and last == first and count("e") == 20 and W.tamas == 1, "the road through the camp: all twenty moves at once")
+world({ inv = DRESSED, jump = "K5,0,0" })
+G.command("tamagami"); run(700)
+ok(not W.jump and W.tamas == 1 and count("e") == 20 + 23, "jumped halfway: waits the fight out, then goes on (" .. count("e") .. " moves)")
+world({ inv = DRESSED, at = key("Blackgut Gate") }); W.shut[key("Old Well Yard")] = 1e9
+LOG = ""; G.command("tamagami"); run(900)
+ok(logged("The way on to Old Well Yard stays shut") and not G.run().active, "the road is shut: gives up and says so")
 world({ })
 G.command("tamagami"); run(900)
 ok(W.tamas == 1 and count("sign book") == 1 and count("stamp tag") == 1 and count("forge order") == 0, "no uniform: fetches it and the tag, then the vault, no captain's job")
@@ -697,4 +727,5 @@ G.command("travel", "x;y"); ok(G.travel == "x;y", "dr2 travel"); G.command("trav
 G.command("start"); G.line("You are dead!  You are sent to the Next Dimension.")
 ok(not G.run().active, "death stops it")
 LOG = ""; G.command("help"); ok(logged("dr2 bell") and logged("dr2 camp") and logged("dr2 travel <cmds>"), "dr2 help")
+if not rawget(_G, "mud") then ok(together >= 20, "the moves of a walk go out together (" .. together .. ")") end
 print("All DR2 tests passed")

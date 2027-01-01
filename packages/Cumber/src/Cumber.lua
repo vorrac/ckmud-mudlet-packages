@@ -142,6 +142,7 @@ function C.stop(quiet)
   local was = run.active
   stopTimer()
   if run.fightTimer then killTimer(run.fightTimer) end
+  if run.walk then run.walk.stop() end
   run = {}
   if was and not quiet then info("yellow", "Stopped") end
 end
@@ -238,14 +239,32 @@ walk = function(route, done, from)
     run.step = run.step + 1
     local s = route[run.step]
     if not s then return done() end
-    if s.go then
-      send(s.go)
-      waitFor(s.room, 15, function(l)
-        if l == s.room then nextStep(); return true end
-        if l == "Alas, you cannot go that way..." then
-          fail("Couldn't go " .. s.go .. " towards " .. s.room); return true
-        end
-      end)
+    if s.go then   -- every move up to the next thing to do, at once (tools/shared/CKMudWalk.lua)
+      local first, moves, rooms, tries = run.step, {}, {}, 0
+      while route[first + #moves] and route[first + #moves].go do
+        local m = route[first + #moves]
+        moves[#moves + 1], rooms[#rooms + 1] = m.go, m.room
+      end
+      stopTimer(); run.handler = nil
+      if run.walk then run.walk.stop() end
+      run.walk = CKMudWalk({ moves = moves, rooms = rooms, tempTimer = tempTimer, killTimer = killTimer, send = function(c) send(c) end,
+        from = first > 1 and route[first - 1].room or nil,
+        onRoom = function(_, _, good) if good then run.step, tries = math.min(first + good, first + #moves - 1), 0 end end,
+        done = function()
+          run.walk = nil
+          if run.rival then run.step = first + #moves; return end    -- the rival's end carries on from here
+          nextStep()
+        end,
+        again = function(why, info)
+          local at = route[first + info.good]
+          if why == "fight" then
+            tries = tries + 1
+            if tries <= 100 then return 3 end
+            return fail("Stuck in a fight on the way to " .. at.room)
+          end
+          if why == "silent" then return fail("Timed out waiting for " .. at.room) end
+          fail("Couldn't go " .. at.go .. " towards " .. at.room)
+        end })
     else
       send(s.cmd)
       waitFor("'" .. s.cmd .. "'", 15, function(l)
@@ -489,6 +508,7 @@ end
 -- ---------------------------------------------------------------- every line
 function C.line(l)
   if not run.active or type(l) ~= "string" then return end
+  if run.walk then run.walk.line(l); if not run.active then return end end
   local rival = l:match("^(.-) flies out of nowhere and attacks you!")
     or l:match("^The sky splits open as (.-) crashes down upon you")
   if rival then return C.rival(rival) end
@@ -501,7 +521,7 @@ function C.line(l)
       setTimer(2, function()
         if stage == "pursue" then pursue()
         elseif stage == "cumber" or stage == "fight" then huntCumber()
-        elseif stage == "walk" then walk(run.route, run.done, run.step - 1)
+        elseif stage == "walk" then if not run.walk then walk(run.route, run.done, run.step - 1) end
         elseif stage == "rig" then rig()
         elseif stage == "handin" then handIn()
         elseif stage == "travel" then travel(run.travelThen or pursue)

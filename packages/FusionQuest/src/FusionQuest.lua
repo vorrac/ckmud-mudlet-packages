@@ -290,6 +290,7 @@ end
 function F.stop(quiet)
   local was = run.active
   stopTimer(); if run.later then killTimer(run.later) end
+  if run.walk then run.walk.stop() end
   run = {}
   if was and not quiet then info("yellow", "Stopped (stage " .. F.stage .. "; `fus start` carries on)") end
 end
@@ -628,11 +629,51 @@ function F.coreFight(s)
   end
 end
 
+-- the walk from step run.i on: every plain move in a row goes out at once (tools/shared/CKMudWalk.lua)
+local function plain(s) return s and s.go and not s.retry and not s.already end
+local function walkOn()
+  local first, moves, rooms, fights = run.i, {}, {}, 0
+  while plain(run.steps[first + #moves]) do
+    local s = run.steps[first + #moves]
+    moves[#moves + 1], rooms[#rooms + 1] = s.go, s.room
+  end
+  local last = first + #moves - 1
+  run.handler, run.seen = nil, #run.lines
+  stopTimer()
+  run.walk = CKMudWalk({ moves = moves, rooms = rooms, from = here.room, secs = 20, settle = 0.3,
+    tempTimer = tempTimer, killTimer = killTimer, send = function(c) send(c) end,
+    onRoom = function(_, _, good)
+      run.mark, run.seen = run.seen + 1, #run.lines     -- what comes next may have been said in this room already
+      if not good then return end
+      fights, run.ambushed = 0, nil
+      local s = run.steps[first + good - 1]
+      run.i = math.min(first + good, last)
+      if s.tower and run.walked then run.walked[#run.walked + 1] = { go = s.go, room = s.room } end
+    end,
+    done = function() run.walk, run.i = nil, last; done() end,
+    again = function(why, info)
+      local s = run.steps[first + info.good]
+      if why == "fight" then    -- jumped by a wandering enemy: hit back, and walk on once the fight is over
+        fights = fights + 1
+        if fights > 60 then return fail("Still fighting on the way to " .. s.room) end
+        if here.target and here.targetName and not run.ambushed then
+          run.ambushed = true
+          send(F.attack .. " " .. here.targetName:lower():match("(%S+)$"))
+        end
+        return 3
+      end
+      if why == "silent" then return fail("Timed out waiting for " .. s.room) end
+      if why == "lost" then return fail("Went " .. s.go .. " expecting " .. s.room .. " but got " .. tostring(here.room)) end
+      fail("Can't go " .. s.go .. " towards " .. s.room)
+    end })
+end
+
 -- ---------------------------------------------------------------- one step
 local function runStep(s)
   -- a wait or special also sees what the step before it brought in (NPCs talk before "tracked down")
   if not (s.wait or s.special) then run.mark = #run.lines + 1 end
   run.arrived, run.atRoom = nil, nil
+  if plain(s) then return walkOn() end
   if s.travel then
     if s.unless and here.area == s.unless then return nextStep() end
     return travel(s.travel)
@@ -780,6 +821,7 @@ local function earpiece()
   run.earpiece = "watching"
   info("white", "The earpiece is lost: watching Goku's recording again for it")
   run.handler = nil; stopTimer()
+  if run.walk then run.walk.stop(); run.walk = nil end
   run.steps = cat(pursue("dr briefs"), walk({ "e", "Capsule Corp West Gallery", "n", "Blueprint Archive" }),
     cmd("watch recording", { "The recording cuts out", "A small capsule earpiece is taped under the screen" }, { timeout = 20 }),
     F.STAGES[INDEX[F.stage]][3])
@@ -826,7 +868,8 @@ function F.line(l)
   end
   local lines = run.lines
   lines[#lines + 1] = l
-  if #lines > 400 then table.remove(lines, 1); run.mark = math.max(1, (run.mark or 1) - 1) end
+  if #lines > 400 then table.remove(lines, 1); run.mark = math.max(1, (run.mark or 1) - 1); run.seen = math.max(0, (run.seen or 0) - 1) end
+  if run.walk then run.walk.line(l); if not run.active then return end end
   if run.handler and run.handler(l) then return end
 end
 

@@ -64,3 +64,5 @@ streets, the slums and the badlands by name, the Hatch Road walked straight thro
 palace (where most rooms are called Palace Hall, East Wing Corridor or Statue Walk) by place, from
 the Gate to Gomah's Hideout and the Throne Wing Landing. Lost somewhere it doesn't know, it pursues
 Glorio to get its bearings.
+
+**Walking.** The moves of a walk go out together and the game works through them in order. If a fight or a shut way breaks one off, it waits, steps back over any later moves that still went through, and goes on from there. The Hatch Road goes one room at a time, as its length isn't known.

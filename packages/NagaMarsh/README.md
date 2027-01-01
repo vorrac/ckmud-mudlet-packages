@@ -66,3 +66,5 @@ Everything above comes from Vorricer's own runs. These are guesses, so tell me w
 - The Ritual Tablet's room changes; it searches every hall room once.
 
 While it runs, Gumshoe's repeat waits for it to finish before opening the next case.
+
+**Walking.** The moves of a walk go out together and the game works through them in order. If a fight or a shut way breaks one off, it waits and finds the way again from where it is. Near the Devouring Mire, in the maze and into the last room it goes one room at a time.

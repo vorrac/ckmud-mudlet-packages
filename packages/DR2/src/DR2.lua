@@ -62,7 +62,7 @@ do
     timers, trigs = {}, {}
   end
 end
-G.VERSION = "1.4.0"
+G.VERSION = "1.4.2"
 
 G.attack = G.attack or "kill"                     -- starts each fight: `<attack> <keyword>`
 G.travel = G.travel or "use wrapper;w;enter"      -- from anywhere to the Second Demon Realm's map
@@ -190,6 +190,7 @@ local function clearAll()
   run.timers = {}
   run.onRoom, run.heard = nil, nil
   if run.list then run.list.stop(); run.list = nil end
+  if run.walk then run.walk.stop(); run.walk = nil end
 end
 local function after(key, secs, fn)
   run.timers = run.timers or {}
@@ -339,40 +340,46 @@ local R = {
 }
 G.ROUTES = R
 
--- walk(name, done, opts): a fight on the way is waited out, a shut way tried again.
--- opts.shut = tries at a shut way, opts.wait = seconds between them, opts.follow = the hermit walks along,
--- opts.foe = who may jump you on the way (fought back)
+-- walk(name, done, opts): every move at once (tools/shared/CKMudWalk.lua). A fight on the way is waited out, a
+-- shut way tried again. opts.shut = tries at a shut way, opts.wait = seconds between them, opts.timeouts = tries
+-- without an answer, opts.foe = who may jump you on the way (fought back), opts.follow = the hermit walks along:
+-- he comes a moment later, so then it is one room at a time
 local function walk(name, done, opts)
   opts = opts or {}
   local route, goal = dirs(R[name][2]), R[name][3]
-  local i, fights, shut, timeouts = 1, 0, 0, 0
-  local step
-  local function retry(why)
+  local fights, shut, silent, i = 0, 0, 0, 0
+  local function again(why)
     if why == "fight" then
       fights = fights + 1
       if fights > 200 then return fail("Stuck in a fight on the way to " .. goal) end
       if opts.foe then send(G.attack .. " " .. opts.foe) end
-      return after("walk", 3, step)
+      return 3
     elseif why == "shut" then
       shut = shut + 1
       if shut >= (opts.shut or 3) then return fail("The way on to " .. goal .. " stays shut (at " .. tostring(G.where) .. ")") end
-      return after("walk", opts.wait or 3, step)
+      return opts.wait or 3
     end
-    timeouts = timeouts + 1
-    if timeouts > (opts.timeouts or 2) then return fail("Never saw the next room after " .. tostring(G.where)) end
-    after("walk", opts.wait or 1, step)
+    silent = silent + 1
+    if silent > (opts.timeouts or 2) then return fail("Never saw the next room after " .. tostring(G.where)) end
+    return opts.wait or 1
   end
-  step = function()
-    if i > #route then return done() end
-    if opts.follow then
-      run.followed = false
-      watch("follow", { { opts.follow .. " has arrived.", function() run.followed = true end } })
-    end
-    stepTo(route[i], function(room)
-      i, shut, timeouts = i + 1, 0, 0
-      if i > #route and room ~= goal then return fail("Expected " .. goal .. " but this is " .. tostring(room)) end
-      if not opts.follow then return step() end
-      -- he comes a moment later: never leave him behind
+  local function go(moves, arrived)
+    if run.walk then run.walk.stop() end
+    run.walk = CKMudWalk({ moves = moves, tempTimer = tempTimer, killTimer = killTimer, send = function(c) send(c) end,
+      onRoom = function(_, _, good) if good then shut, silent = 0, 0 end end, again = again, done = arrived })
+  end
+  local function there()
+    run.walk = nil
+    if G.where ~= goal then return fail("Expected " .. goal .. " but this is " .. tostring(G.where)) end
+    done()
+  end
+  if not opts.follow then return go(route, there) end
+  local function step()
+    i = i + 1
+    if i > #route then return there() end
+    run.followed = false
+    watch("follow", { { opts.follow .. " has arrived.", function() run.followed = true end } })
+    go({ route[i] }, function()
       local waits = 0
       local function wait()
         waits = waits + 1
@@ -380,7 +387,7 @@ local function walk(name, done, opts)
         after("walk", 0.5, wait)
       end
       wait()
-    end, retry)
+    end)
   end
   step()
 end
@@ -1583,6 +1590,7 @@ function G.line(l)
   if run.list then run.list.line(l) end
   if run.heard then run.heard[#run.heard + 1] = l end
   if l == "You are dead!  You are sent to the Next Dimension." then return fail("You died") end
+  if run.walk then run.walk.line(l); if not run.active then return end end
   rival(l)
   local keys = {}
   for key in pairs(run.watch) do keys[#keys + 1] = key end

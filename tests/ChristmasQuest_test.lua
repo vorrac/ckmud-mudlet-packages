@@ -25,7 +25,19 @@ local function has(c) for _, s in ipairs(sent) do if s == c then return true end
 local function count(c) local n = 0; for _, s in ipairs(sent) do if s == c then n = n + 1 end end; return n end
 
 dofile("tools/shared/CKMudPager.lua")
+dofile("tools/shared/CKMudWalk.lua")
 dofile("packages/ChristmasQuest/src/ChristmasQuest.lua")
+-- the moves sent without a line from the game in between: the walk to the keypad has to go out whole
+local row, whole = "", false
+do
+  local send0, line0 = send, xmas.line
+  function send(c)
+    row = row .. c .. " "
+    whole = whole or row:find("n e e e ", 1, true) ~= nil
+    return send0(c)
+  end
+  function xmas.line(l) row = ""; return line0(l) end
+end
 local S = xmas.set
 ok(S.attack == "kill" and S.moon == "finalk moon" and S.gift and S.santa and S.deer, "defaults: kill, finalk moon, everything on")
 
@@ -696,6 +708,7 @@ fresh(); sent, LOG = {}, ""
 respond = function(c) if c == "pursue grinch" then say("You begin tracking Grinch Piccolo's ki...") return end base(c) end
 xmas.start("grinch"); run(30)            -- stuck on the pursue: its 300 s timer is running
 respond = base
+ok(whole, "the moves of a walk go out together")
 dofile("packages/ChristmasQuest/src/ChristmasQuest.lua")
 fresh(); sent, LOG = {}, ""
 respond = function(c)

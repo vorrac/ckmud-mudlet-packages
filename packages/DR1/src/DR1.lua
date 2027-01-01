@@ -54,7 +54,7 @@ do
     timers, trigs = {}, {}
   end
 end
-G.VERSION = "1.0.2"
+G.VERSION = "1.0.3"
 
 G.attack = G.attack or "kill"                     -- starts each fight: `<attack> <keyword>`
 G.travel = G.travel or "warp"                      -- "warp", or your own commands to this realm's map
@@ -190,6 +190,7 @@ local function clearAll()
   for _, t in pairs(run.timers or {}) do killTimer(t) end
   run.timers = {}
   run.onRoom, run.heard = nil, nil
+  if run.walk then run.walk.stop(); run.walk = nil end
 end
 local function after(key, secs, fn)
   run.timers = run.timers or {}
@@ -294,35 +295,34 @@ local function gameDirs(s)
 end
 G.dirs, G.gameDirs = dirs, gameDirs
 
--- walk(list of directions, the last room's name or nil, done): a fight on the way is waited out
+-- walk(list of directions, the last room's name or nil, done): every move at once (tools/shared/CKMudWalk.lua);
+-- a fight on the way is waited out
 local function walk(route, goal, done)
   if type(route) == "string" then route = dirs(route) end
-  local i, fights, shut, timeouts = 1, 0, 0, 0
-  local step
+  local fights, shut, silent = 0, 0, 0
   local where = goal or "the next room"
-  local function retry(why)
-    if why == "fight" then
-      fights = fights + 1
-      if fights > 200 then return fail("Stuck in a fight on the way to " .. where) end
-      return after("walk", 3, step)
-    elseif why == "shut" then
-      shut = shut + 1
-      if shut >= 3 then return fail("The way on to " .. where .. " stays shut (at " .. tostring(G.where) .. ")") end
-      return after("walk", 3, step)
-    end
-    timeouts = timeouts + 1
-    if timeouts > 2 then return fail("Never saw the next room after " .. tostring(G.where)) end
-    after("walk", 1, step)
-  end
-  step = function()
-    if i > #route then return done() end
-    stepTo(route[i], function(room)
-      i, shut, timeouts = i + 1, 0, 0
-      if i > #route and goal and room ~= goal then return fail("Expected " .. goal .. " but this is " .. tostring(room)) end
-      step()
-    end, retry)
-  end
-  step()
+  if run.walk then run.walk.stop() end
+  run.walk = CKMudWalk({ moves = route, tempTimer = tempTimer, killTimer = killTimer, send = function(c) send(c) end,
+    onRoom = function(_, _, good) if good then shut, silent = 0, 0 end end,
+    done = function()
+      run.walk = nil
+      if goal and #route > 0 and G.where ~= goal then return fail("Expected " .. goal .. " but this is " .. tostring(G.where)) end
+      done()
+    end,
+    again = function(why)
+      if why == "fight" then
+        fights = fights + 1
+        if fights > 200 then return fail("Stuck in a fight on the way to " .. where) end
+        return 3
+      elseif why == "shut" then
+        shut = shut + 1
+        if shut >= 3 then return fail("The way on to " .. where .. " stays shut (at " .. tostring(G.where) .. ")") end
+        return 3
+      end
+      silent = silent + 1
+      if silent > 2 then return fail("Never saw the next room after " .. tostring(G.where)) end
+      return 1
+    end })
 end
 
 -- ---------------------------------------------------------------- getting there
@@ -926,6 +926,7 @@ function G.line(l)
   if not run.active then return end
   if run.heard then run.heard[#run.heard + 1] = l end
   if l == "You are dead!  You are sent to the Next Dimension." then run.quiet = nil; return fail("You died") end
+  if run.walk then run.walk.line(l); if not run.active then return end end
   local keys = {}
   for key in pairs(run.watch) do keys[#keys + 1] = key end
   table.sort(keys)

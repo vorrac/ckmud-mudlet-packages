@@ -17,7 +17,6 @@ local function pump() while #inbox > 0 do gomah.line(table.remove(inbox, 1)) end
 local function setRoom(where, name)
   say(name)
   say("Status:  Safe")
-  pump()
 end
 local function run(secs)
   pump()
@@ -36,7 +35,19 @@ local function save1(p) gomah.progress = setmetatable({}, { __index = function(t
 local function sentHas(s) for _, c in ipairs(sent) do if c == s then return true end end end
 local function count(s) local n = 0 for _, c in ipairs(sent) do if c == s then n = n + 1 end end return n end
 dofile("tools/shared/CKMudPager.lua")
+dofile("tools/shared/CKMudWalk.lua")
 dofile("packages/GomahQuest/src/GomahQuest.lua")
+-- how many moves went out without a line from the game in between
+local inARow, together = 0, 0
+do
+  local send0, line0 = send, gomah.line
+  function send(c)
+    inARow = (#c == 1 or c == "north" or c == "south" or c == "east" or c == "west" or c == "up" or c == "down") and inARow + 1 or 0
+    together = math.max(together, inARow)
+    return send0(c)
+  end
+  function gomah.line(l) inARow = 0; return line0(l) end
+end
 local G = gomah
 local MAP = G.MAP
 ok(G.attack == "kill", "default attack is kill"); G.attack = "de"   -- the model answers `de <target>`
@@ -223,6 +234,7 @@ local function reset(opts)
   mobs("wing:0,7")["King Gomah"] = 1
   W.conduitAt = { ["hall:0,3"] = true, ["hall:4,1"] = true, ["hall:5,4"] = true }
   enter(opts.start or "Lantern Stalls")
+  pump()
 end
 respond = function(c)
   if W.at:find("^tail:") then
@@ -667,4 +679,5 @@ LOG = ""; gomah.command("help")
 local _, tags = LOG:gsub("%[gom%]", "")
 ok(tags == 1 and not LOG:find("\n\n<white>", 1, true), "gom help: one [gom] title, help lines in a block")
 
+if not rawget(_G, "mud") then ok(together >= 5, "the moves of a walk go out together (" .. together .. ")") end
 print("All GomahQuest tests passed")

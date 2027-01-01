@@ -66,7 +66,7 @@ do
     timers, trigs = {}, {}
   end
 end
-G.VERSION = "1.4.1"
+G.VERSION = "1.4.2"
 
 G.attack = G.attack or "kill"        -- starts each fight: `<attack> <keyword>`
 G.chocolate = G.chocolate ~= false -- buy a slab (50,000 tokens) and `say chocolate` to Majin Duu
@@ -419,6 +419,7 @@ local function clearAll()
   run.timers = {}
   run.onRoom, run.looking = nil, nil
   if run.list then run.list.stop(); run.list = nil end
+  if run.walk then run.walk.stop(); run.walk = nil end
 end
 local function after(key, secs, fn)
   run.timers = run.timers or {}
@@ -500,7 +501,7 @@ end
 local LONG = { n = "north", s = "south", e = "east", w = "west", u = "up", d = "down" }
 local anchor
 local function walkTo(target, done)
-  local shut, fights, timeouts, anchored = 0, 0, 0, false
+  local shut, fights, timeouts, lost, anchored = 0, 0, 0, 0, false
   local step
   local function retry(why)
     if why == "shut" then
@@ -509,7 +510,8 @@ local function walkTo(target, done)
     elseif why == "fight" then
       fights = fights + 1
       if fights > 60 then return fail("Stuck in a fight on the way to " .. MAP[target].name) end
-      return after("walk", 4, step)
+      after("walk", 4, step)
+      return
     else
       timeouts = timeouts + 1
       if timeouts > 2 then return fail("Never saw the next room after " .. tostring(roomName())) end
@@ -542,7 +544,27 @@ local function walkTo(target, done)
       end
       return stepTo(LONG[dir], nil, road, retry)
     end
-    stepTo(LONG[p[1][1]], p[1][2], function() step() end, retry)
+    -- everything up to the Hatch Road at once (tools/shared/CKMudWalk.lua), then look at the map again
+    local moves, rooms, from = {}, {}, here
+    for i, s in ipairs(p) do
+      if ROAD[from] and ROAD[s[2]] then break end
+      moves[i], rooms[i], from = LONG[s[1]], MAP[s[2]].name, s[2]
+    end
+    run.node = here
+    if run.walk then run.walk.stop() end
+    run.walk = CKMudWalk({ moves = moves, rooms = rooms, tempTimer = tempTimer, killTimer = killTimer, send = function(c) send(c) end,
+      onRoom = function(name, move, good)
+        if good then shut, timeouts = 0, 0 end
+        local to = run.node and MAP[run.node].exits[move:sub(1, 1)]
+        run.node = to and MAP[to] and MAP[to].name == name and to or nil
+      end,
+      done = function() run.walk = nil; step() end,
+      again = function(why)
+        if why ~= "lost" then return retry(why) end
+        lost = lost + 1
+        if lost > 10 then return fail("Lost on the way to " .. MAP[target].name) end
+        after("walk", 0.5, step)
+      end })
   end
   step()
 end
@@ -911,16 +933,17 @@ end
 
 -- The Three-Star Ball: Kadan Castle, the Abandoned Village, Tamagami Number Three
 local function walkDirs(dirs, done)
-  local i = 0
-  local function nxt()
-    i = i + 1
-    if i > #dirs then return done() end
-    stepTo(LONG[dirs[i]] or dirs[i], nil, function() nxt() end, function(why)
-      if why == "fight" then return after("walk", 4, function() i = i - 1; nxt() end) end
+  local moves, fights = {}, 0
+  for i, d in ipairs(dirs) do moves[i] = LONG[d] or d end
+  run.node = nil
+  if run.walk then run.walk.stop() end
+  run.walk = CKMudWalk({ moves = moves, tempTimer = tempTimer, killTimer = killTimer, send = function(c) send(c) end,
+    done = function() run.walk = nil; done() end,
+    again = function(why)
+      fights = fights + 1
+      if why == "fight" and fights <= 100 then return 4 end
       fail("The walk to Tamagami broke (" .. why .. ")")
-    end)
-  end
-  nxt()
+    end })
 end
 local function homeToNeva() anchor(function() neva() end) end
 tamagami = function()
@@ -1427,6 +1450,7 @@ function G.line(l)
   if run.list then run.list.line(l) end
   if run.heard then run.heard[#run.heard + 1] = l end
   if l == "You are dead!  You are sent to the Next Dimension." then return fail("You died") end
+  if run.walk then run.walk.line(l); if not run.active then return end end
   -- "A Magic Collar SNAPS shut around your neck!", then "The Magic Collar tightens around your neck!" each round
   if has(l, "around your neck! Type struggle to break free!") then send("struggle") end
   local keys = {}

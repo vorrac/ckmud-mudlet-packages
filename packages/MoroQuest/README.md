@@ -295,3 +295,5 @@ While you're in a fight (the `[Target: ...]` prompt line keeps coming), moro doe
 step: a Kai Brand retry or the raid that comes up mid-fight waits until about ten seconds after the
 fight ends. Over the Withered Planet, "the next boss reset is in N minutes" waits the full N minutes
 before signalling again. Updating MoroQuest stops the run in progress (carry on with `moro stage <name>`).
+
+**Walking.** The moves of a walk go out together and the game works through them in order. If a fight or a shut way breaks one off, it waits, looks where it is and goes on from that room.
