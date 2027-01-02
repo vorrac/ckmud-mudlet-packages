@@ -62,7 +62,7 @@ do
     timers, trigs = {}, {}
   end
 end
-G.VERSION = "1.4.2"
+G.VERSION = "1.4.3"
 
 G.attack = G.attack or "kill"                     -- starts each fight: `<attack> <keyword>`
 G.travel = G.travel or "use wrapper;w;enter"      -- from anywhere to the Second Demon Realm's map
@@ -461,7 +461,7 @@ local WANT = { keeper = { "the temple keeper", "Court of the Tree" }, kraken = {
 -- pursue someone: done(lines heard on the way and on arrival); missing() when they can't be sensed
 -- (or a shut door is in the way)
 local function pursue(who, label, done, missing)
-  local tries = 0
+  local tries, elsewhere = 0, missing ~= nil
   missing = missing or function() fail("Can't sense " .. label) end
   local want, wrong = WANT[who], false
   local function try()
@@ -481,6 +481,7 @@ local function pursue(who, label, done, missing)
     local function again(secs)
       return function() if wrong then return gone() end; after("pursue", secs, try) end
     end
+    local rooms = G.rooms or 0
     watch("pursue", {
       { "You begin tracking ", function(l)
         if want and l:find("'s ki", 1, true) then wrong = not has(l, want[1]) end
@@ -493,7 +494,11 @@ local function pursue(who, label, done, missing)
       { "^You can't seem to sense .* ki from here", gone },
       { "You are attacked and lose the trail!", again(8) },
       { "You lose the trail.", again(3) },
-      { "'s ki trail.", again(3) },
+      -- from some worlds (Federation HQ) it starts tracking, and loses the trail before the first step: no way there
+      { "'s ki trail.", function()
+        if elsewhere and (G.rooms or 0) == rooms then return gone() end
+        again(3)()
+      end },
       { "You can not concentrate while fighting.", again(5) },
     }, 180, try)
     send("pursue " .. who)
@@ -1581,6 +1586,7 @@ end
 function G.line(l)
   if l:find("^Status:%s") and G.prev then
     G.where = G.prev:gsub("^%s+", ""):gsub("%s+$", "")
+    G.rooms = (G.rooms or 0) + 1
     if run.active and run.onRoom then run.onRoom() end
   end
   G.prev = l

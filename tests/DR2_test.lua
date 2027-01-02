@@ -398,6 +398,8 @@ respond = function(c)
     end
     local under = at == "Fruit Vault" or at:find("Root") or at:find("Nursery") or at == "Sap Pool"
     say("You begin tracking " .. LABEL[who] .. "'s ki...")
+    -- some worlds know of them but have no way there (Federation HQ, 1-2 January 2027)
+    if W.faint and W.at == "Arena" then return say("You lose " .. LABEL[who] .. "'s ki trail.") end
     if W.at == home then return say("You're already in the same room!!") end
     if under and W.at:sub(1, 1) == "H" then return say("Your path is blocked by a closed door.") end
     if W.at:sub(1, 1):gsub("Q", "H") ~= home:sub(1, 1):gsub("Q", "H") or (who == "kraken" and W.dead.kraken) then return say("You can't seem to sense " .. LABEL[who] .. "'s ki from here") end
@@ -647,6 +649,11 @@ local reports = count("say report")
 LOG = ""; G.command("stu"); run(3000)
 ok(W.told and W.kills == 2 and count("say report") == reports, "dr2 stu again: waits for him, a second fight and no second report")
 ok(logged("dr2 stu fights him again") and logged("isn't here: waiting") and not G.run().active, "  and it says so")
+-- from a world that loses the trail before the first step: travel to the camp, don't keep pursuing
+world({ stage = "finished", camp = "discharged", faint = true, at = "Arena", inv = DRESSED })
+G.command("stu"); run(900)
+ok(W.told and not logged("Couldn't reach"), "dr2 stu from Federation HQ: the trail is lost at once, so it travels to the camp")
+ok(count("pursue gubb") == 2, "  after one pursue, not five (" .. count("pursue gubb") .. ")")
 -- dead, but the keeper hasn't heard yet: the report first, no fight
 world({ stage = "finished", camp = "stuDead", stu = true, at = key("Blackgut Gate"), inv = DRESSED })
 G.command("stu"); run(600)
